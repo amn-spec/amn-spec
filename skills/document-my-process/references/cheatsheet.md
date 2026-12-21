@@ -24,7 +24,7 @@ Every element: `id` (unique; letters, digits, `-`, `_`), `kind`, optional `label
 | Control | `decision`, `gate` (by: human (default), code, model; timeout), `hook` (**attachedTo**, event: session-start, user-prompt, pre-tool, post-tool, pre-response, stop, subagent-stop, pre-compact, notification; matcher; effect: block, modify, inject, allow, log) | Hooks are your harness's configured hook scripts; they are not in the flow, so give them no connectors |
 | Environment | `environment` (`env`: developer-machine, sandbox, vendor-hosted, self-hosted, client-device; trust: internal, third-party, untrusted; isolation, egress) | Text `env third-party { … }` for a place you do not control |
 | Events | `start` (trigger: human, a2a, mcp, parent, schedule, event, api; channel), `end` (outcome: returned, artifact, handoff, escalated, failed, silent) | |
-| Models | `model` (provider, hosting: vendor-api, cloud-marketplace, local) | Put them outside every environment unless the weights run inside one |
+| Models | `model` (provider, hosting: vendor-api, cloud-marketplace, local; `gateway`: id of the gateway it is reached through), `gateway` (a trust layer or LLM proxy in front of models) | Put them outside every environment unless the weights run inside one |
 
 ## Connectors
 

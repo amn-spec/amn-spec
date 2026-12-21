@@ -65,6 +65,12 @@ test('any tool or MCP server that names a system is linked to it', () => {
   assert.match(out, /^ {2}x --> s$/m);
 });
 
+test('a model gateway is linked to the users of the model and to the model', () => {
+  const out = toMermaid(parse('amn\n  models { model m "GPT" gateway=g }\n  agent a "A" on m\n  gateway g "Trust layer"\n'));
+  assert.match(out, /^ {2}a --> g$/m);
+  assert.match(out, /^ {2}g --> m$/m);
+});
+
 test('a box marked deterministic shows the square on its title and in the key', () => {
   const out = toMermaid(parse('amn\n  env self-hosted d "Driver" deterministic=true {\n    agent a "A"\n  }\n'));
   assert.match(out, /■ Driver/);

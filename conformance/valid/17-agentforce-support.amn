@@ -1,0 +1,27 @@
+amn "Agentforce agent handles a missing order"
+  models {
+    model gpt "GPT model" provider=openai hosting=vendor-api gateway=trust
+  }
+  start human "Customer: my order never arrived" via chat untrusted=true
+  env vendor-hosted salesforce "Salesforce org" {
+    agent service "Agentforce service agent" on gpt
+      reads prompt:instructions
+    prompt instructions "Order support instructions"
+    tool lookup "Get order" side=read provider=builtin
+      reads store:orders
+    tool case "Open missing-order case" side=write provider=builtin
+      writes store:cases
+    store orders "Orders" type=database
+    store cases "Cases" type=database
+    gateway trust "Einstein Trust Layer"
+  }
+  env third-party {
+    mcp shipping "Shipping MCP server" transport=http tools track_shipment(read), get_proof_of_delivery(read)
+  }
+  start -> service
+  service ~> lookup
+  service ~> shipping.track_shipment
+  service ~> shipping.get_proof_of_delivery
+  service ~> case
+  service -> end returned "Delivery update or case number"
+  service -> end escalated "Service rep takes over" : customer asks

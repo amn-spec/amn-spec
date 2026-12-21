@@ -280,6 +280,18 @@ test('an MCP server carries the untrusted mark of a tool inside it', () => {
   assert.equal(layout(m).nodes.s.m.untrusted, true);
 });
 
+test('a gateway sits between the users of a model and the model', () => {
+  const text = (gw) => `amn\n  models { model m "GPT"${gw}; model n "Direct" }\n  env vendor-hosted org "Org" {\n    agent a "A" on m\n    agent b "B" on n\n    gateway g "Trust layer"\n  }\n  start human "Ask"\n  start -> a -> b -> end returned\n`;
+  const L = layout(parse(text(' gateway=g')));
+  const links = L.edges.filter((e) => e.kind === 'runs-on').map((e) => `${e.from}>${e.to}`).sort();
+  assert.deepEqual(links, ['a>g', 'g>m'], 'only the model behind the gateway gets lines');
+  assert.ok(L.nodes.g.y > L.nodes.a.y && L.nodes.m.y > L.nodes.g.y);
+  assert.equal(L.nodes.a.m.badge, 'GPT', 'the agent still shows its model');
+  const svg = render(parse(text(' gateway=g')));
+  assert.match(svg, /Gateway in front of a model/);
+  assert.equal(layout(parse(text(''))).edges.some((e) => e.kind === 'runs-on'), false);
+});
+
 test('a box marked deterministic carries the square and its own key line', () => {
   const box = (attrs) => render(parse(`amn\n  models { model m "M" }\n  start api "Go"\n  env self-hosted d "Driver"${attrs} {\n    agent a "A" on m\n  }\n  start -> a -> end returned\n`));
   const marked = box(' deterministic=true');

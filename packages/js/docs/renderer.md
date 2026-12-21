@@ -45,7 +45,7 @@ inside are dropped.
    and gap constraints with pool-adjacent-violators, then a straightening pass.
    Column gaps are sized for the routing tracks and edge labels they hold.
 7. **Model band.** Each top-level model is placed under the mean x of the
-   elements that name it in `model`, then de-overlapped. No lines join them:
+   elements that name it in `model`, then de-overlapped. No lines join them, except through a `gateway`:
    each element's badge names its model. Models inside a container get a
    row at the bottom of that container.
 8. **Routing.** Forward connectors run right-to-left-port through per-channel

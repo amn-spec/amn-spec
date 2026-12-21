@@ -37,6 +37,7 @@ ELEMENT_FAMILIES: Dict[str, str] = {
     "start": "event",
     "end": "event",
     "environment": "environment",
+    "gateway": "model",
     "model": "model",
 }
 
@@ -60,6 +61,7 @@ KEYWORD_TO_KIND: Dict[str, str] = {
     "start": "start",
     "end": "end",
     "env": "environment",
+    "gateway": "gateway",
     "model": "model",
 }
 
@@ -69,7 +71,7 @@ KIND_TO_KEYWORD: Dict[str, str] = {v: k for k, v in KEYWORD_TO_KIND.items()}
 #: Keywords that declare a plain element with ``<keyword> <id> ["Label"] clauses``.
 PLAIN_DECLARATION_KEYWORDS: FrozenSet[str] = frozenset(
     {"agent", "human", "system", "tool", "mcp", "modelcall", "prompt", "skill", "store", "artifact",
-     "decision", "gate", "hook"}
+     "decision", "gate", "hook", "gateway"}
 )
 
 #: Keywords that open a container block.
@@ -201,7 +203,7 @@ EVENT_KINDS: FrozenSet[str] = frozenset({"start", "end"})
 CONTROL_KINDS: FrozenSet[str] = frozenset({"decision", "gate", "hook"})
 FLOW_KINDS: FrozenSet[str] = EVENT_KINDS | ACTOR_KINDS | {"decision", "gate"}
 FLOW_CONNECTORS: FrozenSet[str] = frozenset({"sequence", "delegate"})
-MODEL_KINDS: FrozenSet[str] = frozenset({"model"})
+MODEL_KINDS: FrozenSet[str] = frozenset({"gateway", "model"})
 
 #: Kinds whose ``..>`` arrows read *from* them.
 READ_SOURCE_KINDS: FrozenSet[str] = CONTEXT_KINDS

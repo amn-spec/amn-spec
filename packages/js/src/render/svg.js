@@ -52,6 +52,8 @@ const STY = {
   write: ['1.7', '0.1 4', 'open', null],
   'read-write': ['1.7', '0.1 4', 'open', 'open'],
   attach: ['1.4', '2 3', 'sq', null],
+  // to a model gateway and on to the model: drawn as the calls they are
+  'runs-on': ['1.2', null, 'vee', null],
 };
 
 function defs(P) {

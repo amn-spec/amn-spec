@@ -1,0 +1,172 @@
+{
+  "amn": "0.2",
+  "meta": {
+    "title": "Agentforce agent handles a missing order"
+  },
+  "elements": [
+    {
+      "id": "gpt",
+      "kind": "model",
+      "label": "GPT model",
+      "provider": "openai",
+      "hosting": "vendor-api",
+      "gateway": "trust"
+    },
+    {
+      "id": "start",
+      "kind": "start",
+      "label": "Customer: my order never arrived",
+      "trigger": "human",
+      "channel": "chat",
+      "untrusted": true
+    },
+    {
+      "id": "salesforce",
+      "kind": "environment",
+      "label": "Salesforce org",
+      "env": "vendor-hosted"
+    },
+    {
+      "id": "service",
+      "kind": "agent",
+      "label": "Agentforce service agent",
+      "in": "salesforce",
+      "model": "gpt"
+    },
+    {
+      "id": "instructions",
+      "kind": "prompt",
+      "label": "Order support instructions",
+      "in": "salesforce"
+    },
+    {
+      "id": "lookup",
+      "kind": "tool",
+      "label": "Get order",
+      "in": "salesforce",
+      "side": "read",
+      "provider": "builtin"
+    },
+    {
+      "id": "orders",
+      "kind": "store",
+      "label": "Orders",
+      "in": "salesforce",
+      "type": "database"
+    },
+    {
+      "id": "case",
+      "kind": "tool",
+      "label": "Open missing-order case",
+      "in": "salesforce",
+      "side": "write",
+      "provider": "builtin"
+    },
+    {
+      "id": "cases",
+      "kind": "store",
+      "label": "Cases",
+      "in": "salesforce",
+      "type": "database"
+    },
+    {
+      "id": "trust",
+      "kind": "gateway",
+      "label": "Einstein Trust Layer",
+      "in": "salesforce"
+    },
+    {
+      "id": "third-party",
+      "kind": "environment",
+      "trust": "third-party"
+    },
+    {
+      "id": "shipping",
+      "kind": "mcp-server",
+      "label": "Shipping MCP server",
+      "in": "third-party",
+      "transport": "http"
+    },
+    {
+      "id": "shipping.track_shipment",
+      "kind": "tool",
+      "label": "track_shipment",
+      "in": "third-party",
+      "side": "read",
+      "server": "shipping"
+    },
+    {
+      "id": "shipping.get_proof_of_delivery",
+      "kind": "tool",
+      "label": "get_proof_of_delivery",
+      "in": "third-party",
+      "side": "read",
+      "server": "shipping"
+    },
+    {
+      "id": "end-returned",
+      "kind": "end",
+      "label": "Delivery update or case number",
+      "outcome": "returned"
+    },
+    {
+      "id": "end-escalated",
+      "kind": "end",
+      "label": "Service rep takes over",
+      "outcome": "escalated"
+    }
+  ],
+  "connectors": [
+    {
+      "from": "instructions",
+      "to": "service",
+      "kind": "read"
+    },
+    {
+      "from": "orders",
+      "to": "lookup",
+      "kind": "read"
+    },
+    {
+      "from": "case",
+      "to": "cases",
+      "kind": "write"
+    },
+    {
+      "from": "start",
+      "to": "service",
+      "kind": "sequence"
+    },
+    {
+      "from": "service",
+      "to": "lookup",
+      "kind": "invoke"
+    },
+    {
+      "from": "service",
+      "to": "shipping.track_shipment",
+      "kind": "invoke"
+    },
+    {
+      "from": "service",
+      "to": "shipping.get_proof_of_delivery",
+      "kind": "invoke"
+    },
+    {
+      "from": "service",
+      "to": "case",
+      "kind": "invoke"
+    },
+    {
+      "from": "service",
+      "to": "end-returned",
+      "kind": "sequence"
+    },
+    {
+      "from": "service",
+      "to": "end-escalated",
+      "kind": "sequence",
+      "label": "customer asks"
+    }
+  ]
+}

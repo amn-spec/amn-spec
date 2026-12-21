@@ -93,6 +93,7 @@
             "start",
             "end",
             "environment",
+            "gateway",
             "model"
           ]
         },
@@ -446,6 +447,9 @@
           },
           "then": {
             "properties": {
+              "gateway": {
+                "$ref": "#/$defs/ident"
+              },
               "provider": {
                 "type": "string"
               },

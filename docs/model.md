@@ -67,7 +67,8 @@ Any other attribute is kept as a plain field (`"isolation": "microVM"`).
 | Event | `start` | `start` | `trigger` (required), `channel`, `protocol`, `caller` |
 | Event | `end` | `end` | `outcome` (required) |
 | Environment | `environment` | `env` (container) | `env`, `trust` (`internal`, the default; `third-party`; `untrusted`), `isolation`, `egress` (`open`, `allowlist`, `none`), `lifetime`, `persistence`, `vendor`, `region` |
-| Model | `model` | `model` (inside `models { }`) | `provider`, `modelId`, `hosting` (`vendor-api`, `cloud-marketplace`, `local`) |
+| Model | `gateway` | `gateway` | `vendor` |
+| Model | `model` | `model` (inside `models { }`) | `provider`, `modelId`, `hosting` (`vendor-api`, `cloud-marketplace`, `local`), `gateway` (id of the `gateway` it is reached through) |
 
 Start `trigger` values: `human`, `a2a`, `mcp`, `parent`, `schedule`, `event`, `api`.
 End `outcome` values: `returned`, `artifact`, `handoff`, `escalated`, `failed`, `silent`.
@@ -89,6 +90,8 @@ Hook `effect` values: `block`, `modify`, `inject`, `allow`, `log`.
 **Hooks.** A hook is deterministic code that the harness runs at a fixed point in an agent's lifecycle, for example a script that blocks `git push --force` before any Bash call. It is not a step in the flow: renderers hang it under the agent named by `attachedTo`. Its `effect` says what it can do to the run: `block` it, `modify` the input or output, `inject` context, `allow` without asking, or `log`.
 
 **Gates.** A gate stops the flow until something says yes. `by` says who decides: a person (an approval), plain code (a policy or secret check, so the gate is deterministic) or a model (a model check, which names its model with `on`).
+
+**Gateways.** A `gateway` stands between agents and models: a trust layer or an LLM proxy. A model names it in `gateway`; elements keep naming the model in `model`. No connector touches a gateway. Renderers draw a line from each user of the model to the gateway, and from the gateway to the model, in the invoke style.
 
 **Containers.** Only `environment` is a container. An element sits in one by naming it in `in`, and environments nest the same way.
 
@@ -220,7 +223,7 @@ Terms used below:
 
 | Rule | Severity | Check |
 | --- | --- | --- |
-| `invalid` | error | `amn` is `"0.2"`; `elements` and `connectors` are arrays; `mode`, when present, is `"run"`. Every element has a valid unique `id` and a core `kind`; enum fields hold allowed values (`side`, `trigger`, `outcome`, `provider`, `by`, `env`, `trust`, `egress`, `scope`); `start` has `trigger`, `end` has `outcome`, `hook` has `attachedTo` naming an agent. `in`, `server`, `system`, `attachedTo` and every id in `model` name existing elements (`model` ids name models, `server` an MCP server, `in` an environment, and the `in` chain does not loop). Every connector has a core kind and existing ends; `returns`, `count`, `async` and `context` appear only on `delegate`, and `context` is `full` or `brief`. `untrusted` is a boolean and appears only on the kinds listed in section 2; `loop.max` is a number and `loop.budget` a string. Connector ends match the table in section 3. Every run step's `from` and `to` exist. |
+| `invalid` | error | `amn` is `"0.2"`; `elements` and `connectors` are arrays; `mode`, when present, is `"run"`. Every element has a valid unique `id` and a core `kind`; enum fields hold allowed values (`side`, `trigger`, `outcome`, `provider`, `by`, `env`, `trust`, `egress`, `scope`); `start` has `trigger`, `end` has `outcome`, `hook` has `attachedTo` naming an agent. `gateway` appears only on a `model` and names a `gateway`. `in`, `server`, `system`, `attachedTo` and every id in `model` name existing elements (`model` ids name models, `server` an MCP server, `in` an environment, and the `in` chain does not loop). Every connector has a core kind and existing ends; `returns`, `count`, `async` and `context` appear only on `delegate`, and `context` is `full` or `brief`. `untrusted` is a boolean and appears only on the kinds listed in section 2; `loop.max` is a number and `loop.budget` a string. Connector ends match the table in section 3. Every run step's `from` and `to` exist. |
 | `flow-complete` | warning | There is at least one `start` and one `end`, and every flow node is reachable from a start along flow connectors. A human or external system with no flow connectors is exempt (it is called, not stepped through). |
 | `gate-reject-path` | warning | A gate decided by a person (`by` absent or `human`) has an approved branch and a rejected branch among its outgoing `sequence` connectors, and a timed-out branch when it has `timeout`. Labels match case-insensitively: containing `approv` → approved; `reject`, `declin` or `deny` → rejected; `time` → timed out. If exactly one outgoing connector has no label, it counts as approved. |
 | `unguarded-write` | warning | An `invoke` whose target side is `write` or `irreversible` and that crosses an environment edge, where no gate reaches the caller along flow connectors (walking backwards any distance; a caller that is itself a gate counts) and no hook with `effect` `block` or `modify` is attached to the caller. |

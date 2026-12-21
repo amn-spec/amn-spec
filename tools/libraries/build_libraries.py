@@ -898,11 +898,11 @@ def validate_excalidraw(text, expected):
 def main():
     check = "--check" in sys.argv
     items = catalogue()
-    assert len(items) == 43, len(items)
+    assert len(items) == 44, len(items)
     drawio, meta = build_drawio(items)
-    validate_drawio(drawio, 43 + len(CONNECTORS))
+    validate_drawio(drawio, 44 + len(CONNECTORS))
     exc = build_excalidraw(items)
-    validate_excalidraw(exc, 43 + len(CONNECTORS))
+    validate_excalidraw(exc, 44 + len(CONNECTORS))
     files = {os.path.join(OUT, "drawio", "amn.drawio.xml"): drawio,
              os.path.join(OUT, "excalidraw", "amn.excalidrawlib"): exc}
     stale = []

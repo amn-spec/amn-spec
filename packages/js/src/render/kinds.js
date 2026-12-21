@@ -11,7 +11,7 @@ export const CONTEXT_KINDS = new Set(['prompt', 'skill', 'store', 'artifact']);
 export const CAPABILITY_KINDS = new Set(['tool', 'mcp-server', 'model-call']);
 export const EVENT_KINDS = new Set(['start', 'end']);
 export const CONTROL_KINDS = new Set(['decision', 'gate', 'hook']);
-export const MODEL_KINDS = new Set(['model']);
+export const MODEL_KINDS = new Set(['gateway', 'model']);
 // Render-time line kinds that carry flow ('handoff' is a delegate that does not return).
 export const FLOW_CONNECTORS = new Set(['sequence', 'delegate', 'handoff']);
 

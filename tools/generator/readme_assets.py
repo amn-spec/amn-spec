@@ -137,7 +137,7 @@ ROWS = [
     ("Environments", "thick-top container · where it runs",
      [("env-developer-machine", "Dev machine"), ("env-sandbox", "Sandbox"), ("env-vendor-hosted", "Vendor-hosted"), ("env-self-hosted", "Self-hosted"), ("env-client-device", "Client device"), ("env-third-party", "Third party")]),
     ("Models", "slab · the model an element uses",
-     [("model", "Model")]),
+     [("gateway", "Gateway"), ("model", "Model")]),
 ]
 
 

@@ -68,6 +68,7 @@ export const GLYPHS = {
   pointer: '<path d="M-2 4H-7A1 1 0 0 1 -8 3V-6A1 1 0 0 1 -7 -7H7A1 1 0 0 1 8 -6V-1"/>' +
     '<path d="M0.5 -2.5L8 4L4.6 4.6L6.4 8L4.8 8.8L3 5.4L0.5 7.5Z"/>',
   hook: '<circle cx="2.5" cy="-6" r="2"/><path d="M2.5 -4V2.5A4.5 4.5 0 0 1 -6.5 2.5V-1.5M-6.5 -1.5L-4 1"/>',
+  passage: '<path d="M-3.5 -8V-3M-3.5 3V8M3.5 -8V-3M3.5 3V8M-8 0H7.5M4.8 -2.8L7.6 0L4.8 2.8"/>',
   none: '',
 };
 
@@ -85,7 +86,7 @@ export const KIND_GLYPH = {
   agent: 'spark', human: 'person', 'external-system': 'gear',
   tool: 'wrench', 'mcp-server': 'plug', 'model-call': 'chip',
   prompt: 'slash', skill: 'book', store: 'none', artifact: 'lines',
-  decision: 'none', gate: 'person', model: 'layers', hook: 'hook',
+  decision: 'none', gate: 'person', gateway: 'passage', model: 'layers', hook: 'hook',
 };
 export const START_GLYPH = { human: 'person', a2a: 'a2a', mcp: 'plug', parent: 'spawn', spawn: 'spawn', schedule: 'clock',
   event: 'envelope', webhook: 'envelope', api: 'braces' };

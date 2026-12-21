@@ -314,7 +314,7 @@ class Printer {
   typedRefOk(ref, owner) {
     const kind = ref.kind;
     const info = ELEMENT_KINDS[kind];
-    if (!info || info.container || info.family === 'event' || info.family === 'model') return false;
+    if (!info || info.container || info.family === 'event' || kind === 'model') return false;
     if (ref.label !== ref.id || !IDENT.test(ref.id)) return false;
     if (ref.in !== owner.in) return false;
     return true;

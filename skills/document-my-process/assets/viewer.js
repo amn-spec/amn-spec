@@ -45,6 +45,7 @@ const ELEMENT_KINDS = {
   start: { family: 'event', keyword: 'start' },
   end: { family: 'event', keyword: 'end' },
   environment: { family: 'environment', keyword: 'env', container: true },
+  gateway: { family: 'model', keyword: 'gateway' },
   model: { family: 'model', keyword: 'model' },
 };
 
@@ -66,7 +67,7 @@ const KIND_TO_KEYWORD = Object.fromEntries(
  * <clauses…>` form (not containers, events or models).
  */
 const SIMPLE_KEYWORDS = Object.entries(ELEMENT_KINDS)
-  .filter(([, info]) => !info.container && info.family !== 'event' && info.family !== 'model')
+  .filter(([, info]) => !info.container && info.family !== 'event' && info.keyword !== 'model')
   .map(([, info]) => info.keyword);
 
 // ---------------------------------------------------------------------------
@@ -80,7 +81,7 @@ const CONTEXT_KINDS = new Set(['prompt', 'skill', 'store', 'artifact']);
 const CONTAINER_KINDS = new Set(['environment']);
 const CONTROL_KINDS = new Set(['decision', 'gate', 'hook']);
 const EVENT_KINDS = new Set(['start', 'end']);
-const MODEL_KINDS = new Set(['model']);
+const MODEL_KINDS = new Set(['gateway', 'model']);
 /** Flow kinds: events, actors, decisions and gates (plus anything a sequence touches). */
 const FLOW_KINDS = new Set([...EVENT_KINDS, ...ACTOR_KINDS, 'decision', 'gate']);
 
@@ -261,6 +262,7 @@ const KIND_GLYPHS = {
   artifact: 'lines',
   decision: null,
   hook: 'hook',
+  gateway: 'passage',
   model: null,
 };
 
@@ -353,7 +355,7 @@ const CONTEXT_KINDS = new Set(['prompt', 'skill', 'store', 'artifact']);
 const CAPABILITY_KINDS = new Set(['tool', 'mcp-server', 'model-call']);
 const EVENT_KINDS = new Set(['start', 'end']);
 const CONTROL_KINDS = new Set(['decision', 'gate', 'hook']);
-const MODEL_KINDS = new Set(['model']);
+const MODEL_KINDS = new Set(['gateway', 'model']);
 // Render-time line kinds that carry flow ('handoff' is a delegate that does not return).
 const FLOW_CONNECTORS = new Set(['sequence', 'delegate', 'handoff']);
 
@@ -552,6 +554,11 @@ function lint(model) {
     }
     if (el.server !== undefined && byId.has(el.server) && kind(el.server) !== 'mcp-server') {
       bad(`"server": "${el.server}" is not an MCP server`, { element: i });
+    }
+    if (el.gateway !== undefined) {
+      if (el.kind !== 'model') bad('"gateway" belongs on a model', { element: i });
+      else if (typeof el.gateway !== 'string' || !byId.has(el.gateway)) bad(`"gateway": "${el.gateway}" names no element`, { element: i });
+      else if (kind(el.gateway) !== 'gateway') bad(`"gateway": "${el.gateway}" is not a gateway`, { element: i });
     }
     if (el.kind === 'hook' && el.attachedTo !== undefined && byId.has(el.attachedTo) && kind(el.attachedTo) !== 'agent') {
       bad(`hook "${el.id}" is attached to ${label(el.attachedTo)}; hooks attach to an agent`, { element: i });
@@ -910,6 +917,7 @@ const GLYPHS = {
   pointer: '<path d="M-2 4H-7A1 1 0 0 1 -8 3V-6A1 1 0 0 1 -7 -7H7A1 1 0 0 1 8 -6V-1"/>' +
     '<path d="M0.5 -2.5L8 4L4.6 4.6L6.4 8L4.8 8.8L3 5.4L0.5 7.5Z"/>',
   hook: '<circle cx="2.5" cy="-6" r="2"/><path d="M2.5 -4V2.5A4.5 4.5 0 0 1 -6.5 2.5V-1.5M-6.5 -1.5L-4 1"/>',
+  passage: '<path d="M-3.5 -8V-3M-3.5 3V8M3.5 -8V-3M3.5 3V8M-8 0H7.5M4.8 -2.8L7.6 0L4.8 2.8"/>',
   none: '',
 };
 
@@ -927,7 +935,7 @@ const KIND_GLYPH = {
   agent: 'spark', human: 'person', 'external-system': 'gear',
   tool: 'wrench', 'mcp-server': 'plug', 'model-call': 'chip',
   prompt: 'slash', skill: 'book', store: 'none', artifact: 'lines',
-  decision: 'none', gate: 'person', model: 'layers', hook: 'hook',
+  decision: 'none', gate: 'person', gateway: 'passage', model: 'layers', hook: 'hook',
 };
 const START_GLYPH = { human: 'person', a2a: 'a2a', mcp: 'plug', parent: 'spawn', spawn: 'spawn', schedule: 'clock',
   event: 'envelope', webhook: 'envelope', api: 'braces' };
@@ -1501,6 +1509,7 @@ function subLabel(el, kind, tools) {
     case 'start': return el.channel ? `via ${el.channel}` : str(el.caller) || str(el.source) || '';
     case 'decision': return str(el.condition);
     case 'gate': return [GATE_WORD[gateBy(el)], str(el.approver), el.timeout ? `timeout ${el.timeout}` : ''].filter(Boolean).join(' · ');
+    case 'gateway': return 'model gateway';
     case 'model': return [str(el.provider), str(el.hosting) || str(el.modelId)].filter(Boolean).join(' · ');
     default: return '';
   }
@@ -1729,9 +1738,32 @@ function buildGraph(model, vf) {
   }
   // who uses each model, for placing models under their users
   const modelUsers = new Map();
+  const uses = (m, id) => {
+    if (!modelUsers.has(m)) modelUsers.set(m, []);
+    if (!modelUsers.get(m).includes(id)) modelUsers.get(m).push(id);
+  };
+  // A model reached through a gateway is the one case with lines to the models:
+  // from each user to the gateway, and from the gateway to the model.
+  const gatewayOf = (m) => {
+    const g = byId.has(m) ? byId.get(m).gateway : null;
+    return nodes.has(m) && nodes.has(g) && kind.get(g) === 'gateway' ? g : null;
+  };
+  const viaGateway = (from, to) => {
+    if (linked(from, to)) return;
+    synth += 1;
+    edges.push({ idx: -synth, c: { kind: 'invoke', from, to, synthetic: true }, kind: 'runs-on', from, to, label: '', synthetic: true });
+  };
   for (const e of els) {
     if (!nodes.has(e.id)) continue;
-    for (const m of modelsOf(e)) { if (!modelUsers.has(m)) modelUsers.set(m, []); modelUsers.get(m).push(e.id); }
+    for (const m of modelsOf(e)) {
+      uses(m, e.id);
+      const g = gatewayOf(m);
+      if (g) { uses(g, e.id); viaGateway(e.id, g); }
+    }
+  }
+  for (const m of nodes.keys()) {
+    const g = gatewayOf(m);
+    if (g) viaGateway(g, m);
   }
   // several calls along the same line (one agent, two tools of one MCP server) share one label
   const sameLine = new Map();
@@ -2698,6 +2730,9 @@ function layout(model, opts = {}) {
       const stub = Math.max(0, a.fp.y + a.fp.h - p1.y) + 12;
       const r = astar({ start: { x: p1.x, y: p1.y, dir: 'd' }, end: { x: tb.x, y: tb.y, dir: 'd' }, startStub: stub, endStub: 12,
         obstacles, borders, occupied: occ, group: groupOf(e), bounds, extraXs: [p1.x], shareDiscount: 0.7 });
+      // keep off the ports the satellite lines use, and do not start outside one and cross it
+      const clash = (u) => Math.abs(u - f) < 0.11 || (f < u && u < 0.5) || (f > u && u > 0.5);
+      if (r && ((used.get(a.id) || {}).d || []).some(clash)) r.cost += 80;
       if (r && (!best || r.cost < best.cost - 0.5)) best = { ...r, f };
       if (!a.m.inside) break;
     }
@@ -2841,7 +2876,7 @@ const KIND_NAME = {
   agent: 'Agent', human: 'Human', 'external-system': 'External system',
   tool: 'Tool', 'mcp-server': 'MCP server', 'model-call': 'Model call', prompt: 'Prompt', skill: 'Skill',
   store: 'Store: memory or data', artifact: 'Artifact', decision: 'Decision',
-  hook: 'Hook: script at a lifecycle point', model: 'Model',
+  hook: 'Hook: script at a lifecycle point', gateway: 'Gateway in front of a model', model: 'Model',
 };
 const TYPE_NAME = {
   store: { memory: "Store: the agent's own memory", knowledge: 'Store: knowledge base it searches' },
@@ -2915,7 +2950,7 @@ function legendItems(L) {
   }
   const used = new Set();
   for (const e of L.edges) {
-    used.add(e.kind);
+    used.add(e.kind === 'runs-on' ? 'invoke' : e.kind);
     if (e.gates && e.gates.length) hasGates = true;
     if (e.card != null) hasCard = true;
     if (e.context) hasContext = true;
@@ -2973,7 +3008,7 @@ function sampleShape(item, x, y) {
       }
       return diamond(cx - 13, y, 26, 26, fc, 1.5);
     case 'model':
-      return slab(x + 2, y + 4, w - 4, h - 8, 'f-model', 1.5);
+      return slab(x + 2, y + 4, w - 4, h - 8, 'f-model', 1.5) + (kind === 'gateway' ? glyph(g, cx, cy, 11, 1.4) : '');
     default:
       return rrect(x + 2, y + 2, w - 4, h - 4, fc, 1.5, 7);
   }
@@ -3135,6 +3170,8 @@ const STY = {
   write: ['1.7', '0.1 4', 'open', null],
   'read-write': ['1.7', '0.1 4', 'open', 'open'],
   attach: ['1.4', '2 3', 'sq', null],
+  // to a model gateway and on to the model: drawn as the calls they are
+  'runs-on': ['1.2', null, 'vee', null],
 };
 
 function defs(P) {
@@ -4663,7 +4700,7 @@ class Printer {
   typedRefOk(ref, owner) {
     const kind = ref.kind;
     const info = ELEMENT_KINDS[kind];
-    if (!info || info.container || info.family === 'event' || info.family === 'model') return false;
+    if (!info || info.container || info.family === 'event' || kind === 'model') return false;
     if (ref.label !== ref.id || !IDENT.test(ref.id)) return false;
     if (ref.in !== owner.in) return false;
     return true;
@@ -5738,7 +5775,7 @@ const KEY_NAME = {
   agent: 'Agent', human: 'Human', 'external-system': 'External system',
   tool: 'Tool', 'mcp-server': 'MCP server', 'model-call': 'Model call', prompt: 'Prompt', skill: 'Skill',
   store: 'Store', artifact: 'Artifact', decision: 'Decision', gate: 'Gate: must pass to go on',
-  hook: '■ Hook: script at a lifecycle point', start: 'Start event', end: 'End event', model: 'Model',
+  hook: '■ Hook: script at a lifecycle point', start: 'Start event', end: 'End event', gateway: 'Gateway in front of a model', model: 'Model',
 };
 const KEY_CONNECTOR = {
   sequence: 'solid arrow: then', delegate: 'thick arrow: delegate, waits for result', handoff: 'thick arrow labelled handoff: control leaves',
@@ -5881,13 +5918,23 @@ function toMermaid(model, options = {}) {
     else if (c.kind === 'invoke') styles.push(`  linkStyle ${index} stroke-width:1px`);
     index++;
   }
-  // Lines the model implies: hooks to what they attach to, tools and MCP servers to their system.
+  // Lines the model implies: hooks to what they attach to, tools and MCP servers
+  // to their system, and each user of a model behind a gateway to the gateway, then on to the model.
+  /** @type {Array<[string, string, string]>} */
+  const implied = [];
+  const gatewayOf = (/** @type {string} */ m) => {
+    const g = byId.get(m)?.gateway;
+    return effectiveKind(byId.get(g)) === 'gateway' ? g : null;
+  };
   for (const el of elements) {
     const kind = effectiveKind(el);
-    let from = null, to = null, k = null;
-    if (kind === 'hook' && byId.has(el.attachedTo)) { from = alias.get(el.attachedTo) ?? el.attachedTo; to = el.id; k = 'attach'; }
-    else if ((kind === 'tool' || kind === 'mcp-server') && byId.has(el.system)) { from = el.id; to = el.system; k = 'invoke'; }
-    if (!k || hidden.has(from) || hidden.has(to) || !visited.has(from) || !visited.has(to)) continue;
+    if (kind === 'hook' && byId.has(el.attachedTo)) implied.push([alias.get(el.attachedTo) ?? el.attachedTo, el.id, 'attach']);
+    else if ((kind === 'tool' || kind === 'mcp-server') && byId.has(el.system)) implied.push([el.id, el.system, 'invoke']);
+    else if (kind === 'model' && gatewayOf(el.id)) implied.push([gatewayOf(el.id), el.id, 'invoke']);
+    for (const g of new Set(modelsOf(el).map(gatewayOf))) if (g) implied.push([el.id, g, 'invoke']);
+  }
+  for (const [from, to, k] of implied) {
+    if (hidden.has(from) || hidden.has(to) || !visited.has(from) || !visited.has(to)) continue;
     if (connectors.some((c) => (c.from === from && c.to === to) || (c.from === to && c.to === from))) continue;
     const [arrow, prefix, dash] = EDGE[k];
     lines.push(`  ${mid(from)} ${arrow}${prefix ? `|"${prefix}"|` : ''} ${mid(to)}`);

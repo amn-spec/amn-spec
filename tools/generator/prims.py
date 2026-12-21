@@ -63,6 +63,7 @@ GLYPHS = {
     "layers": '<path d="M-7.5 -2L0 -6L7.5 -2L0 2ZM-7.5 2L0 6L7.5 2"/>',
     "branch": '<path d="M-7.5 0H-2.5M-2.5 0L4 -5.5M-2.5 0H4.5M-2.5 0L4 5.5"/><circle cx="6" cy="-5.5" r="1.6"/><circle cx="6.5" cy="0" r="1.6"/><circle cx="6" cy="5.5" r="1.6"/>',
     "bolt": '<path d="M2 -8L-4.5 1H0L-2 8L4.5 -1H0Z"/>',
+    "passage": '<path d="M-3.5 -8V-3M-3.5 3V8M3.5 -8V-3M3.5 3V8M-8 0H7.5M4.8 -2.8L7.6 0L4.8 2.8"/>',
     "none": "",
 }
 
@@ -151,7 +152,7 @@ FAMILIES = [
     ("control", "Control", "Diamond, octagon and notched block", "Things that steer or check the flow."),
     ("event", "Events", "Circle", "How a run starts and how it ends. The marker says who or what."),
     ("environment", "Runtime environments", "Container with a thick top edge", "Where the work runs, and whose system it is."),
-    ("model", "Models", "Flat slab in the model band", "The models the actors use."),
+    ("model", "Models", "Flat slab", "The models the actors use, and any gateway in front of them."),
 ]
 
 ICONS = [
@@ -190,6 +191,7 @@ ICONS = [
     ("env-client-device", "environment", "Client device", "window", "A browser or app on the end user's device", "host app"),
     ("env-third-party", "environment", "Someone else's system", "lock", "A place the team does not control; calls into it that write get a gate mark", "trust (third-party, untrusted)"),
     # models
+    ("gateway", "model", "Gateway", "passage", "A checkpoint the agent reaches its models through, such as a trust layer or an LLM proxy", "gateway=<id> on each model behind it"),
     ("model", "model", "Model", "layers", "A specific model the system calls", "provider, hosting, region"),
 ]
 
