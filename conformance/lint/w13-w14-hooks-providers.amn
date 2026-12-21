@@ -1,0 +1,13 @@
+amn flow "Hook and provider warnings"
+  models { model m "Model" }
+  start human "Ask" via chat
+  agent a "Agent" on m
+  hook h "Audit log" at a event=post-tool effect=log
+  guardrail g "Regex filter" deterministic=true on m
+  modelcall mc "Summarise" on m
+  tool t "Unknown tool" side=read
+  tool u "Missing system" side=write provider=api
+  start -> a
+  a ~> t
+  a ~> u
+  a -> g -> mc -> end returned

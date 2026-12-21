@@ -1,21 +1,85 @@
 {
   "amn": "0.1",
-  "meta": { "title": "Agent called by another organisation over A2A" },
-  "views": [ { "type": "flow" } ],
+  "meta": {
+    "title": "Agent called by another organisation over A2A"
+  },
+  "views": [
+    {
+      "type": "flow"
+    }
+  ],
   "elements": [
-    { "id": "main", "kind": "model", "label": "General model" },
-    { "id": "start", "kind": "start", "label": "Partner agent request", "trigger": "a2a", "caller": "partner", "protocol": "a2a" },
-    { "id": "svc", "kind": "environment", "label": "Bookings service", "env": "self-hosted" },
-    { "id": "check", "kind": "guardrail", "label": "Injection and policy check", "in": "svc", "type": "injection" },
-    { "id": "booker", "kind": "agent", "label": "Booking agent", "in": "svc" },
-    { "id": "book", "kind": "tool", "label": "create_booking", "in": "svc", "side": "irreversible" },
-    { "id": "end-returned", "kind": "end", "outcome": "returned" }
+    {
+      "id": "main",
+      "kind": "model",
+      "label": "General model"
+    },
+    {
+      "id": "start",
+      "kind": "start",
+      "label": "Partner agent request",
+      "trigger": "a2a",
+      "caller": "partner",
+      "protocol": "a2a"
+    },
+    {
+      "id": "svc",
+      "kind": "environment",
+      "label": "Bookings service",
+      "env": "self-hosted"
+    },
+    {
+      "id": "check",
+      "kind": "guardrail",
+      "label": "Injection and policy check",
+      "in": "svc",
+      "type": "injection"
+    },
+    {
+      "id": "booker",
+      "kind": "agent",
+      "label": "Booking agent",
+      "in": "svc"
+    },
+    {
+      "id": "book",
+      "kind": "tool",
+      "label": "create_booking",
+      "in": "svc",
+      "side": "irreversible",
+      "provider": "custom"
+    },
+    {
+      "id": "end-returned",
+      "kind": "end",
+      "outcome": "returned"
+    }
   ],
   "connectors": [
-    { "from": "booker", "to": "main", "kind": "runs-on" },
-    { "from": "start", "to": "check", "kind": "sequence" },
-    { "from": "check", "to": "booker", "kind": "sequence" },
-    { "from": "booker", "to": "book", "kind": "invoke" },
-    { "from": "booker", "to": "end-returned", "kind": "sequence" }
+    {
+      "from": "booker",
+      "to": "main",
+      "kind": "runs-on"
+    },
+    {
+      "from": "start",
+      "to": "check",
+      "kind": "sequence"
+    },
+    {
+      "from": "check",
+      "to": "booker",
+      "kind": "sequence"
+    },
+    {
+      "from": "booker",
+      "to": "book",
+      "kind": "invoke"
+    },
+    {
+      "from": "booker",
+      "to": "end-returned",
+      "kind": "sequence"
+    }
   ]
 }

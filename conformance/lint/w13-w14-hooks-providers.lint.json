@@ -1,0 +1,5 @@
+[
+  { "rule": "W13", "severity": "warning", "element": "g" },
+  { "rule": "W14", "severity": "warning", "element": "t" },
+  { "rule": "W14", "severity": "warning", "element": "u" }
+]

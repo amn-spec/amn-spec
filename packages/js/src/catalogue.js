@@ -43,6 +43,7 @@ export const ELEMENT_KINDS = {
   guardrail: { family: 'control', keyword: 'guardrail' },
   approval: { family: 'control', keyword: 'approval' },
   evaluator: { family: 'control', keyword: 'evaluator' },
+  hook: { family: 'control', keyword: 'hook' },
   'trust-boundary': { family: 'boundary', keyword: 'boundary', container: true },
   group: { family: 'boundary', keyword: 'group', container: true },
   start: { family: 'event', keyword: 'start' },
@@ -162,6 +163,12 @@ export const ENV_ALIASES = { client: 'client-device' };
 
 export const TRUST_LEVELS = ['internal', 'third-party', 'untrusted'];
 export const SIDES = ['read', 'write', 'irreversible'];
+/** What provides a tool: the agent harness, an MCP server, a direct API call, or the app's own code. */
+export const TOOL_PROVIDERS = ['builtin', 'mcp', 'api', 'custom'];
+/** Lifecycle points a hook can attach to. */
+export const HOOK_EVENTS = ['session-start', 'user-prompt', 'pre-tool', 'post-tool', 'pre-response', 'stop', 'subagent-stop', 'pre-compact', 'notification'];
+/** What a hook does when it fires. */
+export const HOOK_EFFECTS = ['block', 'modify', 'inject', 'allow', 'log'];
 /** Strength of a side effect, for "strongest side" comparisons. */
 export const SIDE_RANK = { read: 1, write: 2, irreversible: 3 };
 export const EGRESS = ['open', 'allowlist', 'none'];

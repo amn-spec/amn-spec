@@ -1,22 +1,93 @@
 {
   "amn": "0.1",
-  "meta": { "title": "Single agent with tools" },
-  "views": [ { "type": "flow" } ],
+  "meta": {
+    "title": "Single agent with tools"
+  },
+  "views": [
+    {
+      "type": "flow"
+    }
+  ],
   "elements": [
-    { "id": "main", "kind": "model", "label": "General model" },
-    { "id": "start", "kind": "start", "label": "User asks", "trigger": "human", "channel": "cli" },
-    { "id": "laptop", "kind": "environment", "label": "Developer laptop", "env": "developer-machine" },
-    { "id": "coder", "kind": "agent", "label": "Coding agent", "in": "laptop", "loop": { "until": "done", "max": 50 } },
-    { "id": "shell", "kind": "code-execution", "label": "Shell", "in": "laptop", "side": "write" },
-    { "id": "docs", "kind": "mcp-server", "label": "Docs search" },
-    { "id": "docs.search", "kind": "tool", "label": "search", "side": "read", "server": "docs" },
-    { "id": "end-returned", "kind": "end", "outcome": "returned" }
+    {
+      "id": "main",
+      "kind": "model",
+      "label": "General model"
+    },
+    {
+      "id": "start",
+      "kind": "start",
+      "label": "User asks",
+      "trigger": "human",
+      "channel": "cli"
+    },
+    {
+      "id": "laptop",
+      "kind": "environment",
+      "label": "Developer laptop",
+      "env": "developer-machine"
+    },
+    {
+      "id": "coder",
+      "kind": "agent",
+      "label": "Coding agent",
+      "in": "laptop",
+      "loop": {
+        "until": "done",
+        "max": 50
+      }
+    },
+    {
+      "id": "shell",
+      "kind": "code-execution",
+      "label": "Shell",
+      "in": "laptop",
+      "side": "write"
+    },
+    {
+      "id": "docs",
+      "kind": "mcp-server",
+      "label": "Docs search",
+      "transport": "stdio"
+    },
+    {
+      "id": "docs.search",
+      "kind": "tool",
+      "label": "search",
+      "side": "read",
+      "server": "docs"
+    },
+    {
+      "id": "end-returned",
+      "kind": "end",
+      "outcome": "returned"
+    }
   ],
   "connectors": [
-    { "from": "coder", "to": "main", "kind": "runs-on" },
-    { "from": "start", "to": "coder", "kind": "sequence" },
-    { "from": "coder", "to": "shell", "kind": "invoke" },
-    { "from": "coder", "to": "docs.search", "kind": "invoke" },
-    { "from": "coder", "to": "end-returned", "kind": "sequence" }
+    {
+      "from": "coder",
+      "to": "main",
+      "kind": "runs-on"
+    },
+    {
+      "from": "start",
+      "to": "coder",
+      "kind": "sequence"
+    },
+    {
+      "from": "coder",
+      "to": "shell",
+      "kind": "invoke"
+    },
+    {
+      "from": "coder",
+      "to": "docs.search",
+      "kind": "invoke"
+    },
+    {
+      "from": "coder",
+      "to": "end-returned",
+      "kind": "sequence"
+    }
   ]
 }

@@ -48,6 +48,7 @@ const ELEMENT_KINDS = {
   guardrail: { family: 'control', keyword: 'guardrail' },
   approval: { family: 'control', keyword: 'approval' },
   evaluator: { family: 'control', keyword: 'evaluator' },
+  hook: { family: 'control', keyword: 'hook' },
   'trust-boundary': { family: 'boundary', keyword: 'boundary', container: true },
   group: { family: 'boundary', keyword: 'group', container: true },
   start: { family: 'event', keyword: 'start' },
@@ -167,6 +168,12 @@ const ENV_ALIASES = { client: 'client-device' };
 
 const TRUST_LEVELS = ['internal', 'third-party', 'untrusted'];
 const SIDES = ['read', 'write', 'irreversible'];
+/** What provides a tool: the agent harness, an MCP server, a direct API call, or the app's own code. */
+const TOOL_PROVIDERS = ['builtin', 'mcp', 'api', 'custom'];
+/** Lifecycle points a hook can attach to. */
+const HOOK_EVENTS = ['session-start', 'user-prompt', 'pre-tool', 'post-tool', 'pre-response', 'stop', 'subagent-stop', 'pre-compact', 'notification'];
+/** What a hook does when it fires. */
+const HOOK_EFFECTS = ['block', 'modify', 'inject', 'allow', 'log'];
 /** Strength of a side effect, for "strongest side" comparisons. */
 const SIDE_RANK = { read: 1, write: 2, irreversible: 3 };
 const EGRESS = ['open', 'allowlist', 'none'];
@@ -322,7 +329,7 @@ function glyphFor(element) {
   return glyph === undefined ? null : glyph;
 }
 
-return { AMN_VERSION: AMN_VERSION, VIEWS: VIEWS, ELEMENT_KINDS: ELEMENT_KINDS, CORE_KINDS: CORE_KINDS, KEYWORD_TO_KIND: KEYWORD_TO_KIND, KIND_TO_KEYWORD: KIND_TO_KEYWORD, SIMPLE_KEYWORDS: SIMPLE_KEYWORDS, ACTOR_KINDS: ACTOR_KINDS, REASONING_KINDS: REASONING_KINDS, CAPABILITY_KINDS: CAPABILITY_KINDS, CONTEXT_KINDS: CONTEXT_KINDS, CONTAINER_KINDS: CONTAINER_KINDS, CONTROL_KINDS: CONTROL_KINDS, EVENT_KINDS: EVENT_KINDS, MODEL_KINDS: MODEL_KINDS, FLOW_KINDS: FLOW_KINDS, CONNECTOR_KINDS: CONNECTOR_KINDS, FLOW_CONNECTORS: FLOW_CONNECTORS, ARROWS: ARROWS, KIND_TO_ARROW: KIND_TO_ARROW, CONNECTOR_MODES: CONNECTOR_MODES, REF_CLAUSES: REF_CLAUSES, CLAUSE_KEYWORDS: CLAUSE_KEYWORDS, START_TRIGGERS: START_TRIGGERS, WAIT_TRIGGERS: WAIT_TRIGGERS, TRIGGER_ALIASES: TRIGGER_ALIASES, END_OUTCOMES: END_OUTCOMES, OUTCOME_ALIASES: OUTCOME_ALIASES, ENV_KINDS: ENV_KINDS, ENV_ALIASES: ENV_ALIASES, TRUST_LEVELS: TRUST_LEVELS, SIDES: SIDES, SIDE_RANK: SIDE_RANK, EGRESS: EGRESS, MEMORY_SCOPES: MEMORY_SCOPES, JOIN_RULES: JOIN_RULES, ORCHESTRATOR_STRATEGIES: ORCHESTRATOR_STRATEGIES, ROUTER_STRATEGIES: ROUTER_STRATEGIES, GUARDRAIL_TYPES: GUARDRAIL_TYPES, MODEL_HOSTING: MODEL_HOSTING, STEP_STATUSES: STEP_STATUSES, isProfileKind: isProfileKind, coreKind: coreKind, effectiveKind: effectiveKind, familyOf: familyOf, isContainerKind: isContainerKind, TRIGGER_GLYPHS: TRIGGER_GLYPHS, OUTCOME_GLYPHS: OUTCOME_GLYPHS, ENV_GLYPHS: ENV_GLYPHS, glyphFor: glyphFor };
+return { AMN_VERSION: AMN_VERSION, VIEWS: VIEWS, ELEMENT_KINDS: ELEMENT_KINDS, CORE_KINDS: CORE_KINDS, KEYWORD_TO_KIND: KEYWORD_TO_KIND, KIND_TO_KEYWORD: KIND_TO_KEYWORD, SIMPLE_KEYWORDS: SIMPLE_KEYWORDS, ACTOR_KINDS: ACTOR_KINDS, REASONING_KINDS: REASONING_KINDS, CAPABILITY_KINDS: CAPABILITY_KINDS, CONTEXT_KINDS: CONTEXT_KINDS, CONTAINER_KINDS: CONTAINER_KINDS, CONTROL_KINDS: CONTROL_KINDS, EVENT_KINDS: EVENT_KINDS, MODEL_KINDS: MODEL_KINDS, FLOW_KINDS: FLOW_KINDS, CONNECTOR_KINDS: CONNECTOR_KINDS, FLOW_CONNECTORS: FLOW_CONNECTORS, ARROWS: ARROWS, KIND_TO_ARROW: KIND_TO_ARROW, CONNECTOR_MODES: CONNECTOR_MODES, REF_CLAUSES: REF_CLAUSES, CLAUSE_KEYWORDS: CLAUSE_KEYWORDS, START_TRIGGERS: START_TRIGGERS, WAIT_TRIGGERS: WAIT_TRIGGERS, TRIGGER_ALIASES: TRIGGER_ALIASES, END_OUTCOMES: END_OUTCOMES, OUTCOME_ALIASES: OUTCOME_ALIASES, ENV_KINDS: ENV_KINDS, ENV_ALIASES: ENV_ALIASES, TRUST_LEVELS: TRUST_LEVELS, SIDES: SIDES, TOOL_PROVIDERS: TOOL_PROVIDERS, HOOK_EVENTS: HOOK_EVENTS, HOOK_EFFECTS: HOOK_EFFECTS, SIDE_RANK: SIDE_RANK, EGRESS: EGRESS, MEMORY_SCOPES: MEMORY_SCOPES, JOIN_RULES: JOIN_RULES, ORCHESTRATOR_STRATEGIES: ORCHESTRATOR_STRATEGIES, ROUTER_STRATEGIES: ROUTER_STRATEGIES, GUARDRAIL_TYPES: GUARDRAIL_TYPES, MODEL_HOSTING: MODEL_HOSTING, STEP_STATUSES: STEP_STATUSES, isProfileKind: isProfileKind, coreKind: coreKind, effectiveKind: effectiveKind, familyOf: familyOf, isContainerKind: isContainerKind, TRIGGER_GLYPHS: TRIGGER_GLYPHS, OUTCOME_GLYPHS: OUTCOME_GLYPHS, ENV_GLYPHS: ENV_GLYPHS, glyphFor: glyphFor };
 })();
 
 // ---- src/render/kinds.js
@@ -3415,7 +3422,7 @@ class Parser {
       break;
     }
     const els = items.map((it) => this.declare(it.tok.value, kind, it.tok, it.label));
-    const clauses = this.parseClauses();
+    const clauses = this.parseClauses({ allowAt: kind === 'hook' });
     for (const el of els) this.applyClauses(el, clauses);
     return { ids: els.map((e) => e.id), decl: true, tok: kwTok };
   }
@@ -4271,6 +4278,10 @@ class Printer {
     } else if (ELEMENT_KINDS[kind]) {
       parts.push(KIND_TO_KEYWORD[kind], e.id);
       if (label) parts.push(label);
+      if (kind === 'hook' && typeof e.attachedTo === 'string' && this.mentioned.has(e.attachedTo) && ELEMENT_ID.test(e.attachedTo)) {
+        parts.push(`at ${e.attachedTo}`);
+        skip.add('attachedTo');
+      }
     } else {
       return undefined;
     }
@@ -5295,7 +5306,7 @@ const __m13 = (function () {
  * @module lint
  */
 
-const AMN_VERSION = __m5.AMN_VERSION; const VIEWS = __m5.VIEWS; const CORE_KINDS = __m5.CORE_KINDS; const CONNECTOR_KINDS = __m5.CONNECTOR_KINDS; const ACTOR_KINDS = __m5.ACTOR_KINDS; const REASONING_KINDS = __m5.REASONING_KINDS; const CAPABILITY_KINDS = __m5.CAPABILITY_KINDS; const CONTEXT_KINDS = __m5.CONTEXT_KINDS; const CONTAINER_KINDS = __m5.CONTAINER_KINDS; const FLOW_KINDS = __m5.FLOW_KINDS; const FLOW_CONNECTORS = __m5.FLOW_CONNECTORS; const START_TRIGGERS = __m5.START_TRIGGERS; const WAIT_TRIGGERS = __m5.WAIT_TRIGGERS; const END_OUTCOMES = __m5.END_OUTCOMES; const ENV_KINDS = __m5.ENV_KINDS; const EGRESS = __m5.EGRESS; const TRUST_LEVELS = __m5.TRUST_LEVELS; const MEMORY_SCOPES = __m5.MEMORY_SCOPES; const JOIN_RULES = __m5.JOIN_RULES; const SIDES = __m5.SIDES; const SIDE_RANK = __m5.SIDE_RANK; const CONNECTOR_MODES = __m5.CONNECTOR_MODES; const STEP_STATUSES = __m5.STEP_STATUSES; const KIND_TO_ARROW = __m5.KIND_TO_ARROW; const coreKind = __m5.coreKind; const isProfileKind = __m5.isProfileKind;
+const TOOL_PROVIDERS = __m5.TOOL_PROVIDERS; const AMN_VERSION = __m5.AMN_VERSION; const VIEWS = __m5.VIEWS; const CORE_KINDS = __m5.CORE_KINDS; const CONNECTOR_KINDS = __m5.CONNECTOR_KINDS; const ACTOR_KINDS = __m5.ACTOR_KINDS; const REASONING_KINDS = __m5.REASONING_KINDS; const CAPABILITY_KINDS = __m5.CAPABILITY_KINDS; const CONTEXT_KINDS = __m5.CONTEXT_KINDS; const CONTAINER_KINDS = __m5.CONTAINER_KINDS; const FLOW_KINDS = __m5.FLOW_KINDS; const FLOW_CONNECTORS = __m5.FLOW_CONNECTORS; const START_TRIGGERS = __m5.START_TRIGGERS; const WAIT_TRIGGERS = __m5.WAIT_TRIGGERS; const END_OUTCOMES = __m5.END_OUTCOMES; const ENV_KINDS = __m5.ENV_KINDS; const EGRESS = __m5.EGRESS; const TRUST_LEVELS = __m5.TRUST_LEVELS; const MEMORY_SCOPES = __m5.MEMORY_SCOPES; const JOIN_RULES = __m5.JOIN_RULES; const SIDES = __m5.SIDES; const SIDE_RANK = __m5.SIDE_RANK; const CONNECTOR_MODES = __m5.CONNECTOR_MODES; const STEP_STATUSES = __m5.STEP_STATUSES; const KIND_TO_ARROW = __m5.KIND_TO_ARROW; const coreKind = __m5.coreKind; const isProfileKind = __m5.isProfileKind;
 
 /**
  * @typedef {object} Finding
@@ -5447,6 +5458,7 @@ function lint(model) {
       if (el[f] !== undefined && typeof el[f] !== 'number') report('W1', `"${f}" must be a number`, { element: i });
     }
     if (el.inferred !== undefined && typeof el.inferred !== 'boolean') report('W1', '"inferred" must be true or false', { element: i });
+    if (el.deterministic !== undefined && typeof el.deterministic !== 'boolean') report('W1', '"deterministic" must be true or false', { element: i });
     if (el.loop !== undefined) {
       if (!isObject(el.loop)) report('W1', '"loop" must be an object', { element: i });
       else if (el.loop.max !== undefined && typeof el.loop.max !== 'number') report('W1', '"loop.max" must be a number', { element: i });
@@ -5457,6 +5469,8 @@ function lint(model) {
       case 'end': checkEnum(el, i, 'outcome', END_OUTCOMES, true); break;
       case 'intermediate': checkEnum(el, i, 'trigger', WAIT_TRIGGERS); break;
       case 'error': if (el.attachedTo === undefined) report('W1', 'error event needs "attachedTo"', { element: i }); break;
+      case 'hook': if (el.attachedTo === undefined) report('W1', 'hook needs "attachedTo" (write: hook id "Label" at <element>)', { element: i }); break;
+      case 'tool': checkEnum(el, i, 'provider', TOOL_PROVIDERS); break;
       case 'environment': checkEnum(el, i, 'env', ENV_KINDS, true); checkEnum(el, i, 'egress', EGRESS); break;
       case 'trust-boundary': checkEnum(el, i, 'level', TRUST_LEVELS); break;
       case 'memory': checkEnum(el, i, 'scope', MEMORY_SCOPES); break;
@@ -5601,6 +5615,8 @@ function lint(model) {
         const touching = conns.filter(({ c }) => c.from === id || c.to === id);
         if (touching.length && touching.every(({ c }) => c.kind === 'message')) continue;
       }
+      if (kind(id) === 'external-system' && ids.some((t) => kind(t) === 'tool' && /** @type {any} */ (byId.get(t)).system === id)
+        && !conns.some(({ c }) => (c.from === id || c.to === id) && FLOW_CONNECTORS.has(c.kind))) continue;
       report('W4', `${label(id)} cannot be reached from a start event`, { element: /** @type {number} */ (indexOf.get(id)) });
     }
   }
@@ -5775,6 +5791,30 @@ function lint(model) {
     if (/** @type {Record<string, any>} */ (byId.get(c.from)).inferred === true) {
       report('W12', `inferred element "${c.from}" invokes irreversible ${label(c.to)}`, { connector: index });
     }
+  }
+
+  // -- W13: deterministic elements do not run on a model ---------------------------------
+  for (const id of ids) {
+    const el = /** @type {Record<string, any>} */ (byId.get(id));
+    if (!(kind(id) === 'hook' || el.deterministic === true)) continue;
+    if (conns.some(({ c }) => c.kind === 'runs-on' && c.from === id)) {
+      report('W13', `${label(id)} is deterministic (a hook or deterministic=true) but runs on a model`, { element: /** @type {number} */ (indexOf.get(id)) });
+    }
+  }
+
+  // -- W14: every tool says what provides it ----------------------------------------------
+  for (const id of ids) {
+    const el = /** @type {Record<string, any>} */ (byId.get(id));
+    if (kind(id) !== 'tool') continue;
+    const at = { element: /** @type {number} */ (indexOf.get(id)) };
+    if (el.server !== undefined) continue;
+    if (el.provider === 'builtin' || el.provider === 'custom') continue;
+    if (el.provider === 'api') {
+      if (typeof el.system !== 'string' || !byId.has(el.system)) report('W14', `tool "${id}" calls an API but does not name the system it calls (system=<id>)`, at);
+      continue;
+    }
+    if (el.provider === 'mcp') { report('W14', `tool "${id}" says provider=mcp but names no server (declare it with mcp <id> tools …)`, at); continue; }
+    report('W14', `tool "${id}" does not say what provides it: built into the harness (provider=builtin), an MCP server, an API (provider=api system=<id>) or your own code (provider=custom)`, at);
   }
 
   out.sort((x, y) => Number(x.f.rule.slice(1)) - Number(y.f.rule.slice(1))

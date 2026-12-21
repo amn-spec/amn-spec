@@ -522,6 +522,10 @@ class Printer {
     } else if (ELEMENT_KINDS[kind]) {
       parts.push(KIND_TO_KEYWORD[kind], e.id);
       if (label) parts.push(label);
+      if (kind === 'hook' && typeof e.attachedTo === 'string' && this.mentioned.has(e.attachedTo) && ELEMENT_ID.test(e.attachedTo)) {
+        parts.push(`at ${e.attachedTo}`);
+        skip.add('attachedTo');
+      }
     } else {
       return undefined;
     }

@@ -155,11 +155,19 @@
       "level": "third-party"
     },
     {
+      "id": "psp",
+      "kind": "external-system",
+      "label": "Payment provider",
+      "in": "third-party"
+    },
+    {
       "id": "pay",
       "kind": "tool",
       "label": "Payments API",
       "in": "third-party",
-      "side": "irreversible"
+      "side": "irreversible",
+      "provider": "api",
+      "system": "psp"
     },
     {
       "id": "end-handoff",

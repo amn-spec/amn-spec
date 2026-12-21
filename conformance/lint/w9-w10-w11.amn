@@ -1,4 +1,4 @@
 amn structure
   agent a "Agent" loop
-  tool t "Tool"
+  tool t "Tool" provider=builtin
   a ~> t

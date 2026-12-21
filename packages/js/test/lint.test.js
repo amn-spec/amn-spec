@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import { parse, lint, hasErrors } from '../src/index.js';
 
 /** Rule ids found for AMN text. @param {string} text */
-const rules = (text) => lint(parse(text)).map((f) => f.rule);
+// W14 (tool with no provider) is tested on its own; most tests declare bare tools.
+const rules = (text, keepW14 = false) => lint(parse(text)).map((f) => f.rule).filter((r) => keepW14 || r !== 'W14');
 const M = 'models { model m "M" }';
 
 describe('lint', () => {
@@ -26,7 +27,7 @@ describe('lint', () => {
       connectors: [{ from: 's', to: 'e', kind: 'teleport', cardinality: 0, mode: 'fast' }],
       run: { steps: [{ from: 'ghost', status: 'meh' }] },
     });
-    assert.ok(f.every((x) => x.rule === 'W1' || x.rule === 'W4'));
+    assert.ok(f.every((x) => ['W1', 'W4', 'W14'].includes(x.rule)));
     assert.ok(hasErrors(f));
     const msgs = f.map((x) => x.message).join('\n');
     for (const s of ['"amn" must be', 'unknown view', 'needs "trigger"', '"outcome": "won"', '"env": "moon"', '"egress"', '"side"', '"in": "nowhere"', 'needs "attachedTo"', 'not a valid identifier', 'unknown connector kind', '"cardinality"', '"mode"', '"from": "ghost"', '"status"']) {
@@ -96,6 +97,17 @@ describe('lint', () => {
     assert.deepEqual(rules(`amn flow\n${M}\nstart api\nenv sandbox box { agent a "A" on m; tool t "T" side=write }\nstart -> a -> end returned\na ~> t`), [], 'no crossing');
   });
 
+  test('W13: hooks and deterministic elements do not run on a model', () => {
+    assert.deepEqual(rules(`amn structure\n${M}\nguardrail g "G" deterministic=true on m`), ['W13']);
+    assert.ok(rules(`amn structure\n${M}\nagent a "A" on m\nhook h "H" event=pre-tool`).includes('W1'));
+    assert.deepEqual(rules(`amn structure\n${M}\nagent a "A" on m\nhook h "H" at a event=pre-tool effect=block`), []);
+  });
+
+  test('W14: every tool says what provides it', () => {
+    const r = rules(`amn structure\n${M}\nagent a "A" on m\ntool t "T"\ntool b "B" provider=builtin\ntool c "C" provider=api\nsystem s "S"\ntool d "D" provider=api system=s\nmcp x "X" tools y(read)\na ~> t\na ~> b\na ~> c\na ~> d\na ~> x.y`, true);
+    assert.deepEqual(r.filter((x) => x === 'W14'), ['W14', 'W14']);
+  });
+
   test('W12: inferred source of an irreversible invoke', () => {
     assert.deepEqual(rules(`amn structure\n${M}\nagent a "A" on m inferred=true\ntool t "T" side=irreversible\ntool u "U" side=write\na ~> t\na ~> u`), ['W12']);
   });
@@ -105,7 +117,7 @@ describe('lint', () => {
   });
 
   test('findings are sorted by rule, then element, then connector', () => {
-    const f = lint(parse('amn structure\ntool t "T"\nagent a "A" loop\nsubagent s "S"\na ~> s\nt ~> a'));
+    const f = lint(parse('amn structure\ntool t "T" provider=builtin\nagent a "A" loop\nsubagent s "S"\na ~> s\nt ~> a'));
     assert.deepEqual(f.map((x) => [x.rule, x.element ?? x.connector]), [
       ['W2', 0], ['W2', 1], ['W3', 's'], ['W9', 't'], ['W10', 'a'], ['W10', 's'], ['W11', 'a'],
     ]);

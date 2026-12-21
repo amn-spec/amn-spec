@@ -1,0 +1,29 @@
+amn flow "Coding agent with hooks and tool providers"
+  models { model main "Coding model" hosting=vendor-api }
+  start human "Developer prompt" via cli
+  env developer-machine laptop "Developer laptop" {
+    guardrail inject "Prompt injection filter" type=injection
+    agent coder "Coding agent" on main
+    tool read "Read" side=read provider=builtin
+    tool bash "Bash" side=write provider=builtin
+    mcp git "Git server" transport=stdio tools status(read), commit(write)
+    hook nopush "Block force push" at coder event=pre-tool matcher="Bash(git push --force*)" effect=block
+    hook fmt "Run formatter" at coder event=post-tool matcher="Write|Edit" effect=modify
+    hook ctx "Load team rules" at coder event=session-start effect=inject
+    guardrail secrets "Secret scanner" type=pii deterministic=true
+  }
+  boundary third-party {
+    mcp tracker "Issue tracker" transport=http tools create_issue(write)
+    system ci "CI service"
+    tool deploy "Trigger deploy" side=irreversible provider=api system=ci
+  }
+  start -> inject -> coder
+  coder ~> read
+  coder ~> bash
+  coder ~> git.status
+  coder ~> git.commit
+  coder ~> tracker.create_issue
+  coder -> secrets
+  secrets -> deploy : clean
+  secrets -> end escalated "Developer review" : secret found
+  deploy -> end returned "Deployed"

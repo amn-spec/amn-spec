@@ -8,7 +8,7 @@
  */
 
 import {
-  AMN_VERSION, VIEWS, CORE_KINDS, CONNECTOR_KINDS, ACTOR_KINDS, REASONING_KINDS,
+  TOOL_PROVIDERS, AMN_VERSION, VIEWS, CORE_KINDS, CONNECTOR_KINDS, ACTOR_KINDS, REASONING_KINDS,
   CAPABILITY_KINDS, CONTEXT_KINDS, CONTAINER_KINDS, FLOW_KINDS, FLOW_CONNECTORS,
   START_TRIGGERS, WAIT_TRIGGERS, END_OUTCOMES, ENV_KINDS, EGRESS, TRUST_LEVELS, MEMORY_SCOPES,
   JOIN_RULES, SIDES, SIDE_RANK, CONNECTOR_MODES, STEP_STATUSES, KIND_TO_ARROW,
@@ -165,6 +165,7 @@ export function lint(model) {
       if (el[f] !== undefined && typeof el[f] !== 'number') report('W1', `"${f}" must be a number`, { element: i });
     }
     if (el.inferred !== undefined && typeof el.inferred !== 'boolean') report('W1', '"inferred" must be true or false', { element: i });
+    if (el.deterministic !== undefined && typeof el.deterministic !== 'boolean') report('W1', '"deterministic" must be true or false', { element: i });
     if (el.loop !== undefined) {
       if (!isObject(el.loop)) report('W1', '"loop" must be an object', { element: i });
       else if (el.loop.max !== undefined && typeof el.loop.max !== 'number') report('W1', '"loop.max" must be a number', { element: i });
@@ -175,6 +176,8 @@ export function lint(model) {
       case 'end': checkEnum(el, i, 'outcome', END_OUTCOMES, true); break;
       case 'intermediate': checkEnum(el, i, 'trigger', WAIT_TRIGGERS); break;
       case 'error': if (el.attachedTo === undefined) report('W1', 'error event needs "attachedTo"', { element: i }); break;
+      case 'hook': if (el.attachedTo === undefined) report('W1', 'hook needs "attachedTo" (write: hook id "Label" at <element>)', { element: i }); break;
+      case 'tool': checkEnum(el, i, 'provider', TOOL_PROVIDERS); break;
       case 'environment': checkEnum(el, i, 'env', ENV_KINDS, true); checkEnum(el, i, 'egress', EGRESS); break;
       case 'trust-boundary': checkEnum(el, i, 'level', TRUST_LEVELS); break;
       case 'memory': checkEnum(el, i, 'scope', MEMORY_SCOPES); break;
@@ -319,6 +322,8 @@ export function lint(model) {
         const touching = conns.filter(({ c }) => c.from === id || c.to === id);
         if (touching.length && touching.every(({ c }) => c.kind === 'message')) continue;
       }
+      if (kind(id) === 'external-system' && ids.some((t) => kind(t) === 'tool' && /** @type {any} */ (byId.get(t)).system === id)
+        && !conns.some(({ c }) => (c.from === id || c.to === id) && FLOW_CONNECTORS.has(c.kind))) continue;
       report('W4', `${label(id)} cannot be reached from a start event`, { element: /** @type {number} */ (indexOf.get(id)) });
     }
   }
@@ -493,6 +498,30 @@ export function lint(model) {
     if (/** @type {Record<string, any>} */ (byId.get(c.from)).inferred === true) {
       report('W12', `inferred element "${c.from}" invokes irreversible ${label(c.to)}`, { connector: index });
     }
+  }
+
+  // -- W13: deterministic elements do not run on a model ---------------------------------
+  for (const id of ids) {
+    const el = /** @type {Record<string, any>} */ (byId.get(id));
+    if (!(kind(id) === 'hook' || el.deterministic === true)) continue;
+    if (conns.some(({ c }) => c.kind === 'runs-on' && c.from === id)) {
+      report('W13', `${label(id)} is deterministic (a hook or deterministic=true) but runs on a model`, { element: /** @type {number} */ (indexOf.get(id)) });
+    }
+  }
+
+  // -- W14: every tool says what provides it ----------------------------------------------
+  for (const id of ids) {
+    const el = /** @type {Record<string, any>} */ (byId.get(id));
+    if (kind(id) !== 'tool') continue;
+    const at = { element: /** @type {number} */ (indexOf.get(id)) };
+    if (el.server !== undefined) continue;
+    if (el.provider === 'builtin' || el.provider === 'custom') continue;
+    if (el.provider === 'api') {
+      if (typeof el.system !== 'string' || !byId.has(el.system)) report('W14', `tool "${id}" calls an API but does not name the system it calls (system=<id>)`, at);
+      continue;
+    }
+    if (el.provider === 'mcp') { report('W14', `tool "${id}" says provider=mcp but names no server (declare it with mcp <id> tools …)`, at); continue; }
+    report('W14', `tool "${id}" does not say what provides it: built into the harness (provider=builtin), an MCP server, an API (provider=api system=<id>) or your own code (provider=custom)`, at);
   }
 
   out.sort((x, y) => Number(x.f.rule.slice(1)) - Number(y.f.rule.slice(1))
