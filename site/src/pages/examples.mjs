@@ -1,11 +1,11 @@
 // The example gallery and one page per example.
 const FILTERS = [
-  ['all', 'All'], ['start', 'Start here'], ['patterns', 'Patterns and systems'], ['multi-agent', 'Multi-agent'],
+  ['all', 'All'], ['start', 'Start here'], ['patterns', 'Patterns'], ['systems', 'Full systems'], ['multi-agent', 'Multi-agent'],
   ['human-in-the-loop', 'Human in the loop'], ['mcp', 'MCP'], ['deployment', 'Deployment'], ['run', 'Recorded runs'], ['self', 'Self-documented'],
 ];
 
 export function pages(ctx) {
-  const { examples, esc, amnScript, viewer, REPO_URL, BRANCH } = ctx;
+  const { examples, esc, diagram, REPO_URL, BRANCH } = ctx;
   const used = new Set(examples.flatMap((e) => e.tags));
   const cards = examples.map((ex) => `<article class="ex-card" data-tags="${esc(ex.tags.join(' '))}">
   <a class="thumb" href="/examples/${esc(ex.slug)}" aria-label="${esc(ex.title)}"><img src="/examples/${esc(ex.slug)}.svg" alt="" loading="lazy"></a>
@@ -25,7 +25,7 @@ export function pages(ctx) {
 <section class="wrap hero" style="padding-bottom:4px">
   <span class="eyebrow">Gallery</span>
   <h1>Examples</h1>
-  <p class="lead">Common agent patterns drawn in AMN. Open one to explore it interactively, or edit it in the playground and make it yours.</p>
+  <p class="lead">Agent patterns drawn in AMN, from the smallest to full systems. New to AMN? <a href="/learn">Start with Learn</a>. Open one to explore it interactively, or edit it in the playground and make it yours.</p>
 </section>
 <div class="wrap">
   <div class="filters" role="group" aria-label="Filter examples">${FILTERS.filter(([k]) => k === 'all' || used.has(k)).map(([k, l]) => `<button class="chip" data-filter="${k}" aria-pressed="${k === 'all'}">${l}</button>`).join('')}</div>
@@ -55,8 +55,7 @@ export function pages(ctx) {
   </div>
 </section>
 <section class="wrap ex-view">
-  ${amnScript('ex-src', ex.text)}
-  ${viewer('ex-src')}
+  ${diagram('ex-src', ex)}
   <p class="muted" style="font-size:.9rem">${esc(ex.stats)} · ${esc(lintNote)} · Source: <a href="${REPO_URL}/blob/${BRANCH}/${esc(ex.file)}">${esc(ex.file)}</a></p>
 </section>
 <section class="wrap">

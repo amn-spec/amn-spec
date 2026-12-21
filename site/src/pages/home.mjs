@@ -1,8 +1,8 @@
 // The landing page.
 export function pages(ctx) {
-  const { examples, esc, amnScript, viewer, REPO_URL, BRANCH, catalogue } = ctx;
-  const hero = examples.find((e) => e.slug === 'code-review') || examples[examples.length - 1];
-  const first = examples.find((e) => e.slug === 'agent-with-tools') || examples[0];
+  const { examples, lessons, esc, diagram, REPO_URL, BRANCH, catalogue } = ctx;
+  const first = lessons[0];
+  const real = examples.find((e) => e.slug === 'claude-code');
   const nKinds = Object.keys(catalogue.ELEMENT_KINDS).length;
   const nConn = catalogue.CONNECTOR_KINDS.length;
   const body = `
@@ -11,16 +11,22 @@ export function pages(ctx) {
   <h1>Draw agent systems <em>everyone can read</em>.</h1>
   <p class="lead">AMN, the Agent Modelling Notation, is an open visual language for agentic AI: boxes and arrows, plus six facts you must state (how a run starts and ends, which model each step uses, where it runs, what each tool does and who provides it, and where something must say yes), with a key on every diagram and a linter that checks the facts.</p>
   <div class="btn-row">
-    <a class="btn primary" href="/play">Open the playground</a>
-    <a class="btn" href="/learn">Learn AMN in 5 minutes</a>
+    <a class="btn primary" href="/learn">Learn AMN</a>
+    <a class="btn" href="/play">Open the playground</a>
     <a class="btn" href="/examples/">Browse examples</a>
   </div>
 </section>
 
-<section class="wrap demo" aria-label="Interactive example">
-  ${amnScript('hero-src', hero.text)}
-  ${viewer('hero-src')}
-  <p class="muted" style="font-size:.9rem;margin-top:10px">Live and interactive: click any element to see what it connects to, zoom and pan. This is <a href="/examples/${esc(hero.slug)}">${esc(hero.title)}</a>, written as ${hero.text.split('\n').length} lines of AMN text.</p>
+<section class="wrap demo">
+  <h2>Your first diagram is ${first.text.trim().split('\n').length} lines</h2>
+  <p>A customer writes in, an agent looks up their order, and a reply goes back. The text makes the picture, and the key under it says what each shape means.</p>
+  <div class="step" style="margin-top:12px">
+    <div>
+      <pre class="code" data-lang="amn"><code id="first-code">${esc(first.text)}</code></pre>
+      <div class="btn-row"><a class="btn small primary" href="/learn">Learn it step by step</a><a class="btn small" href="/play?example=${esc(first.slug)}">Edit in the playground</a></div>
+    </div>
+    <div>${diagram('first-src', first)}</div>
+  </div>
 </section>
 
 <section class="wrap section">
@@ -45,14 +51,10 @@ export function pages(ctx) {
 </section>
 
 <section class="wrap section">
-  <h2>Ten lines to your first diagram</h2>
-  <div class="step" style="margin-top:12px">
-    <div>
-      <pre class="code" data-lang="amn"><code id="first-code">${esc(first.text)}</code></pre>
-      <div class="btn-row"><a class="btn small primary" href="/play?example=${esc(first.slug)}">Edit this in the playground</a><button class="btn small" data-copy="#first-code">Copy</button></div>
-    </div>
-    <div>${amnScript('first-src', first.text)}${viewer('first-src')}</div>
-  </div>
+  <h2>The same notation on a real system</h2>
+  <p>Claude Code fixing a GitHub issue, with subagents, hooks and two points where the developer has to say yes. Click any element to see what it connects to.</p>
+  ${diagram('real-src', real)}
+  <div class="btn-row"><a class="btn small primary" href="/learn#complex">Read it with a guide</a><a class="btn small" href="/examples/">More examples</a></div>
 </section>
 
 <section class="wrap section">

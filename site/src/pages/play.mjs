@@ -1,7 +1,7 @@
 // The playground: AMN text on the left, a live diagram on the right, lint below.
 export function pages(ctx) {
-  const { examples, esc } = ctx;
-  const data = examples.map((e) => ({ slug: e.slug, title: e.title, group: e.groupLabel, text: e.text }));
+  const { examples, lessons, esc } = ctx;
+  const data = [...lessons, ...examples].map((e) => ({ slug: e.slug, title: e.title, group: e.groupLabel, text: e.text }));
   const groups = [...new Set(data.map((d) => d.group))];
   const options = groups.map((g) => `<optgroup label="${esc(g)}">${data.filter((d) => d.group === g).map((d) => `<option value="${esc(d.slug)}">${esc(d.title)}</option>`).join('')}</optgroup>`).join('');
   const body = `

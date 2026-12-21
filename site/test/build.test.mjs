@@ -7,6 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { build, iconFor, stats } from '../build.mjs';
 import { markdown, slugify } from '../lib/markdown.mjs';
+import { markNew, orderSections } from '../src/pages/learn.mjs';
 import * as catalogue from '../../packages/js/src/catalogue.js';
 
 const out = fs.mkdtempSync(path.join(os.tmpdir(), 'amn-site-'));
@@ -25,7 +26,7 @@ function resolves(url) {
 }
 
 test('builds the main pages', () => {
-  for (const f of ['index.html', 'learn.html', 'play.html', 'symbols.html', 'spec.html', 'reference.html', '404.html', 'examples/index.html', 'amn.js', 'favicon.svg']) {
+  for (const f of ['index.html', 'learn.html', 'learn/more.html', 'learn/cheatsheet.html', 'play.html', 'symbols.html', 'spec.html', 'reference.html', '404.html', 'examples/index.html', 'amn.js', 'favicon.svg']) {
     assert.ok(fs.existsSync(path.join(out, f)), `${f} is missing`);
   }
 });
@@ -68,7 +69,35 @@ test('every example has a page, a rendered SVG and no lint errors', () => {
 test('the playground embeds every example', () => {
   const page = fs.readFileSync(path.join(out, 'play.html'), 'utf8');
   const data = JSON.parse(page.match(/<script type="application\/json" id="pg-examples">([\s\S]*?)<\/script>/)[1]);
-  assert.equal(data.length, result.examples.length);
+  assert.equal(data.length, result.examples.length + result.lessons.length);
+});
+
+test('every playground link opens a diagram the playground has', () => {
+  const page = fs.readFileSync(path.join(out, 'play.html'), 'utf8');
+  const have = new Set(JSON.parse(page.match(/id="pg-examples">([\s\S]*?)<\/script>/)[1]).map((d) => d.slug));
+  for (const f of html) {
+    for (const m of fs.readFileSync(f, 'utf8').matchAll(/href="\/play\?example=([^"]+)"/g)) assert.ok(have.has(m[1]), `${path.relative(out, f)} -> ${m[1]}`);
+  }
+});
+
+test('the lessons have no lint findings, and Learn runs basic, realistic, complex', () => {
+  for (const l of result.lessons) assert.deepEqual(l.findings, [], l.file);
+  const page = fs.readFileSync(path.join(out, 'learn.html'), 'utf8');
+  const at = ['id="basic"', 'id="realistic"', 'id="complex"', 'id="next"'].map((s) => page.indexOf(s));
+  assert.ok(at.every((n, i) => n > (i ? at[i - 1] : 0)), String(at));
+});
+
+test('markNew highlights only added lines', () => {
+  const h = markNew('amn "B"\n  a\n    b\n  }\n', 'amn "A"\n  a\n', (s) => s);
+  assert.equal(h, 'amn "B"\n  a\n<span class="new">    b</span>\n  }');
+});
+
+test('the cheatsheet puts text syntax before JSON and keeps every section', () => {
+  const md = fs.readFileSync(new URL('../../skills/document-my-process/references/cheatsheet.md', import.meta.url), 'utf8');
+  const heads = (s) => [...s.matchAll(/^## (.*)$/gm)].map((m) => m[1]);
+  const ordered = heads(orderSections(md));
+  assert.equal(ordered[0], 'Text syntax in one example');
+  assert.deepEqual([...ordered].sort(), heads(md).sort());
 });
 
 test('iconFor matches spec names to icons', () => {

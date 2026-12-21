@@ -2698,12 +2698,26 @@ function layout(model, opts = {}) {
           const L2 = Math.abs(s.y2 - s.y1); cands.push([s.x, Math.min(s.y1, s.y2) + L2 * 0.3], [s.x, Math.min(s.y1, s.y2) + L2 * 0.7]);
         }
       }
-      const hit = (c) => {
-        const r1 = { x: c[0] - lb.w / 2, y: c[1] - lb.h / 2, w: lb.w, h: lb.h };
-        const ov = (q) => r1.x < q.x + q.w && q.x < r1.x + r1.w && r1.y < q.y + q.h && q.y < r1.y + r1.h;
-        return labelObstacles.some(ov) || placedLabels.some(ov);
+      // crowded: slide along every segment before accepting an overlap
+      for (const s of segs) {
+        for (const t of [0.4, 0.6, 0.2, 0.8, 0.1, 0.9]) cands.push([s.x1 + (s.x2 - s.x1) * t, s.y1 + (s.y2 - s.y1) * t]);
+      }
+      // how much of the label at c would cover something else
+      const overlap = (c) => {
+        const x = c[0] - lb.w / 2, y = c[1] - lb.h / 2;
+        let sum = 0;
+        for (const q of [...labelObstacles, ...placedLabels]) {
+          const w = Math.min(x + lb.w, q.x + q.w) - Math.max(x, q.x), h = Math.min(y + lb.h, q.y + q.h) - Math.max(y, q.y);
+          if (w > 0 && h > 0) sum += w * h;
+        }
+        return sum;
       };
-      labelPos = cands.find((c) => !hit(c)) || cands[0];
+      let least = Infinity;
+      for (const c of cands) {
+        const o = overlap(c);
+        if (o < least) { least = o; labelPos = c; }
+        if (!o) break;
+      }
       if (labelPos) {
         labelPos = [Math.round(labelPos[0]), Math.round(labelPos[1])];
         placedLabels.push({ x: labelPos[0] - lb.w / 2, y: labelPos[1] - lb.h / 2, w: lb.w, h: lb.h });
