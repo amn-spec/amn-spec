@@ -99,7 +99,7 @@ amn structure
       readwrites memory:customer-history scope=user
   }
   boundary third-party {
-    mcp orders "Orders" tools lookup_order(read), issue_refund(irreversible)
+    mcp orders "Orders" transport=http tools lookup_order(read), issue_refund(irreversible)
   }
   start -> support
   support ~> orders.lookup_order
@@ -132,7 +132,7 @@ amn structure
 
 ## Core concepts and symbols
 
-The core has 35 elements in eight families. Each family has its own outline shape, so a reader can tell an actor from a capability from a piece of context before reading any label. Glyphs inside the shape name the specific kind.
+The core has 36 elements in eight families. Each family has its own outline shape, so a reader can tell an actor from a capability from a piece of context before reading any label. Glyphs inside the shape name the specific kind.
 
 ### Actors (rounded rectangle)
 
@@ -594,15 +594,14 @@ A start event declared without an identifier is named `start`, so a single-entry
 
 | Package | Contents | Notes |
 | --- | --- | --- |
-| `icons` | One SVG per element, 24 px and 48 px, outline and filled; a Figma library | MIT or CC BY 4.0; stroke-only so they theme in light and dark |
-| `spec` | This document, JSON Schema, profile guide | Versioned with semver |
-| `parser` | TypeScript and Python parsers for the text syntax to JSON and back | Reference implementation |
-| `render` | JSON to SVG with automatic layout (ELK.js) | Used by every other output |
-| `viewer` | A single-file web component that renders a model as an interactive page | Pan, zoom, click an element for details, switch views, step through a run |
-| `drawio` | A draw.io / diagrams.net shape library plus import and export | draw.io libraries are plain XML, so this is cheap to ship first |
-| `excalidraw` | An Excalidraw library file with hand-drawn variants of every symbol | Fits whiteboard sketching |
-| `mermaid` | A Mermaid plugin so `amn` code blocks render on GitHub and in docs sites | Depends on Mermaid’s external diagram API; fall back to a GitHub Action that renders SVGs |
-| `importers` | Converters from framework definitions and traces (OpenTelemetry GenAI spans, LangGraph, CrewAI, Claude Agent SDK, Open Agent Spec) | Community-maintained profiles |
+| `icons` | 51 standalone SVG icons, one per element and marker | Stroke-only and drawn in `currentColor`, so they theme in light and dark |
+| `spec` | This document, the JSON Schema, and `docs/model.md` with the exact field names, text-to-JSON mapping and linter checks | Versioned with semver |
+| `conformance` | Valid, lint and invalid fixtures with the expected JSON and findings | What a tool runs to claim a conformance level |
+| `packages/js` | Zero-dependency JavaScript: parser, printer, linter, auto-layout SVG renderer with an automatic key, the `<amn-viewer>` web component, Mermaid export and a CLI | Reference implementation |
+| `packages/python` | Standard-library Python: parser, printer, linter, offline page builder, Open Agent Spec importer and a CLI | Agrees with the JavaScript package on every fixture |
+| `libraries` | draw.io, Excalidraw and Lucid shape libraries | Generated from the same geometry as the icons |
+| `skills/document-my-process` | The self-documenting skill | Carries its own copy of the Python package and viewer |
+| Importers | Open Agent Spec today; LangGraph, CrewAI and Claude Agent SDK as profiles later | No OpenTelemetry importer for now |
 
 ### Conformance levels
 
@@ -699,10 +698,10 @@ Related work found in the prior-art scan, and how this draft differs:
 
 **Roadmap**
 
-1. **v0.1 draft**: this spec, the JSON Schema, 35 SVG icons plus the event and environment markers, a draw.io library, and three worked examples.
-2. **v0.2 tooling**: text-syntax parser, renderer with auto-layout, the web viewer, and the Excalidraw library.
-3. **v0.3 skill**: `document-my-process` published as an open skill, plus importers for OpenTelemetry GenAI traces and Open Agent Spec.
-4. **v0.5 community**: Mermaid plugin, framework profiles, a gallery of real systems drawn in the notation.
+1. **v0.1 draft** (done): this spec, the JSON Schema, 51 SVG icons, draw.io, Excalidraw and Lucid libraries, and worked examples.
+2. **v0.2 tooling** (done): JavaScript and Python parsers and linters, a renderer with auto-layout and an automatic key, the web viewer, Mermaid export and the conformance suite.
+3. **v0.3 skill**: `document-my-process` published as an open skill (it works today from the repository), plus the Open Agent Spec importer (done).
+4. **v0.5 community**: framework profiles and a gallery of real systems drawn in the notation.
 5. **v1.0**: frozen core after feedback from at least three teams using it on real systems.
 
 **Open questions**
@@ -726,13 +725,16 @@ Related work found in the prior-art scan, and how this draft differs:
 | Capability | Something an actor invokes: tool, MCP server, skill, code execution, retrieval or model call |
 | Context window | What is loaded into one actor at one time; the subject of the context view |
 | Delegate | Passing a task down and waiting for the result; the caller keeps control |
+| Deterministic | Plain code, not a model: the same input always gives the same result; marked with a solid square on the top-left corner |
 | Environment | Where a session runs (developer machine, sandbox, vendor-hosted, self-hosted, client device); always a trust boundary too |
 | Event | A start, intermediate or end point of a flow, marked by trigger or outcome |
 | Handoff | Passing control of the conversation to another agent for good |
+| Hook | Deterministic code the agent harness runs at a fixed point in an agent's lifecycle, such as before every tool call; it can block, change or add context |
 | Model layer | The band of models along the bottom of a diagram, joined to actors by runs-on connectors |
 | Profile | A versioned, prefixed extension that adds kinds or attributes for one domain or framework |
 | Run view | A diagram of one actual execution, built from a transcript or trace |
 | Side effect | Whether a tool only reads, writes, or does something that cannot be undone |
 | Skill | A packaged set of instructions and files an agent loads on demand |
 | Subagent | An agent spawned by another for a scoped task, with its own isolated context |
+| Tool provider | What a tool belongs to: the agent harness itself, an MCP server (local over stdio or remote over HTTP), an outside API, or the team's own code |
 | Trust boundary | A container whose contents share a trust level; connectors that cross it are flagged for review |

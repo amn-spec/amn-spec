@@ -1,5 +1,7 @@
-import json, os, sys, html
+import json, os, re, subprocess, sys, html
 sys.path.insert(0, os.path.dirname(__file__))
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.join(HERE, "..", "..")
 from prims import *
 from diagram import Diagram, esc
 from examples import code_review, claims
@@ -33,11 +35,21 @@ FILE_CSS = ("<style>svg{color:#111;font-family:Inter,system-ui,sans-serif}.sh,.p
             ".ext{fill:#ececec}.badge{fill:#b8f5d0}.bl{font-size:10.5px;font-weight:600;fill:#0b0b0b}.mband{fill:#f4f4f4}"
             ".nl{font-size:13px;fill:currentColor}.b{font-weight:600}.s{font-size:11.5px;opacity:.72}.el{font-size:11.5px;fill:currentColor}</style>")
 diagrams = {}
+KEY_MODELS = {"code-review": "08-code-review.json", "insurance-claims": "09-insurance-claims.json"}
 for key, fn, label in [("code-review", code_review, "AMN flow and deployment view of a code review agent"),
                        ("insurance-claims", claims, "AMN flow and deployment view of an insurance claim processing agent")]:
     svg = fn().render(label)
-    diagrams[key] = svg
-    file_svg = svg.replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ', 1).replace("<defs>", FILE_CSS + '<rect width="100%" height="100%" fill="#fff"/><defs>', 1)
+    # Every AMN diagram carries a key. The reference renderer draws it from the matching conformance model.
+    vw, vh = (float(v) for v in re.search(r'viewBox="0 0 ([\d.]+) ([\d.]+)"', svg).groups())
+    keyd = json.loads(subprocess.run(["node", os.path.join(HERE, "legend_svg.mjs"), os.path.join(ROOT, "conformance", "valid", KEY_MODELS[key]), str(int(vw)), "k" + key.replace("-", "")],
+                                     check=True, capture_output=True, text=True).stdout)
+    diagrams[key] = svg + keyd["svg"]
+    body = svg.replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ', 1).replace("<defs>", FILE_CSS + '<rect width="100%" height="100%" fill="#fff"/><defs>', 1)
+    body = re.sub(r'^<svg ', f'<svg x="0" y="0" width="{vw:g}" height="{vh:g}" ', body)
+    keysvg = re.sub(r'^<svg ', f'<svg x="0" y="{vh:g}" ', keyd["svg"])
+    th = vh + keyd["height"]
+    file_svg = (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {vw:g} {th:g}" width="{vw:g}" height="{th:g}" role="img" aria-label="{label}, with key">'
+                f'{body}{keysvg}</svg>')
     open(f"{OUT}/examples/{key}.svg", "w").write(file_svg)
 
 # ---------- connectors ----------

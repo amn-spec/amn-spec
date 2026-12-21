@@ -159,8 +159,8 @@ ICONS = [
     ("human", "actor", "Human", "person", "A person who supplies input, approves, or receives output", "role"),
     ("external-system", "actor", "External system", "gear", "Non-agent software the system talks to (API, database, CI)", "owner, trust level"),
     # capabilities
-    ("tool", "capability", "Tool", "wrench", "A single callable function with a schema", "name, side effects (read, write, irreversible)"),
-    ("mcp-server", "capability", "MCP server", "plug", "A Model Context Protocol server exposing tools, resources and prompts", "transport (stdio, HTTP), host, tools exposed"),
+    ("tool", "capability", "Tool", "wrench", "A single callable function with a schema", "name, side effects (read, write, irreversible), provider (built-in, MCP server, API + system, custom code)"),
+    ("mcp-server", "capability", "MCP server", "plug", "A Model Context Protocol server exposing tools, resources and prompts", "transport (stdio = local, HTTP = remote), host, tools exposed"),
     ("skill", "capability", "Skill", "book", "Packaged instructions and files loaded on demand into context", "name, trigger description, files"),
     ("code-execution", "capability", "Code execution", "terminal", "A sandbox where the agent runs code it wrote", "runtime, network access"),
     ("retrieval", "capability", "Retrieval", "magnifier", "Search over a corpus or the web that returns context", "index, top-k"),
