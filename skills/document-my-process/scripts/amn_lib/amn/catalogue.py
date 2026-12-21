@@ -11,6 +11,10 @@ from typing import Any, Dict, FrozenSet, List, Optional, Tuple
 
 AMN_VERSION = "0.2"
 
+#: Full name and public home of the notation. Exported pages link here.
+AMN_NAME = "AMN (Agent Modelling Notation)"
+SITE_URL = "https://amn-three.vercel.app"
+
 # --------------------------------------------------------------------------
 # Element kinds
 # --------------------------------------------------------------------------

@@ -1,4 +1,4 @@
-# AMN editor libraries
+# AMN (Agent Modelling Notation) editor libraries
 
 Drag-and-drop AMN symbols for two diagram editors:
 

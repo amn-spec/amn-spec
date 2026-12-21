@@ -21,6 +21,8 @@ import urllib.parse
 from pathlib import Path
 from typing import Any, Dict, Iterator, List, Optional, Pattern, Tuple, Union
 
+from .catalogue import AMN_NAME, SITE_URL
+
 __all__ = [
     "SECRET_PATTERNS",
     "SecretFoundError",
@@ -158,6 +160,7 @@ pre.amn-text { margin: 0; padding: 16px; overflow: auto; border: 1px solid var(-
 a.download { display: inline-block; margin: 12px 0; padding: 6px 12px; color: #111; background: var(--accent);
   border-radius: 4px; text-decoration: none; font-weight: 600; }
 footer { padding: 0 32px 24px; color: var(--muted); font-size: .8rem; }
+footer a { color: inherit; }
 """.strip()
 
 
@@ -253,7 +256,7 @@ def build_page(model: Dict[str, Any], *, viewer_js: Optional[str] = None,
         ]
     parts += [
         "</main>",
-        '<footer>Drawn in AMN (Agent Modelling Notation).</footer>',
+        f'<footer>Made with <a href="{SITE_URL}">{AMN_NAME}</a>.</footer>',
         "</body>",
         "</html>",
     ]

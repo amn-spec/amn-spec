@@ -94,5 +94,5 @@ ${cheat}
   <a class="card" href="/examples/"><h3>Examples</h3><p>Common agent patterns and two full systems to copy from.</p></a>
 </div>
 </div>`;
-  return [{ file: 'learn.html', urlPath: '/learn', title: 'Learn', description: 'Learn the AMN text syntax in five minutes with live examples and a cheatsheet.', body, scripts: ['/amn.js'] }];
+  return [{ file: 'learn.html', urlPath: '/learn', title: 'Learn', description: 'Learn the AMN (Agent Modelling Notation) text syntax in five minutes with live examples and a cheatsheet.', body, scripts: ['/amn.js'] }];
 }
