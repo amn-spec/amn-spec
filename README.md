@@ -184,6 +184,66 @@ A code review agent, drawn in AMN. Two triggers lead through a code gate that sc
   <img alt="A code review agent in AMN: webhook and chat triggers, an injection scan, a review lead delegating to three reviewers in a sandbox, a judge model call, and a verdict routing to request changes, approve or escalate, with a model layer underneath" src="examples/rendered/08-code-review.svg" width="100%">
 </p>
 
+### Claude Code fixing a GitHub issue
+
+A tool many developers already use, on an everyday job. The developer types `/fix-issue 1234`, a skill the project defines. Claude Code reads the issue through the GitHub MCP server, sends the built-in Explore subagent to find the cause, and proposes a plan. Once the developer approves the plan, it edits the code, runs the tests and has a second subagent review the diff.
+
+The diagram shows what keeps the job safe. Three hooks run as plain code: one blocks edits to `.env` files, one formats every edit, and one stops Claude Code from finishing while tests fail. The warning triangle marks the issue text, which anyone on GitHub can write. The pull request, the one write into someone else's system, waits for the developer to say yes. The setup is one example: the skill, the hooks and the reviewer are things a team adds, not Claude Code defaults.
+
+<p align="center">
+  <img alt="Claude Code on a developer laptop, drawn in AMN: a slash command starts it, it reads CLAUDE.md, a skill and its memory, delegates to an Explore subagent and a code reviewer subagent, has three hooks, and needs the developer's approval for its plan and for opening a pull request through the GitHub MCP server" src="examples/rendered/15-claude-code.svg" width="100%">
+</p>
+
+<details>
+<summary><b>The AMN text for this diagram</b></summary>
+
+```text
+amn "Claude Code fixes a GitHub issue"
+  models {
+    model opus "Claude Opus" provider=anthropic hosting=vendor-api
+    model sonnet "Claude Sonnet" provider=anthropic hosting=vendor-api
+  }
+  start human "/fix-issue 1234" via cli
+  env developer-machine laptop "Developer laptop" {
+    agent claude "Claude Code" on opus loop until="issue fixed, tests pass"
+      readwrites store:memory type=memory scope=project
+      reads prompt:claudemd, skill:fixissue
+    gate plan "Developer approves plan"
+    agent explore "Explore subagent" on opus
+    agent reviewer "Code reviewer subagent" on sonnet
+    tool search "Read, Grep, Glob" side=read provider=builtin
+    tool edit "Edit, Write" side=write provider=builtin
+    tool bash "Bash: tests, git" type=code side=write provider=builtin
+    hook protect "Protect .env files" at claude event=pre-tool matcher="Edit|Write" effect=block
+    hook format "Run formatter" at claude event=post-tool matcher="Edit|Write" effect=modify
+    hook tests "Tests must pass" at claude event=stop effect=block
+    gate allow "Developer allows PR"
+    prompt claudemd "CLAUDE.md"
+    skill fixissue "fix-issue skill"
+    store memory "Auto memory"
+  }
+  env third-party {
+    mcp github "GitHub MCP" transport=http untrusted=true tools issue_read(read), create_pull_request(write)
+  }
+  start -> claude
+  claude -> plan
+  plan -> claude : approved, or rejected with notes
+  claude ~> github.issue_read : read the issue
+  claude =>[context=brief] explore : find the cause
+  claude =>[context=brief] reviewer : review the diff
+  claude ~> search
+  explore ~> search
+  reviewer ~> search
+  claude ~> edit
+  claude ~> bash
+  claude -> allow
+  allow -> github.create_pull_request : approved
+  allow -> claude : rejected
+  github.create_pull_request -> end artifact "Pull request"
+```
+
+</details>
+
 <details>
 <summary><b>Another example: an insurance claim processing agent</b></summary>
 <br>
