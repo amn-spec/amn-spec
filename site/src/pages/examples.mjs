@@ -25,7 +25,7 @@ export function pages(ctx) {
 <section class="wrap hero" style="padding-bottom:4px">
   <span class="eyebrow">Gallery</span>
   <h1>Examples</h1>
-  <p class="lead">Agent patterns drawn in AMN, from the smallest to full systems. New to AMN? <a href="/learn">Start with Learn</a>. Open one to explore it interactively, or edit it in the playground and make it yours.</p>
+  <p class="lead">From the smallest agent to full systems. New to AMN? <a href="/learn">Start with Learn</a>.</p>
 </section>
 <div class="wrap">
   <div class="filters" role="group" aria-label="Filter examples">${FILTERS.filter(([k]) => k === 'all' || used.has(k)).map(([k, l]) => `<button class="chip" data-filter="${k}" aria-pressed="${k === 'all'}">${l}</button>`).join('')}</div>
