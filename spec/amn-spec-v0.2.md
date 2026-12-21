@@ -1,0 +1,355 @@
+# AMN language specification, v0.2 draft
+
+Draft v0.2 · December 2026 · [Licence: CC BY 4.0](../LICENSE-CC-BY-4.0.md)
+
+AMN (Agent Modelling Notation) is an open notation for drawing agentic AI systems. In one sentence: **boxes and arrows, plus six facts you must state, with a key on every diagram and a linter that checks the facts.**
+
+The six facts are the things a reviewer needs and an ordinary flowchart leaves out:
+
+1. **How it starts**: who or what invoked the run (a person, another agent, a schedule, an API call, …).
+2. **How it ends**: what came out (a result, an artifact, a handoff, an escalation, a failure).
+3. **Which model** each reasoning step uses.
+4. **Where it runs**: a developer machine, a sandbox, a vendor's platform, or someone else's system.
+5. **What each tool does and who provides it**: read, write or irreversible; built into the harness, an MCP server, an outside API or your own code.
+6. **Where something must say yes, and what is plain code**: gates (a person, a check or a model approves) and hooks (code the harness runs).
+
+> **What changed from v0.1.** An adversarial review found v0.1 too heavy. v0.2 keeps the six facts and cuts everything else: 36 element kinds became 17, nine connectors became four, five views became one diagram (plus a run mode), and fourteen numbered rules became one error and eight named warnings. The [model reference](../docs/model.md#removed-kinds) lists every removed kind and what to write instead; the parsers say the same in their error messages.
+
+## Why AMN
+
+Agent systems are built faster than anyone can describe them, and every team draws them differently. BPMN describes processes and UML describes software structure; neither has a way to say "this agent runs on that model, inside this sandbox, and can issue refunds through a third-party MCP server without asking anyone". That is exactly what a design review or security review needs to see.
+
+AMN is deliberately small. If a diagram would read the same in plain boxes and arrows, AMN adds nothing; it earns its place only through the six facts, the key and the linter.
+
+| Layer | What it is |
+| --- | --- |
+| **Notation** | 17 kinds of element, 4 connectors, readable in greyscale and sketchable by hand. Every diagram carries a key |
+| **Model** | A JSON format and a text syntax, defined precisely in [`docs/model.md`](../docs/model.md) |
+| **Tooling** | Parser, linter, renderer and viewer (JavaScript and Python), icons, editor libraries, and the `document-my-process` skill that lets an agent draw its own run |
+
+## Design principles
+
+1. **Shape says family, glyph says kind, colour says nothing required.** Every element is identifiable in greyscale.
+2. **Every diagram has a key.** Renderers add it automatically, listing only the symbols and lines that appear. The key is never more than four rows deep.
+3. **Text first.** Every diagram has a canonical text form that diffs cleanly in Git and that an LLM can write.
+4. **Borrow before inventing.** Events, decisions and gates come from BPMN; containers from deployment diagrams.
+5. **Agents are authors.** An agent can emit a valid diagram of its own run without a human cleaning it up.
+
+## Symbols
+
+Seven families. The outline names the family; the glyph inside names the kind.
+
+![The AMN symbol set](../docs/assets/symbols-light.svg)
+
+| Family | Outline | Kinds (text keyword) |
+| --- | --- | --- |
+| **Actors**: reason and decide | rounded rectangle | `agent`, `human`, `system` (external system). An agent that another agent delegates to is drawn with a dashed border |
+| **Capabilities**: things an actor calls | hexagon | `tool`, `mcp` (MCP server, a stacked hexagon), `modelcall` (one model call, not an agent) |
+| **Context**: what an actor knows | document, cylinder | `prompt`, `skill`, `artifact` (documents), `store` (cylinder: memory, a knowledge base, a database, files) |
+| **Control**: order of work | diamond, octagon, notched block | `decision` (diamond), `gate` (octagon), `hook` (notched block) |
+| **Events**: start and end | circle | `start <trigger>` (thin), `end <outcome>` (thick) |
+| **Environments**: where it runs | box with a thick top edge | `env <kind>`; `env third-party` is dashed with a lock |
+| **Models** | slab | `model`, declared in a `models { }` block |
+
+Two markers go on any symbol:
+
+- **Deterministic**: a solid square on the top-left corner means plain code, not a model. Hooks and code gates always carry it; write `deterministic=true` for anything else.
+- **Loop**: a circular arrow badge means the element repeats. Write `loop max=3` or `loop until="tests pass"`.
+
+### Starts and ends
+
+The marker in a start event says who invoked the run; the marker in an end event says how it finished. These are two of the six facts, so they are never optional.
+
+| Start trigger | Meaning | End outcome | Meaning |
+| --- | --- | --- | --- |
+| `human` | A person asked (chat, CLI, form) | `returned` | A result went back to the caller |
+| `a2a` | Another agent called it as a peer | `artifact` | It produced a file, PR, report, … |
+| `mcp` | Called as an MCP tool | `handoff` | Control passed to someone else for good |
+| `parent` | Spawned by a parent agent | `escalated` | A person takes over |
+| `schedule` | A timer or cron job | `failed` | It stopped with an error |
+| `event` | A webhook or system event | `silent` | It finished with no output |
+| `api` | An API or SDK call | | |
+
+### Gates
+
+A gate stops the flow until something says yes. `by` says who decides, and the glyph shows it:
+
+| Written | Glyph | Meaning |
+| --- | --- | --- |
+| `gate ok "Lead approves"` | person | A person approves (the default) |
+| `gate scan "Secret scan" by=code` | shield, plus the deterministic square | A plain-code check |
+| `gate check "Policy check" by=model on m` | spark | A model judges |
+
+A person's gate must draw its rejected branch (and its timed-out branch if it has `timeout`).
+
+### Hooks
+
+A hook is code the agent harness runs at a fixed point in an agent's life, such as before every tool call. It is not a step in the flow; it hangs under its agent.
+
+```amn
+hook nopush "Block force push" at coder event=pre-tool matcher="Bash(git push --force*)" effect=block
+```
+
+`event` is one of `session-start`, `user-prompt`, `pre-tool`, `post-tool`, `pre-response`, `stop`, `subagent-stop`, `pre-compact`, `notification`. `effect` is one of `block`, `modify`, `inject`, `allow`, `log`.
+
+### Tools and their providers
+
+Every tool says what it does (`side=read`, `write` or `irreversible`) and what provides it:
+
+| Written | Provider |
+| --- | --- |
+| `tool bash "Bash" side=write provider=builtin` | Built into the agent harness |
+| `mcp git "Git" transport=stdio tools status(read), commit(write)` | An MCP server: `stdio` is local, `http` is remote |
+| `tool refund "Refund" side=irreversible provider=api system=pay` | An outside API, the external system `pay` |
+| `tool score "Score" side=read provider=custom` | Your own code |
+
+### Environments
+
+An environment is where something runs. Kinds: `developer-machine`, `sandbox`, `vendor-hosted`, `self-hosted`, `client-device`. A place you do not run and cannot see into, such as a third-party MCP server or a payment provider, is `env third-party { … }`, drawn dashed with a lock. Environments nest.
+
+### Models
+
+Models are declared once and named by each element that uses them with `on`:
+
+```amn
+models { model large "Large model"; model fast "Fast model" }
+agent lead "Lead" on large
+agent cheap "Helper" on fast, large   # fast first, large as fallback
+```
+
+The renderer puts the model's name in a badge on the element and lists the models in a band along the bottom. There are no lines to the models.
+
+## Connectors
+
+Four lines. The line style carries the relation; the head carries direction.
+
+![The AMN connectors](../docs/assets/connectors-light.svg)
+
+| Connector | Text | Meaning |
+| --- | --- | --- |
+| **Sequence** | `a -> b` | Then this happens |
+| **Delegate** | `a => b` | Hand a task to another agent and wait for the result |
+| | `a =>> b` | Hand it over for good (a handoff: no return) |
+| | `a =>[3] b`, `a =>[*, async] b` | Fan out to several copies, or don't wait |
+| **Invoke** | `a ~> t` | Call a tool, an MCP tool (`a ~> server.tool`) or a model call |
+| **Read / write** | `a reads store:x`, `a writes artifact:y`, `a readwrites store:z`, or `a ..> y` | Load context or persist state; the arrow points the way data moves |
+
+A sequence label goes after a colon: `review -> end failed : rejected`.
+
+## The linter
+
+One error and eight warnings, each with a name you can search for. The exact checks are in [`docs/model.md`](../docs/model.md#6-linter-rules-precisely).
+
+| Rule | Says |
+| --- | --- |
+| `invalid` (error) | The document is malformed: an unknown kind, a missing reference, a connector between the wrong kinds |
+| `flow-complete` | There is no start or end, or a step cannot be reached from a start |
+| `gate-reject-path` | A person's gate has no rejected (or timed-out) branch |
+| `unguarded-write` | A write or irreversible call crosses into another environment with no gate before it and no blocking hook |
+| `tool-side-effect` | A tool does not say whether it reads, writes or is irreversible |
+| `tool-provider` | A tool does not say what provides it |
+| `model-stated` | An agent, model call or model gate does not name its model |
+| `deterministic-no-model` | Something marked as plain code names a model |
+| `loop-limit` | A loop has no `until` and no `max` |
+
+## The diagram
+
+There is one diagram. It shows the flow from the start events to the end events, the capabilities and context each actor uses, the environments around them, and a badge naming each element's model. A gate mark appears only on calls that the `unguarded-write` rule would flag.
+
+**Run mode.** Write `amn run` instead of `amn`, and add `step` lines, to describe one execution. Viewers then open on the numbered steps:
+
+```amn
+amn run "Answering one question"
+  models { model main "General model" }
+  start human "User asks" via chat
+  agent helper "Helper agent" on main
+  mcp kb "Knowledge server" tools search(read)
+  start -> helper
+  helper ~> kb.search
+  helper -> end returned
+  step start -> helper "Question received"
+  step helper ~> kb.search "Searched the knowledge base" durationMs=640
+  step helper -> end-returned "Answer sent"
+```
+
+## Examples
+
+Each example is a conformance fixture; the rendered SVGs are in [`examples/rendered/`](../examples/rendered/).
+
+### An agent with two tools
+
+```amn
+amn "An agent with two tools"
+  models { model main "General model" }
+  start human "User asks" via chat
+  agent helper "Helper agent" on main
+  tool search "Web search" side=read provider=builtin
+  mcp mail "Email server" transport=stdio tools send(write)
+  start -> helper
+  helper ~> search
+  helper ~> mail.send
+  helper -> end returned "Answer"
+```
+
+### Ask a person before an irreversible action
+
+```amn
+amn "Ask a person before an irreversible action"
+  models { model main "General model" }
+  start human "Customer asks for a refund" via chat
+  agent support "Support agent" on main
+  gate ok "Team lead approves"
+  env third-party {
+    system pay "Payments provider"
+    tool refund "Issue refund" side=irreversible provider=api system=pay
+  }
+  start -> support -> ok
+  ok -> support : approved
+  ok -> end escalated "Lead takes over" : rejected
+  support ~> refund
+  support -> end returned "Refund confirmed"
+```
+
+### A router that hands off
+
+```amn
+amn "Router with handoffs"
+  models { model main "General model"; model small "Small model" }
+  start human "Customer writes" via chat
+  agent triage "Triage" on small
+  agent billing "Billing agent" on main
+  agent tech "Tech support agent" on main
+  start -> triage
+  triage =>> billing : billing question
+  triage =>> tech : technical issue
+  billing -> end returned
+  tech -> end escalated
+```
+
+### A model judges, then a decision loops
+
+```amn
+amn "Evaluator-optimizer loop"
+  models { model main "General model"; model judge "Judge model" }
+  start parent "Spawned by planner"
+  agent writer "Writer" on main reads prompt:accepted-drafts
+  modelcall score "Quality score" on judge purpose=rubric
+  start -> writer -> score -> decision good "Score at least 0.8?"
+  good -> writer : no, max=3
+  good -> end returned : yes
+```
+
+### A coding agent with hooks, in a sandbox
+
+```amn
+amn "A coding agent with a hook, and where its tools come from"
+  models { model main "Coding model" }
+  start human "Developer asks" via cli
+  env developer-machine laptop "Developer laptop" {
+    agent coder "Coding agent" on main
+    tool bash "Bash" side=write provider=builtin
+    mcp git "Git server" transport=stdio tools commit(write)
+    hook nopush "Block force push" at coder event=pre-tool matcher="Bash(git push --force*)" effect=block
+  }
+  env third-party {
+    mcp tracker "Issue tracker" transport=http tools search_issues(read)
+  }
+  start -> coder
+  coder ~> bash
+  coder ~> git.commit
+  coder ~> tracker.search_issues
+  coder -> end returned "Done"
+```
+
+## Text syntax
+
+A file starts with `amn ["Title"]` (or `amn run ["Title"]`). Each following line is a declaration, a flow statement, a `models { }` block, an `env … { }` block or a `step`. `#` starts a comment.
+
+```text
+document    := header line*
+header      := "amn" ["run"] [string]
+line        := models | env | declaration | flow | step
+models      := "models" "{" ("model" id [string] attr*)* "}"
+env         := "env" [env-kind] id [string] attr* "{" line* "}"
+declaration := keyword id [string] ("," id [string])* clause*
+clause      := "on" id ("," id)* | ("reads" | "writes" | "readwrites") ref ("," ref)*
+             | "tools" id "(" side ")" ("," id "(" side ")")* | "loop" attr* | "via" word
+             | "at" id | attr
+flow        := nodes (arrow nodes)+ [":" label]
+nodes       := node ("," node)*
+node        := id | id "." id | keyword id [string] clause* | "end" outcome [string] attr*
+arrow       := "->" | "~>" | "..>" | ("=>" | "=>>") ["[" (count | "*" | "async") ("," "async")? "]"]
+step        := "step" id [arrow id] [string] attr*
+ref         := [keyword ":"] id
+attr        := key "=" (number | string | word | "true" | "false")
+keyword     := "agent" | "human" | "system" | "tool" | "mcp" | "modelcall" | "prompt" | "skill"
+             | "store" | "artifact" | "decision" | "gate" | "hook" | "start" trigger
+```
+
+`start <trigger> [id] ["Label"] [via <channel>]` declares a start event; `end <outcome> ["Label"]` is written inside a flow statement. [`docs/model.md`](../docs/model.md) gives the exact mapping from text to JSON.
+
+## JSON model
+
+The JSON model is the source of truth; the text and the picture are views of it. The [example above](#ask-a-person-before-an-irreversible-action) as JSON, shortened:
+
+```json
+{
+  "amn": "0.2",
+  "meta": { "title": "Ask a person before an irreversible action" },
+  "elements": [
+    { "id": "main", "kind": "model", "label": "General model" },
+    { "id": "start", "kind": "start", "trigger": "human", "label": "Customer asks for a refund", "channel": "chat" },
+    { "id": "support", "kind": "agent", "label": "Support agent", "model": "main" },
+    { "id": "ok", "kind": "gate", "label": "Team lead approves" },
+    { "id": "third-party", "kind": "environment", "trust": "third-party" },
+    { "id": "pay", "kind": "external-system", "label": "Payments provider", "in": "third-party" },
+    { "id": "refund", "kind": "tool", "label": "Issue refund", "side": "irreversible", "provider": "api", "system": "pay", "in": "third-party" }
+  ],
+  "connectors": [
+    { "from": "start", "to": "support", "kind": "sequence" },
+    { "from": "support", "to": "ok", "kind": "sequence" },
+    { "from": "ok", "to": "support", "kind": "sequence", "label": "approved" },
+    { "from": "support", "to": "refund", "kind": "invoke" }
+  ]
+}
+```
+
+The JSON Schema is [`spec/schema/amn-0.2.schema.json`](schema/amn-0.2.schema.json).
+
+## Conformance
+
+| Level | A conforming tool must |
+| --- | --- |
+| **Draw** | Use the symbols with their shapes, line styles and arrowheads, and put a key on every diagram |
+| **Read** | Parse valid AMN JSON or text and render every element and connector |
+| **Write** | Emit AMN with no `invalid` findings, and keep unknown fields when saving a file it loaded |
+| **Validate** | Report every lint rule by its name and severity, as the [conformance suite](../conformance/) expects |
+
+## Self-documenting skill: document-my-process
+
+The [`document-my-process`](../skills/document-my-process/) skill lets an agent turn what it just did, or how it is set up, into one self-contained HTML page drawn in AMN. It collects the agent's environment, models, tools, MCP servers, skills and stores from its own context; redacts secrets and summarises prompts; writes the model; validates it with the linter; and builds the page. Anything the agent guessed rather than saw is marked `inferred` and drawn faded.
+
+## Name and related work
+
+AMN, Agent Modelling Notation, avoids the older Agent UML (AUML) and UML, a trademark of the Object Management Group. Related work: HAWD (agent and human-checkpoint symbols), BPMN-for-agents papers (Ait and Cabot 2024, GAWD 2026), ACDL (context-window diagrams) and Oracle Open Agent Spec (JSON agent descriptions, which AMN can import).
+
+## Governance and versioning
+
+Spec and icons under CC BY 4.0, code under MIT. Semantic versions: v0.x may break; v1.0 freezes the core after at least three teams have used it on real systems. A new kind needs a use case that plain boxes and arrows cannot express, a symbol sketch, and examples from two frameworks.
+
+## Glossary
+
+| Term | Meaning in AMN |
+| --- | --- |
+| Actor | Something that reasons and decides: an agent, a human or an external system |
+| Capability | Something an actor calls: a tool, an MCP server or a model call |
+| Delegate | Passing a task to another agent; by default the caller waits for the result |
+| Deterministic | Plain code, not a model: the same input always gives the same result |
+| Environment | Where something runs; `third-party` means a place you do not control |
+| Gate | A point where a person, a code check or a model must say yes |
+| Handoff | A delegate with no return: control passes for good |
+| Hook | Code the agent harness runs at a fixed point in an agent's life |
+| Key | The legend every AMN diagram carries, listing only the symbols it uses |
+| Side effect | Whether a tool only reads, writes, or does something that cannot be undone |
+| Store | Anything an agent reads from or writes to that outlives one call: memory, a knowledge base, a database, files |
+| Tool provider | What a tool belongs to: the harness, an MCP server, an outside API, or your own code |

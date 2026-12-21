@@ -1,7 +1,7 @@
 # amn-notation (Python)
 
 The reference Python implementation of **AMN (Agent Modelling Notation)**: a parser for the text
-syntax, a printer back to canonical text, the W1–W14 linter, and a builder for the self-contained
+syntax, a printer back to canonical text, the linter (one error rule, `invalid`, and eight named warnings), and a builder for the self-contained
 HTML report page used by the `document-my-process` skill.
 
 It follows the normative [model reference](../../docs/model.md) and passes the shared
@@ -22,7 +22,7 @@ This installs the `amn` command and the `amn` package. Without installing, run
 amn parse model.amn [-o model.json]     # text -> JSON
 amn print model.json [-o model.amn]     # JSON -> canonical text
 amn fmt model.amn [-w]                  # reformat text (-w rewrites the file)
-amn lint model.amn [--json]             # W1–W14; exit 1 when there are errors
+amn lint model.amn [--json]             # exit 1 when there are errors (rule invalid)
 amn page model.amn [-o report.html] [--viewer PATH] [--title T] [--summary S]
 ```
 
@@ -54,7 +54,7 @@ html = build_page(model, viewer_js=load_viewer(), title="How I fixed the bug",
 ```
 
 * `parse(text)` raises `AmnSyntaxError` with `.message`, `.line` and `.column`.
-* `lint(model)` never raises on malformed input; structural problems are reported as W1. Findings
+* `lint(model)` never raises on malformed input; structural problems are reported as `invalid`. Findings
   are sorted by rule, then element order, then connector order. Document-level findings carry
   neither `element` nor `connector`; findings about run steps carry `step`.
 * `find_secrets(model)` returns `[(path, pattern_name)]`, for example
@@ -65,11 +65,11 @@ html = build_page(model, viewer_js=load_viewer(), title="How I fixed the bug",
 * The printer keeps both the element order and the connector order, so text → JSON → text → JSON
   is lossless. Elements nest inside their container blocks when the order allows, and otherwise
   get an explicit `in=` attribute.
-* JSON can hold things the text syntax cannot (several views, extra `meta` keys, extra connector
+* JSON can hold things the text syntax cannot (extra `meta` keys, extra connector
   fields, list or object values). `print_text` writes each such loss as a `#` comment.
-* Two small extensions are accepted when reading and used by the printer only when needed for JSON
+* One small extension is accepted when reading and used by the printer only when needed for JSON
   from other tools: `end <outcome> <id> ["Label"]` as a statement (an end event whose id is not
-  `end-<outcome>`), and a fan-out with only a mode, `=>[async]`.
+  `end-<outcome>`).
 
 ## Tests
 
@@ -92,14 +92,14 @@ MIT, like the rest of the code in this repository.
 
 | Agent Spec | AMN |
 | --- | --- |
-| `Agent` (`llm_config`, `system_prompt`, `tools`, `toolboxes`, `human_in_the_loop`) | agent, model + runs-on, system prompt (named only), tools + invoke, human + message |
-| `ManagerWorkers` | orchestrator delegating to subagents |
-| `Swarm` | agents with handoffs |
+| `Agent` (`llm_config`, `system_prompt`, `tools`, `toolboxes`, `human_in_the_loop`) | agent with its `model`, prompt (named only), tools + invoke, human + sequence ("asks") |
+| `ManagerWorkers` | an agent delegating to worker agents |
+| `Swarm` | agents that delegate with no return (handoffs) |
 | `A2AAgent`, `RemoteAgent`, `OciAgent` | agent with a `remote` badge |
 | `ServerTool`, `ClientTool`, `BuiltinTool`, `RemoteTool` (GET is `read`, other methods `write`) | tool |
 | `MCPTool` | tool under an MCP server named after its client transport |
 | `OpenAiConfig`, `OciGenAiConfig`, `GeminiConfig` / `VllmConfig`, `OllamaConfig` | model hosted by a vendor / locally |
-| `Flow` with `StartNode`, `EndNode`, `LlmNode`, `AgentNode`, `ToolNode`, `ApiNode`, `BranchingNode`, `InputMessageNode`, `OutputMessageNode`, `MapNode`, `ParallelMapNode`, `ParallelFlowNode`, `FlowNode`, `CatchExceptionNode`, `ControlFlowEdge` | flow view: start, end, model call, agent, tool, decision (branch names as labels), wait, parallel, group |
+| `Flow` with `StartNode`, `EndNode`, `LlmNode`, `AgentNode`, `ToolNode`, `ApiNode`, `BranchingNode`, `InputMessageNode`, `OutputMessageNode`, `MapNode`, `ParallelMapNode`, `ParallelFlowNode`, `FlowNode`, `CatchExceptionNode`, `ControlFlowEdge` | start, end, model call, agent, tool, decision (branch names as labels; parallel and catch nodes become decisions too), human (input and output messages); a subflow is drawn inline |
 | anything else | external system marked `inferred`, with its original `oasType` |
 
-Prompt text, prompt templates, URLs, headers and keys are never copied into the model. Data-flow edges are not drawn. Agent Spec does not say whether a server or client tool writes, so those tools get lint warning W9 until you set `side`.
+Prompt text, prompt templates, URLs, headers and keys are never copied into the model. Data-flow edges are not drawn. Agent Spec does not say whether a server or client tool writes, so those tools get the `tool-side-effect` warning until you set `side`.
