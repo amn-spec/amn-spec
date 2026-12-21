@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AMN visual reference</title>
+<meta name="claude:search" content="A visual reference guide for AMN, an open notation for drawing agentic AI systems. It shows the full SVG icon set by family, event markers, connector line styles, badges and construction rules, plus two worked example diagrams: a code review agent and an insurance claim processing agent. Like a BPMN or UML symbol poster for AI agents.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffffff,#0b0b0b);--ink:light-dark(#0b0b0b,#f2f2f2);--mut:light-dark(#555,#a8a8a8);--line:light-dark(#e3e3e3,#2a2a2a);
+--mint:#b8f5d0;--field:light-dark(#b8f5d0,#0f2a1d);--band:light-dark(#f4f4f4,#161616);
+--t-actor:light-dark(#c9f2dc,#173d2b);--t-cap:light-dark(#d6e4ff,#1b2c4f);--t-ctx:light-dark(#fff0bf,#3d3210);--t-ctl:light-dark(#ffd9d2,#4a1f19);--t-env:light-dark(#efe8fd,#2a2240);--t-model:light-dark(#e4e4e4,#2c2c2c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Space Grotesk",Inter,sans-serif;line-height:1.05;margin:0}
+h1{font-size:clamp(40px,6vw,64px);font-weight:700;letter-spacing:-.02em}
+h2{font-size:clamp(30px,3.6vw,44px);font-weight:700;margin-bottom:12px}
+h3{font-size:22px;font-weight:700}
+h4{margin:0 0 4px;font-size:16px}
+p{margin:0 0 12px;max-width:68ch}
+a{color:inherit}
+code,pre{font:14px/1.5 ui-monospace,SFMono-Regular,Menlo,monospace}
+.band{padding-block:clamp(32px,5vw,72px);padding-inline:max(5vw,16px)}
+.wrap{max-width:1240px;margin:0 auto}
+.mut{color:var(--mut)}
+/* hero */
+.hero{background:var(--field);display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:32px;align-items:center}
+.hero .lead{font-size:19px;margin-top:18px}
+.hero .facts{display:flex;flex-wrap:wrap;gap:24px;margin-top:24px}
+.hero .facts b{display:block;font:700 40px/1 "Space Grotesk",sans-serif}
+.hero .facts span{font-size:14px}
+.anat{width:100%;height:auto}
+@media(max-width:860px){.hero{grid-template-columns:1fr}}
+nav{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+nav .scroll{display:flex;gap:6px;padding:8px max(5vw,16px);max-width:100%}
+nav a{flex:none;text-decoration:none;padding:10px 12px;border-radius:8px;font-weight:500;font-size:15px}
+nav a:hover,nav a:focus-visible{background:var(--band)}
+@media(max-width:900px){nav{position:static}}
+.scroll{overflow-x:auto}
+/* family strip */
+.strip{display:grid;grid-template-columns:repeat(auto-fill,minmax(130px,1fr));gap:10px;margin-top:20px}
+.fs{display:flex;flex-direction:column;align-items:center;gap:6px;padding:16px 8px;border-radius:12px;text-decoration:none;text-align:center;font-weight:600;font-size:14px;background:var(--band)}
+.fs:hover,.fs:focus-visible{outline:2px solid var(--ink)}
+/* mode switch */
+.mode{display:inline-flex;border:1.5px solid var(--ink);border-radius:999px;overflow:hidden;margin:6px 0 20px}
+.mode button{font:600 15px Inter,sans-serif;border:0;background:none;color:var(--ink);padding:10px 18px;min-height:44px;cursor:pointer}
+.mode button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+button:focus-visible{outline:3px solid #1a7f4b;outline-offset:2px}
+/* cards */
+.fam{border-top:1.5px solid var(--ink);padding-top:16px;margin-top:36px}
+.fam header{display:flex;flex-wrap:wrap;gap:4px 20px;align-items:baseline;margin-bottom:14px}
+.fam header p{margin:0;color:var(--mut)}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:12px}
+.cards.one{grid-template-columns:1fr}
+.ic{display:grid;grid-template-columns:72px minmax(0,1fr);gap:14px;padding:14px;border-radius:12px;background:var(--band)}
+.ic p{font-size:14px;margin:0 0 6px}
+.ic .at{color:var(--mut);font-size:13px}
+.iv{display:grid;place-items:center;background:var(--bg);border-radius:10px;height:72px}
+.cp{font:600 13px Inter,sans-serif;background:none;color:var(--ink);border:1px solid var(--mut);border-radius:6px;padding:6px 10px;min-height:32px;cursor:pointer;margin-top:2px}
+.cp.ok{background:var(--mint);color:#0b0b0b;border-color:transparent}
+.evs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:20px}
+.evc>p{color:var(--mut);font-size:15px;min-height:3em}
+@media(max-width:900px){.evs{grid-template-columns:1fr}}
+/* svg classes */
+.sh{fill:none}.gf{fill:currentColor;stroke:none}.gp{fill:var(--bg)}
+.dg .sh,.paper{fill:var(--bg)}.dg .dgenv{fill:none}.ext{fill:light-dark(#ececec,#262626)}
+.badge{fill:var(--mint)}.bl{font-size:10.5px;font-weight:600;fill:#0b0b0b}.mband{fill:var(--band)}
+.nl{font-size:13px;fill:currentColor}.b{font-weight:600}.s{font-size:11.5px;opacity:.72}.el{font-size:11.5px;fill:currentColor}
+.tint .f-actor{fill:var(--t-actor)}.tint .f-cap{fill:var(--t-cap)}.tint .f-ctx{fill:var(--t-ctx)}.tint .f-ctl{fill:var(--t-ctl)}.tint .f-env{fill:var(--t-env)}.tint .f-model{fill:var(--t-model)}
+.tint .dg .dgenv{fill:none}.tint .ext{fill:light-dark(#e2e2e2,#303030)}
+/* connectors */
+table{border-collapse:collapse;width:100%}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:middle;font-size:15px}
+th{font-size:14px;color:var(--mut);font-weight:600}
+.conn{width:200px;height:auto;display:block}
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--mut)}.stack td:empty{display:none}}
+/* construction */
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:32px;align-items:start}
+@media(max-width:860px){.two{grid-template-columns:1fr}}
+.grid{width:100%;max-width:440px;height:auto;display:block;background:var(--band);border-radius:12px}
+.rules{padding-left:20px;margin:0}.rules li{margin-bottom:8px}
+.small{display:flex;flex-wrap:wrap;gap:10px;padding:16px;background:var(--band);border-radius:12px;margin-top:16px}
+.sws{display:flex;flex-wrap:wrap;gap:8px 18px;list-style:none;padding:0;margin:8px 0 0}
+.sws li{display:flex;align-items:center;gap:8px;font-size:14px}
+.sw{width:22px;height:22px;border-radius:5px;border:1.5px solid var(--ink)}
+.sw.f-actor{background:var(--t-actor)}.sw.f-cap{background:var(--t-cap)}.sw.f-ctx{background:var(--t-ctx)}.sw.f-ctl{background:var(--t-ctl)}.sw.f-env{background:var(--t-env)}.sw.f-model{background:var(--t-model)}
+/* examples */
+.ex{background:var(--band)}
+figure{margin:0}
+.fig{overflow-x:auto;background:var(--bg);border-radius:14px;padding:12px;margin:20px 0 10px}
+.fig svg.dg{display:block;width:100%;min-width:900px;height:auto}
+figcaption{font-size:14px;color:var(--mut);max-width:80ch}
+.exg{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:32px;margin-top:24px}
+@media(max-width:900px){.exg{grid-template-columns:1fr}}
+.steps{padding-left:22px;margin:0}.steps li{margin-bottom:12px}
+.code{position:relative}
+pre{background:var(--bg);border:1px solid var(--line);border-radius:12px;padding:16px;overflow-x:auto;margin:0;max-height:560px}
+.code .cp{position:absolute;top:10px;right:10px;background:var(--bg)}
+.note{font-size:13px;color:var(--mut);margin-top:8px}
+.files{display:flex;flex-wrap:wrap;gap:6px 14px;font:13px ui-monospace,Menlo,monospace;margin-top:12px}
+footer{border-top:1px solid var(--line)}
+</style>
+</head>
+<body>
+<header class="band hero">
+  <div>
+    <h1>AMN visual reference</h1>
+    <p class="lead">The symbols of Agent Modelling Notation, drawn as one consistent outline set. The outline says which family a thing belongs to, the glyph says which kind it is, and colour is optional, so every diagram survives greyscale printing and a whiteboard marker.</p>
+    <div class="facts">
+      <div><b>{{COUNT}}</b><span>SVG icons</span></div>
+      <div><b>8</b><span>shape families</span></div>
+      <div><b>9</b><span>connector types</span></div>
+      <div><b>2</b><span>worked examples</span></div>
+    </div>
+    <p class="note">Draft for AMN v0.1. Symbols follow the v0 spec as of 20 Dec 2026.</p>
+  </div>
+  <figure>{{ANATOMY}}</figure>
+</header>
+<nav aria-label="Sections"><div class="scroll">
+  <a href="#families">Families</a><a href="#icons">Icon set</a><a href="#events">Events</a><a href="#connectors">Connectors</a><a href="#construction">Construction</a><a href="#code-review">Code review example</a><a href="#claims">Insurance claims example</a><a href="#files">Files</a>
+</div></nav>
+
+<main>
+<section class="band" id="families"><div class="wrap">
+  <h2>Shape says family</h2>
+  <p>Eight outlines carry the whole notation. A reader can tell an actor from a capability from a piece of context before reading a single label.</p>
+  <div class="strip">{{FAMSTRIP}}</div>
+</div></section>
+
+<section class="band" id="icons" style="padding-top:0"><div class="wrap">
+  <h2>Icon set</h2>
+  <p>Every core element, drawn on a 48-unit grid. Copy any icon as a standalone SVG that themes with <code>currentColor</code>.</p>
+  <div class="mode" role="group" aria-label="Fill style">
+    <button type="button" id="m-out" aria-pressed="true">Outline</button>
+    <button type="button" id="m-tint" aria-pressed="false">Family tints</button>
+  </div>
+  <div class="mut" style="font-size:14px">Tints apply to the whole page, including the examples. They are an optional emphasis layer and never carry meaning on their own.</div>
+  {{FAMILIES}}
+</div></section>
+
+<section class="band" id="events" style="padding-top:0"><div class="wrap">
+  <div class="fam" style="margin-top:0;border:0">
+  <h2>Events: how a run starts, waits and ends</h2>
+  <p>Borrowed from BPMN. The border says when the event happens and the marker inside says how. A flow may have several start events when the same agent can be reached several ways.</p>
+  </div>
+  <div class="evs">{{EVENTS}}</div>
+</div></section>
+
+<section class="band" id="connectors" style="padding-top:0"><div class="wrap">
+  <h2>Connectors</h2>
+  <p>Line style carries the kind of relationship, the head carries direction. Any connector crossing a trust boundary or environment edge gets a small gate mark where it crosses.</p>
+  <div class="scroll"><table class="stack">
+    <thead><tr><th>Line</th><th>Connector</th><th>From → to</th><th>Meaning</th><th>Text token</th></tr></thead>
+    <tbody>{{CONNECTORS}}</tbody>
+  </table></div>
+</div></section>
+
+<section class="band" id="construction" style="padding-top:0"><div class="wrap">
+  <h2>Construction rules</h2>
+  <div class="two">
+    <figure>{{GRID}}<figcaption style="margin-top:8px">Agent icon on the grid. Dashed red square is the 40-unit live area, solid square the 16-unit glyph box.</figcaption></figure>
+    <div>
+      <ul class="rules">
+        <li><b>Grid.</b> 48 units, 4-unit padding. Family outlines fill the 40-unit live area so every icon reads the same size.</li>
+        <li><b>Stroke.</b> Outlines 2 units, glyphs 1.75, round caps and joins. End events use a 4.2-unit border so they read as final from across a room.</li>
+        <li><b>Glyph box.</b> Glyphs live in a 16-unit box at the optical centre of the outline, nudged down inside cylinders and left inside folded documents.</li>
+        <li><b>Line styles mean something.</b> Dashed outline = spawned subagent; double outline = orchestrator; dash-dot = trust boundary; plain dashes = group. Don't use dashes for decoration.</li>
+        <li><b>Colour is optional.</b> Stroke-only, in <code>currentColor</code>, so icons follow light and dark themes. Family tints below are an emphasis layer for slides and docs.</li>
+        <li><b>Diagram sizes.</b> Actor 156×56, capability 150×46, context 128×54, gateways 54, events 38, model slab 210×40. Labels 13 px semibold, sub-labels 11.5 px.</li>
+      </ul>
+      <ul class="sws" aria-label="Family tints">{{SWATCHES}}</ul>
+    </div>
+  </div>
+  <h3 style="margin-top:32px">At 24 px</h3>
+  <p class="mut">The full set at toolbar size, to check that every glyph still reads.</p>
+  <div class="small">{{SMALL}}</div>
+</div></section>
+
+<section class="band ex" id="code-review"><div class="wrap">
+  <h2>Example: code review agent</h2>
+  <p>A pull-request review agent running in an ephemeral CI sandbox. It combines the flow view with the deployment view: environment, trust boundary and the model band.</p>
+  <figure>
+    <div class="fig">{{CR}}</div>
+    <figcaption>Flow and deployment view. Model badges (Large, Fast, Judge) are shorthand for the runs-on lines drawn to the model band; the "×3" marks one line standing for all three reviewers.</figcaption>
+  </figure>
+  <div class="exg">
+    <div><h3 style="margin-bottom:14px">How to read it</h3>{{CR_STEPS}}</div>
+    <div class="code"><h3 style="margin-bottom:14px">Text form</h3><button type="button" class="cp" data-pre="cr-src">Copy</button><pre id="cr-src">{{CR_SYNTAX}}</pre><p class="note">Illustrative: the text syntax is sketched in the spec and its parser is planned for v0.2.</p></div>
+  </div>
+</div></section>
+
+<section class="band" id="claims"><div class="wrap">
+  <h2>Example: insurance claim processing agent</h2>
+  <p>A claims agent run by an insurer on its own infrastructure. It shows three invocation types, a human approval with a timeout, a third-party irreversible tool, and a model whose weights run inside the environment.</p>
+  <figure>
+    <div class="fig">{{IC}}</div>
+    <figcaption>Flow and deployment view. The fraud model slab sits inside the self-hosted environment, which means its weights run there. The large and vision models sit in the band outside every environment, which means they are called as vendor APIs. This is a sample process, not any real insurer's.</figcaption>
+  </figure>
+  <div class="exg">
+    <div><h3 style="margin-bottom:14px">How to read it</h3>{{IC_STEPS}}</div>
+    <div class="code"><h3 style="margin-bottom:14px">Text form</h3><button type="button" class="cp" data-pre="ic-src">Copy</button><pre id="ic-src">{{IC_SYNTAX}}</pre><p class="note">Illustrative: the text syntax is sketched in the spec and its parser is planned for v0.2.</p></div>
+  </div>
+</div></section>
+
+<section class="band ex" id="files"><div class="wrap">
+  <h2>Files</h2>
+  <p>Every icon ships as its own SVG with no CSS, stroke in <code>currentColor</code>, ready for the <code>icons</code> package in the repository. The two example diagrams are also standalone SVGs: <a href="examples/code-review.svg">code-review.svg</a> and <a href="examples/insurance-claims.svg">insurance-claims.svg</a>.</p>
+  <div class="files">{{FILES}}</div>
+</div></section>
+</main>
+<footer class="band"><div class="wrap mut" style="font-size:14px">AMN, Agent Modelling Notation. Icons proposed under CC BY 4.0, matching the spec's licence plan.</div></footer>
+
+<script id="src" type="application/json">{{SOURCES}}</script>
+<script>
+{
+  for (const t of document.querySelectorAll('.stack')) { const h = [...t.rows[0].cells].map(c => c.textContent); for (const r of t.tBodies[0].rows) [...r.cells].forEach((c, i) => c.dataset.l = h[i]); }
+  const src = JSON.parse(document.getElementById('src').textContent);
+  const flash = b => { const t = b.textContent; b.textContent = 'Copied'; b.classList.add('ok'); setTimeout(() => { b.textContent = t; b.classList.remove('ok'); }, 1400); };
+  document.addEventListener('click', async e => {
+    const b = e.target.closest('.cp');
+    if (!b) return;
+    const text = b.dataset.id ? src[b.dataset.id] : document.getElementById(b.dataset.pre).textContent;
+    try { await navigator.clipboard.writeText(text); flash(b); } catch (err) { b.textContent = 'Copy blocked'; }
+  });
+  const out = document.getElementById('m-out'), tint = document.getElementById('m-tint');
+  const set = on => { document.body.classList.toggle('tint', on); out.setAttribute('aria-pressed', !on); tint.setAttribute('aria-pressed', on); try { localStorage.setItem('amn-tint', on ? '1' : '0'); } catch (err) {} };
+  out.addEventListener('click', () => set(false));
+  tint.addEventListener('click', () => set(true));
+  let saved = null; try { saved = localStorage.getItem('amn-tint'); } catch (err) {}
+  if (saved === '1') set(true);
+}
+</script>
+</body>
+</html>
