@@ -37,6 +37,11 @@ def _is_int(v: Any) -> bool:
     return isinstance(v, int) and not isinstance(v, bool)
 
 
+def _is_whole(v: Any) -> bool:
+    """True for 20 and for 20.0, which JavaScript cannot tell apart."""
+    return _is_int(v) or (isinstance(v, float) and v.is_integer())
+
+
 def _is_number(v: Any) -> bool:
     return isinstance(v, (int, float)) and not isinstance(v, bool)
 
@@ -222,6 +227,14 @@ def lint(model: Any) -> List[Finding]:
                     bad('"loop.max" must be a number', element=i)
                 if "budget" in el["loop"] and not isinstance(el["loop"]["budget"], str):
                     bad('"loop.budget" must be text with its unit, such as "$5"', element=i)
+        if "maxTurns" in el or "budget" in el:
+            if el.get("kind") in cat.ELEMENT_KINDS and el["kind"] not in cat.CAP_KINDS:
+                bad('"maxTurns" and "budget" belong on an agent or an environment', element=i)
+            else:
+                if "maxTurns" in el and not (_is_whole(el["maxTurns"]) and el["maxTurns"] >= 1):
+                    bad('"maxTurns" must be a whole number from 1', element=i)
+                if "budget" in el and not isinstance(el["budget"], str):
+                    bad('"budget" must be text with its unit, such as "$5" or "200k tokens"', element=i)
         if "side" in el:
             check_enum(el, i, "side", cat.SIDES)
         k = el.get("kind")

@@ -57,6 +57,16 @@ Three markers add a fact to a symbol:
 - **Loop**: a circular arrow badge means the element repeats. Write `loop until="tests pass" max=30 budget=$5`; the badge shows the limits, a number of rounds and what it may spend.
 - **Untrusted**: a warning triangle marks where text written by outsiders gets in, such as an inbound email, a web page or a public issue. Write `untrusted=true` on a start, tool, MCP server, store or external system. Follow the arrows from a triangle to see which agents read that text, and what those agents can do.
 
+**Caps.** Any agent can state the most it may use, whether or not it loops: `max-turns` is a number of turns and `budget` is a spend with its unit, in money or tokens. Both are written under the agent's name. On an [environment](#environments) they cap everything that runs inside, added together. A `loop` keeps its own `max` and `budget`, which cap the repeats, so write an agent's caps before the word `loop`.
+
+```amn
+env self-hosted driver "Python driver" deterministic=true budget=$10 {       # "max $10 in total"
+  agent draft "Draft" on main max-turns=20 budget="200k tokens"              # "max 20 turns · 200k tokens"
+}
+```
+
+Draw only caps that something enforces.
+
 ### Starts and ends
 
 The marker in a start event says who invoked the run; the marker in an end event says how it finished. These are two of the six facts, so they are never optional.

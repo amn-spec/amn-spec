@@ -83,7 +83,8 @@
       "kind": "agent",
       "label": "Code reviewer subagent",
       "in": "laptop",
-      "model": "sonnet"
+      "model": "sonnet",
+      "maxTurns": 15
     },
     {
       "id": "search",

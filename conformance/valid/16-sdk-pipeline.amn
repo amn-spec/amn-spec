@@ -4,14 +4,14 @@ amn "Six Claude SDK agents run in order by a Python driver"
     model sonnet "Claude Sonnet"
   }
   start human "Runs the script" via cli
-  env self-hosted driver "Python driver: run_pipeline.py" deterministic=true {
-    agent plan "1 Plan" on opus
-    agent research "2 Research" on sonnet
-    agent analyse "3 Analyse" on opus
-    agent draft "4 Draft" on opus
-    agent check "5 Fact-check" on sonnet
+  env self-hosted driver "Python driver: run_pipeline.py" deterministic=true budget=$10 {
+    agent plan "1 Plan" on opus max-turns=5 budget="50k tokens"
+    agent research "2 Research" on sonnet max-turns=40 budget="400k tokens"
+    agent analyse "3 Analyse" on opus max-turns=15 budget="200k tokens"
+    agent draft "4 Draft" on opus max-turns=10 budget="150k tokens"
+    agent check "5 Fact-check" on sonnet max-turns=30 budget="300k tokens"
     gate ok "All claims sourced?" by=code
-    agent edit "6 Edit" on opus
+    agent edit "6 Edit" on opus max-turns=10 budget="100k tokens"
     tool web "WebSearch" side=read provider=builtin untrusted=true
     tool fetch "WebFetch" side=read provider=builtin untrusted=true
   }

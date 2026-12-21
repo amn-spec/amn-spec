@@ -162,6 +162,23 @@ export const TYPE_GLYPHS = {
 };
 /** Kinds that can carry `untrusted: true`: the places text written by outsiders gets in. */
 export const UNTRUSTED_KINDS = new Set(['start', 'tool', 'mcp-server', 'store', 'external-system']);
+
+/** Kinds that can carry a cap on turns (`maxTurns`) and on spend (`budget`). */
+export const CAP_KINDS = new Set(['agent', 'environment']);
+
+/**
+ * The caps written on an agent, for example "max 20 turns · 200k tokens".
+ * On an environment they cover everything that runs inside, so they end "in total".
+ * @param {Record<string, any>} el
+ */
+export function capText(el) {
+  if (!CAP_KINDS.has(el.kind)) return '';
+  const parts = [];
+  if (el.maxTurns != null) parts.push(`${el.maxTurns} turn${el.maxTurns === 1 ? '' : 's'}`);
+  if (el.budget != null && el.budget !== '') parts.push(String(el.budget));
+  if (!parts.length) return '';
+  return `max ${parts.join(' · ')}${el.kind === 'environment' ? ' in total' : ''}`;
+}
 /** How much of its own context a caller passes to the agent it delegates to. */
 export const CONTEXT_MODES = ['full', 'brief'];
 export const MODEL_HOSTING = ['vendor-api', 'cloud-marketplace', 'local'];

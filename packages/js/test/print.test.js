@@ -102,3 +102,10 @@ step ag "think"`);
     assert.throws(() => print(/** @type {any} */ (null)), TypeError);
   });
 });
+
+test('an agent keeps its own caps apart from its loop limits', () => {
+  const m = parse('amn\n  env sandbox box "Box" max-turns=90 budget=$10 {\n    agent a "A" max-turns=20 budget="200k tokens" loop max=3 budget=$2\n  }\n');
+  const a = m.elements.find((e) => e.id === 'a');
+  assert.deepEqual([a.maxTurns, a.budget, a.loop], [20, '200k tokens', { max: 3, budget: '$2' }]);
+  assert.deepEqual(parse(print(m)), m);
+});

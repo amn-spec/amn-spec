@@ -27,6 +27,7 @@ Mermaid has fewer outlines than AMN, so the export keeps meaning through the clo
 | Deterministic element (hooks, code gates, `deterministic=true`) | `■` before the name; on a box, plain code runs the steps inside |
 | Untrusted input (`untrusted=true`) | `⚠` before the name |
 | Loop | `↻` under the name, with its `max` and `budget` |
+| Caps (`max-turns`, `budget`) | `max 20 turns · 200k tokens` under an agent's name; `max $10 in total` on a box's title |
 | Model an element uses | `on <model>` under its name; models sit in a "Model layer" subgraph as parallelograms |
 | Start | Circle with the trigger written under the label |
 | End | Double circle with the outcome |
