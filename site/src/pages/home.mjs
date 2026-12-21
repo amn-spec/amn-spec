@@ -4,12 +4,11 @@ export function pages(ctx) {
   const first = lessons[0];
   const real = examples.find((e) => e.slug === 'claude-code');
   const nKinds = Object.keys(catalogue.ELEMENT_KINDS).length;
-  const nConn = catalogue.CONNECTOR_KINDS.length;
   const body = `
 <section class="hero wrap">
   <span class="eyebrow">Open standard · v${esc(catalogue.AMN_VERSION)} draft</span>
   <h1>Draw agent systems <em>everyone can read</em>.</h1>
-  <p class="lead">AMN (Agent Modelling Notation) is an open visual language for agentic AI: boxes and arrows, plus six facts you must state. How a run starts, how it ends, which model each step uses, where it runs, what each tool does and who provides it, and where something must say yes.</p>
+  <p class="lead">AMN (Agent Modelling Notation) is an open visual language for agentic AI: boxes and arrows, plus six facts you must state: how a run starts, how it ends, which model each step uses, where it runs, what each tool does and who provides it, and where something must say yes.</p>
   <div class="btn-row">
     <a class="btn primary" href="/learn">Learn AMN</a>
     <a class="btn" href="/play">Open the playground</a>
@@ -33,7 +32,7 @@ export function pages(ctx) {
   <h2>Why a notation for agents?</h2>
   <div class="grid cols-3">
     <div class="card"><h3>See the risks</h3><p>Irreversible actions, untrusted input, approvals, hooks, sandboxes and third-party systems are all on the diagram.</p></div>
-    <div class="card"><h3>Read it without training</h3><p>${nKinds} kinds of element and ${nConn} connectors you can sketch on a whiteboard, with a key on every diagram.</p></div>
+    <div class="card"><h3>Read it without training</h3><p>${nKinds} kinds of element and four connectors you can sketch on a whiteboard, with a key on every diagram.</p></div>
     <div class="card"><h3>Keep it in git</h3><p>Diagrams are short text files that people and agents can write, diff, lint and render.</p></div>
   </div>
 </section>
