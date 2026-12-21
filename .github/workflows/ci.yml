@@ -29,6 +29,19 @@ jobs:
           node scripts/build.mjs
           git diff --exit-code -- dist/
 
+  site:
+    name: Explorer site
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - name: Build and check the site
+        run: |
+          node site/build.mjs
+          node --test site/test/build.test.mjs
+
   python:
     name: Python ${{ matrix.python }}
     runs-on: ubuntu-latest
