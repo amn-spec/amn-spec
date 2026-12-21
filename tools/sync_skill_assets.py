@@ -6,7 +6,7 @@ copies of:
 
   packages/python/amn/*.py          -> skills/document-my-process/scripts/amn_lib/amn/
   packages/js/dist/amn.js           -> skills/document-my-process/assets/viewer.js
-  spec/schema/amn-0.1.schema.json   -> skills/document-my-process/references/schema.json
+  spec/schema/amn-0.2.schema.json   -> skills/document-my-process/references/schema.json
 
 Usage (from anywhere; paths are relative to the repository root):
 
@@ -32,7 +32,7 @@ def pairs() -> List[Tuple[Path, Path]]:
     """Return (source, destination) for every synced file."""
     out = [(p, LIB / p.name) for p in sorted((ROOT / "packages" / "python" / "amn").glob("*.py"))]
     out.append((ROOT / "packages" / "js" / "dist" / "amn.js", SKILL / "assets" / "viewer.js"))
-    out.append((ROOT / "spec" / "schema" / "amn-0.1.schema.json", SKILL / "references" / "schema.json"))
+    out.append((ROOT / "spec" / "schema" / "amn-0.2.schema.json", SKILL / "references" / "schema.json"))
     return out
 
 

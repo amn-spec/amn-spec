@@ -154,7 +154,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
     sp.add_argument("-w", "--write", action="store_true", help="rewrite the file in place")
     sp.set_defaults(func=cmd_fmt)
 
-    sp = sub.add_parser("lint", help="check rules W1 to W12 (exit 1 on errors)")
+    sp = sub.add_parser("lint", help="check the AMN lint rules (exit 1 on errors)")
     sp.add_argument("file", help="AMN text or JSON file ('-' for stdin)")
     sp.add_argument("--json", action="store_true", help="print findings as JSON")
     sp.set_defaults(func=cmd_lint)

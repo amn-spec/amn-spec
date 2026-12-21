@@ -31,21 +31,17 @@ def _is_element_id(word: str) -> bool:
     return all(_is_ident(p) for p in word.split("."))
 
 
-def _is_profile_kind(word: str) -> bool:
-    parts = word.split(":")
-    return len(parts) == 2 and _is_ident(parts[0]) and _is_ident(parts[1])
-
-
 def core_kind(element: Element) -> Optional[str]:
-    """The core kind of an element; profile kinds resolve through ``extends``."""
+    """The core kind of an element, or ``None``."""
     kind = element.get("kind")
     if isinstance(kind, str) and kind in cat.ELEMENT_KINDS:
         return kind
-    if isinstance(kind, str) and ":" in kind:
-        ext = element.get("extends")
-        if isinstance(ext, str):
-            return cat.resolve_kind_name(ext)
     return None
+
+
+def _removed_hint(word: str) -> Optional[str]:
+    hint = cat.REMOVED_KEYWORDS.get(word)
+    return f"'{word}' is not in AMN 0.2: {hint}" if hint else None
 
 
 class _Parser:
@@ -53,8 +49,7 @@ class _Parser:
         self.toks: List[Token] = tokenize(text)
         self.pos = 0
         self.meta: Dict[str, Any] = {}
-        self.views: List[Dict[str, Any]] = []
-        self.profiles: List[Dict[str, Any]] = []
+        self.run_mode = False
         self.elements: List[Element] = []
         self.by_id: Dict[str, Element] = {}
         self.decl_line: Dict[str, int] = {}
@@ -201,14 +196,15 @@ class _Parser:
         self.skip_separators()
         t = self.peek()
         if not (t.type == WORD and t.value == "amn"):
-            raise self.error("an AMN document must start with 'amn <view>', for example 'amn flow \"Title\"'", t)
+            raise self.error("an AMN document must start with 'amn [\"Title\"]' or 'amn run [\"Title\"]'", t)
         self.next()
         vt = self.peek()
-        if vt.type != WORD or vt.value not in cat.VIEWS:
-            found = vt.value if vt.type == WORD else vt.describe()
-            raise self.error(f"unknown view '{found}'; expected one of: {', '.join(cat.VIEWS)}", vt)
-        self.next()
-        self.views.append({"type": vt.value})
+        if vt.type == WORD and vt.value == "run":
+            self.next()
+            self.run_mode = True
+        elif vt.type == WORD:
+            old = " (AMN 0.2 has one diagram instead of views)" if vt.value in cat.OLD_VIEWS else ""
+            raise self.error(f"unexpected '{vt.value}'; the header is 'amn [\"Title\"]' or 'amn run [\"Title\"]'{old}", vt)
         if self.peek().type == STRING:
             self.meta["title"] = self.next().value
         self.end_statement()
@@ -249,11 +245,9 @@ class _Parser:
         w = t.value
         nxt = self.peek(1)
         if w == "amn":
-            raise self.error("the 'amn <view>' header may only appear once, on the first line", t)
+            raise self.error("the 'amn' header may only appear once, on the first line", t)
         if w == "step" and nxt.type == WORD:
             return self.step()
-        if w == "profile" and nxt.type == WORD:
-            return self.profile()
         if self.statement_has_arrow():
             return self.flow()
         if w == "models":
@@ -266,11 +260,14 @@ class _Parser:
         if w in cat.CONTINUATION_KEYWORDS:
             raise self.error(
                 f"'{w}' continues a declaration, but the statement before it is not a declaration", t)
-        if w in cat.PLAIN_DECLARATION_KEYWORDS or _is_profile_kind(w):
+        if w in cat.PLAIN_DECLARATION_KEYWORDS:
             self.declaration(inline=False)
             return None
         if w in cat.MODEL_KEYWORDS:
             raise self.error(f"'{w}' declarations must be inside a 'models {{ … }}' block", t)
+        hint = _removed_hint(w)
+        if hint:
+            raise self.error(hint, t)
         raise self.error(
             f"unknown statement '{w}': expected a declaration keyword (agent, tool, …) or a flow statement (a -> b)", t)
 
@@ -321,7 +318,7 @@ class _Parser:
             kw = self.next().value
             if kw == "on":
                 out.append(("on", self.word_list("a model id after 'on'"), t))
-            elif kw in ("reads", "writes", "readwrites", "produces"):
+            elif kw in ("reads", "writes", "readwrites"):
                 refs = self.word_list(f"a ref after '{kw}'")
                 attrs = {}
                 while self.peek().type == ATTR:
@@ -386,10 +383,10 @@ class _Parser:
             el[clause[1]] = clause[2]
         elif ctype == "on":
             models = clause[1]
-            for i, m in enumerate(models):
+            for m in models:
                 if not _is_element_id(m.value):
                     raise self.error(f"invalid model id '{m.value}'", m)
-                self.connect(el["id"], m.value, "runs-on", order=(i + 1) if len(models) > 1 else None)
+            el["model"] = models[0].value if len(models) == 1 else [m.value for m in models]
         elif ctype == "refs":
             _, kw, refs, attrs, _tok = clause
             for r in refs:
@@ -398,10 +395,8 @@ class _Parser:
                     self.connect(rid, el["id"], "read")
                 elif kw == "writes":
                     self.connect(el["id"], rid, "write")
-                elif kw == "readwrites":
-                    self.connect(el["id"], rid, "read-write")
                 else:
-                    self.connect(el["id"], rid, "produces")
+                    self.connect(el["id"], rid, "read-write")
                 self.set_attrs(rid, attrs)
         elif ctype == "tools":
             tools, tok = clause[1], clause[2]
@@ -426,8 +421,8 @@ class _Parser:
                 raise self.error("'via' is only allowed on a 'start' event", clause[2])
             el["channel"] = clause[1]
         elif ctype == "at":
-            if el["kind"] not in ("error", "hook"):
-                raise self.error("'at' is only allowed on an 'error' event or a 'hook'", clause[2])
+            if el["kind"] != "hook":
+                raise self.error("'at' is only allowed on a 'hook'", clause[2])
             el["attachedTo"] = clause[1]
 
     # ------------------------------------------------------------------
@@ -437,18 +432,18 @@ class _Parser:
         kw_tok = self.next()
         kw = kw_tok.value
         fields: Dict[str, Any] = {}
-        if kw in ("start", "wait"):
+        if kw == "start":
             tt = self.peek()
-            allowed = cat.START_TRIGGERS if kw == "start" else cat.WAIT_TRIGGERS
-            aliases = cat.START_TRIGGER_ALIASES if kw == "start" else {}
+            allowed = cat.START_TRIGGERS
+            aliases = cat.START_TRIGGER_ALIASES
             if tt.type != WORD or (tt.value not in allowed and tt.value not in aliases):
                 found = tt.value if tt.type == WORD else tt.describe()
-                raise self.error(f"unknown {kw} trigger '{found}'; expected one of: {', '.join(allowed)}", tt)
+                raise self.error(f"unknown start trigger '{found}'; expected one of: {', '.join(allowed)}", tt)
             self.next()
             fields["trigger"] = aliases.get(tt.value, tt.value)
-            base = "start" if kw == "start" else "wait"
-            kind = "start" if kw == "start" else "intermediate"
-        elif kw == "end":
+            base = "start"
+            kind = "start"
+        else:  # end
             ot = self.peek()
             if ot.type != WORD or (ot.value not in cat.END_OUTCOMES and ot.value not in cat.END_OUTCOME_ALIASES):
                 found = ot.value if ot.type == WORD else ot.describe()
@@ -458,9 +453,6 @@ class _Parser:
             fields["outcome"] = outcome
             base = f"end-{outcome}"
             kind = "end"
-        else:  # error
-            base = "error"
-            kind = "error"
         id_tok = None
         # 'end' takes no id inside a flow statement (it is always new).
         if not (kw == "end" and inline):
@@ -487,32 +479,31 @@ class _Parser:
             self.statements(t)
 
     def container_decl(self) -> None:
-        kw_tok = self.next()
-        kw = kw_tok.value
+        """``env [<env-kind>] <id> ["Label"] [attrs] { … }``; the kind is optional."""
+        self.next()
         fields: Dict[str, Any] = {}
-        if kw == "env":
-            et = self.peek()
-            if et.type != WORD or (et.value not in cat.ENV_KINDS and et.value not in cat.ENV_KIND_ALIASES):
-                found = et.value if et.type == WORD else et.describe()
+        et = self.peek()
+        if et.type == WORD and self.peek(1).type == WORD:
+            if et.value not in cat.ENV_KINDS and et.value not in cat.ENV_KIND_ALIASES:
                 raise self.error(
-                    f"unknown environment kind '{found}'; expected one of: "
-                    f"{', '.join(cat.ENV_KINDS[:-1])}, client", et)
+                    f"unknown environment kind '{et.value}'; expected one of: "
+                    f"{', '.join(cat.ENV_KINDS)} (or client)", et)
             self.next()
             fields["env"] = cat.ENV_KIND_ALIASES.get(et.value, et.value)
-        id_tok = self.expect_word(f"an id after '{kw}'")
+        id_tok = self.expect_word("an id after 'env'")
         id_ = id_tok.value
         label = self.next().value if self.peek().type == STRING else None
         attrs: Dict[str, Any] = {}
         while self.peek().type == ATTR:
             a = self.next()
             attrs[a.key] = a.value
-        if kw == "boundary":
-            if id_ in cat.TRUST_LEVELS and "level" not in attrs:
-                fields["level"] = id_
+        if id_ in cat.TRUST_LEVELS:
             if id_ in self.by_id and id_ not in self.placeholders:
                 id_ = self.alloc_id(id_)
-        el = self.declare(id_, cat.KEYWORD_TO_KIND[kw], label, id_tok, fields)
+        el = self.declare(id_, "environment", label, id_tok, fields)
         el.update(attrs)
+        if "trust" not in el and id_tok.value in cat.TRUST_LEVELS and id_tok.value != "internal":
+            el["trust"] = id_tok.value
         self.containers.append(el["id"])
         try:
             self.open_block()
@@ -538,25 +529,13 @@ class _Parser:
                 return
             if t.type != WORD or t.value not in cat.MODEL_KEYWORDS:
                 raise self.error(
-                    f"only 'model' and 'router' declarations are allowed inside 'models {{ … }}', found {t.describe()}", t)
+                    f"only 'model' declarations are allowed inside 'models {{ … }}', found {t.describe()}", t)
             self.declaration(inline=False)
             self.end_statement()
 
     # ------------------------------------------------------------------
-    # profile, step
+    # step
     # ------------------------------------------------------------------
-    def profile(self) -> None:
-        self.next()
-        prefix = self.next()
-        if not _is_ident(prefix.value):
-            raise self.error(f"invalid profile prefix '{prefix.value}'", prefix)
-        p: Dict[str, Any] = {"prefix": prefix.value}
-        v = self.peek()
-        if v.type in (STRING, NUMBER, WORD):
-            self.next()
-            p["version"] = str(v.value)
-        self.profiles.append(p)
-
     def step(self) -> None:
         self.next()
         frm = self.expect_word("the acting element after 'step'")
@@ -585,11 +564,15 @@ class _Parser:
         links: List[Tuple[Token, Dict[str, Any]]] = []
         while self.peek().type == ARROW:
             arrow = self.next()
-            fan = self.fanout() if self.is_punct("[") else {}
+            fan: Dict[str, Any] = {"returns": False} if arrow.value == "=>>" else {}
+            if self.is_punct("["):
+                if arrow.value not in ("=>", "=>>"):
+                    raise self.error("a fan-out '[n]' only follows a delegate arrow '=>'")
+                fan.update(self.fanout())
             links.append((arrow, fan))
             groups.append(self.nodes())
         if not links:
-            raise self.error("expected an arrow (->, =>, =>>, <=, ~>, ..>, -->)")
+            raise self.error("expected an arrow (->, =>, =>>, ~>, ..>)")
         label = self.next().value if self.peek().type == LABEL else None
         for i, (arrow, fan) in enumerate(links):
             kind = cat.ARROWS[arrow.value]
@@ -617,10 +600,13 @@ class _Parser:
         if nxt.type == WORD:
             if w in cat.EVENT_KEYWORDS:
                 return self.event_decl(inline=True)
-            if w in cat.PLAIN_DECLARATION_KEYWORDS or _is_profile_kind(w):
+            if w in cat.PLAIN_DECLARATION_KEYWORDS:
                 return self.declaration(inline=True)[0]
             if w in cat.CONTAINER_KEYWORDS or w in cat.MODEL_KEYWORDS or w == "models":
                 raise self.error(f"'{w}' cannot be declared inside a flow statement", t)
+            hint = _removed_hint(w)
+            if hint:
+                raise self.error(hint, t)
             raise self.error(f"unexpected '{nxt.value}' after '{w}': separate nodes with ',' or use an arrow", nxt)
         if ":" in w:
             raise self.error(
@@ -637,21 +623,21 @@ class _Parser:
         if t.type == NUMBER:
             self.next()
             if not t.value.isdigit() or int(t.value) < 1:
-                raise self.error(f"cardinality must be a whole number of at least 1 or '*', found '{t.value}'", t)
-            out["cardinality"] = int(t.value)
+                raise self.error(f"a fan-out count must be a whole number of at least 1 or '*', found '{t.value}'", t)
+            out["count"] = int(t.value)
         elif t.type == PUNCT and t.value == "*":
             self.next()
-            out["cardinality"] = "*"
-        elif not (t.type == WORD and t.value in cat.CONNECTOR_MODES):
-            raise self.error(f"expected a number or '*' in '[…]', found {t.describe()}", t)
+            out["count"] = "*"
+        elif not (t.type == WORD and t.value == "async"):
+            raise self.error(f"expected a count (a number or '*') or 'async' in '[…]', found {t.describe()}", t)
         if out and self.is_punct(","):
             self.next()
         m = self.peek()
         if m.type == WORD:
-            if m.value not in cat.CONNECTOR_MODES:
-                raise self.error(f"unknown mode '{m.value}'; expected parallel or async", m)
+            if m.value != "async":
+                raise self.error(f"unknown mode '{m.value}'; expected async", m)
             self.next()
-            out["mode"] = m.value
+            out["async"] = True
         self.expect_punct("]", " to close the fan-out")
         return out
 
@@ -671,9 +657,8 @@ class _Parser:
         doc: Dict[str, Any] = {"amn": cat.AMN_VERSION}
         if self.meta:
             doc["meta"] = self.meta
-        doc["views"] = self.views
-        if self.profiles:
-            doc["profiles"] = self.profiles
+        if self.run_mode:
+            doc["mode"] = "run"
         doc["elements"] = self.elements
         doc["connectors"] = self.connectors
         if self.steps:

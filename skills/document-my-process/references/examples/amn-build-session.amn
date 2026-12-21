@@ -2,22 +2,21 @@ amn run "Building the AMN reference implementation"
   models { model large "Large model" hosting=vendor-api }
   start human "Maintainer asks for the full build" via chat
   env sandbox cloud "Cloud coding sandbox" isolation=container egress=allowlist lifetime=ephemeral {
-    orchestrator lead "Lead agent" on large
-      reads prompt:brief, knowledge:spec
-      produces artifact:pr
-    subagent js "JS core", py "Python core", rend "Renderer and viewer", libs "Editor libraries" on large
-    exec shell "Shell and test runners" side=write
-    parallel join "All done" join=all
-    guardrail tests "All tests pass" type=policy
+    agent lead "Lead agent" on large
+      reads prompt:brief, store:spec
+      writes artifact:pr
+    agent js "JS core", py "Python core", rend "Renderer and viewer", libs "Editor libraries" on large
+    tool shell "Shell and test runners" side=write provider=builtin
+    gate tests "All tests pass" by=code
   }
-  boundary third-party {
-    mcp git "Git host" tools push(write), open_pr(write)
+  env third-party {
+    mcp git "Git host" transport=http tools push(write), open_pr(write)
   }
   start -> lead
   lead ~> shell
-  lead =>[4, parallel] js, py, rend, libs
-  js, py, rend, libs -> join -> tests -> lead
-  lead -> approval review "Maintainer reviews the PR"
+  lead => js, py, rend, libs
+  js, py, rend, libs -> tests -> lead
+  lead -> gate review "Maintainer reviews the PR"
   lead ~> git.push : push branch
   lead ~> git.open_pr : open PR
   review -> end artifact "Pull request" : approved
@@ -29,7 +28,7 @@ amn run "Building the AMN reference implementation"
   step lead => py "Delegated the Python port" phase=Build
   step lead => rend "Delegated layout, SVG rendering and the viewer" phase=Build
   step lead => libs "Delegated draw.io and Excalidraw libraries" phase=Build
-  step join -> tests "Collected results from all four subagents" phase=Verify
+  step js -> tests "Collected results from all four helpers" phase=Verify
   step tests -> lead "Every test suite passed" phase=Verify
   step lead ~> git.push "Pushed the branch" phase=Ship
   step lead ~> git.open_pr "Opened the pull request" phase=Ship

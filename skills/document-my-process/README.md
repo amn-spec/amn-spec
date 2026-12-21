@@ -1,6 +1,6 @@
 # document-my-process
 
-> **Status: working (v0.1).** Copy this folder into your agent's skills directory (for example `~/.claude/skills/document-my-process`) or any agent that supports Agent Skills. It needs Python 3.9+ and nothing else: the AMN tools and the viewer are vendored in `scripts/amn_lib/` and `assets/viewer.js`.
+> **Status: working (AMN 0.2).** Copy this folder into your agent's skills directory (for example `~/.claude/skills/document-my-process`) or any agent that supports Agent Skills. It needs Python 3.9+ and nothing else: the AMN tools and the viewer are vendored in `scripts/amn_lib/` and `assets/viewer.js`.
 >
 > Quick check: `python3 scripts/amn.py skeleton run -o model.json && python3 scripts/amn.py page model.json -o report.html`.
 >
@@ -19,11 +19,10 @@ A skill that lets any agent turn what it just did, or how it is built, into a si
 One self-contained HTML file that works offline, with:
 
 1. A title, a one-paragraph summary written by the agent, and the date and model.
-2. A **structure view** of the agent's setup: where it runs, which models it uses, its system prompt (summarised, never pasted), tools, MCP servers, skills, memory scopes and subagents.
-3. A **run view** of this execution: numbered steps, each clickable to show the tool call, redacted arguments, duration and a result summary.
-4. A **flow view** when the run followed a pattern worth reusing.
-5. Filters to hide low-value steps, and a timeline scrubber to replay the run.
-6. A download button for the JSON model and SVG.
+2. A **diagram** of the agent's setup, with its key: where it runs, which models it uses, its system prompt (summarised, never pasted), tools and where each comes from, MCP servers, skills, stores, hooks and the agents it delegated to.
+3. For a run report, the **numbered steps** of this execution, each clickable to show the call, redacted arguments, duration and a result summary.
+4. Filters to hide low-value steps, and a timeline scrubber to replay the run.
+5. A download button for the JSON model and SVG.
 
 ## SKILL.md (original design)
 
@@ -33,13 +32,13 @@ name: document-my-process
 description: Draw your own setup or the run you just finished as an interactive AMN page. Use when asked to document, diagram, explain or report how you did a task.
 ---
 
-1. Collect: list your environment, models, tools, MCP servers, skills, subagents and memory from your
+1. Collect: list your environment, models, tools, MCP servers, skills, delegated agents and stores from your
    own context. For a run, walk your transcript and record each step: actor,
    capability called, inputs (summarised), outputs (summarised), timing.
 2. Redact: drop secrets, tokens, personal data and file contents. Summarise
    prompts; never copy them. Mark anything you are unsure about as `inferred`.
 3. Model: emit an AMN JSON document (schema in references/schema.json).
-   Use only core kinds unless a profile applies. No coordinates needed.
+   No coordinates needed.
 4. Validate: run scripts/validate (schema + lint). Fix every error.
 5. Render: run scripts/build-page model.json > report.html, which inlines the
    viewer and the model into one file.
@@ -65,7 +64,7 @@ document-my-process/
 
 ## Guardrails
 
-- **Honesty over polish.** Every element is tagged `observed` or `inferred`. The viewer draws inferred elements with a faded outline.
+- **Honesty over polish.** Anything the agent did not observe is marked `inferred`. The viewer draws inferred elements with a faded outline, and `validate` warns when an inferred element makes an irreversible call.
 - **No secret leakage.** Redaction runs before modelling, and the build script refuses to inline strings that match common secret patterns.
 - **Bounded size.** Runs over about 200 steps collapse into expandable phases.
 - **Works without scripts.** If the agent cannot run code, it emits the text syntax in a Markdown code block, which any AMN renderer can draw later.

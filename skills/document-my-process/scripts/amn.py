@@ -54,23 +54,32 @@ def _where(f: Dict[str, Any], model: Dict[str, Any]) -> str:
 
 
 def skill_checks(model: Dict[str, Any]) -> List[Dict[str, Any]]:
-    """Checks this skill adds on top of W1-W12 (rule ids S1-S4)."""
+    """Checks this skill adds on top of the AMN linter, named like its rules."""
     out: List[Dict[str, Any]] = []
     for path, name in find_secrets(model):
-        out.append({"rule": "S1", "severity": "error",
+        out.append({"rule": "secret", "severity": "error",
                     "message": f"{path} looks like a secret ({name}); redact it, the page builder will refuse it"})
     meta = model.get("meta") if isinstance(model.get("meta"), dict) else {}
     if not meta.get("title"):
-        out.append({"rule": "S2", "severity": "warning", "message": "meta.title is missing; the page will be called 'AMN diagram'"})
+        out.append({"rule": "page-title", "severity": "warning", "message": "meta.title is missing; the page will be called 'AMN diagram'"})
+    els = [e for e in model.get("elements") or [] if isinstance(e, dict)]
+    by_id = {e.get("id"): e for e in els}
+    for i, c in enumerate(model.get("connectors") or []):
+        if not isinstance(c, dict) or c.get("kind") != "invoke":
+            continue
+        src, dst = by_id.get(c.get("from")), by_id.get(c.get("to"))
+        if src and dst and src.get("inferred") is True and dst.get("side") == "irreversible":
+            out.append({"rule": "inferred-irreversible", "severity": "warning", "connector": i,
+                        "message": f"'{src.get('id')}' is only inferred but makes an irreversible call; check it or say why"})
     run = model.get("run") if isinstance(model.get("run"), dict) else {}
     steps = run.get("steps") if isinstance(run.get("steps"), list) else []
     if len(steps) > MAX_STEPS:
-        out.append({"rule": "S3", "severity": "warning",
+        out.append({"rule": "run-size", "severity": "warning",
                     "message": f"{len(steps)} run steps (more than {MAX_STEPS}); collapse them into phases, one step per phase"})
     missing = [i + 1 for i, s in enumerate(steps) if isinstance(s, dict) and not s.get("summary")]
     if missing:
         shown = ", ".join(str(n) for n in missing[:10]) + (" ..." if len(missing) > 10 else "")
-        out.append({"rule": "S4", "severity": "warning", "message": f"run steps without a summary: {shown}"})
+        out.append({"rule": "step-summary", "severity": "warning", "message": f"run steps without a summary: {shown}"})
     return out
 
 
@@ -88,12 +97,12 @@ def cmd_validate(args: argparse.Namespace) -> int:
     cons = model.get("connectors") if isinstance(model.get("connectors"), list) else []
     run = model.get("run") if isinstance(model.get("run"), dict) else {}
     steps = run.get("steps") if isinstance(run.get("steps"), list) else []
-    views = [v.get("type") for v in model.get("views") or [] if isinstance(v, dict)]
     verdict = "FAILED" if errors else "OK"
-    print(f"{verdict}: {args.file}: {len(els)} elements, {len(cons)} connectors, {len(steps)} run steps, "
-          f"views {', '.join(views) or '(none)'}; {errors} error(s), {warnings} warning(s)")
+    mode = "run report" if model.get("mode") == "run" else "diagram"
+    print(f"{verdict}: {args.file}: {mode}, {len(els)} elements, {len(cons)} connectors, {len(steps)} run steps; "
+          f"{errors} error(s), {warnings} warning(s)")
     if errors:
-        print("Fix every error (W1-W7, S1) before building the page. Warnings are advice.")
+        print("Fix every error ('invalid', 'secret') before building the page. Warnings are advice.")
     return 1 if errors else 0
 
 
@@ -160,35 +169,31 @@ def skeleton(which: str) -> Dict[str, Any]:
         {"id": "main", "kind": "model", "label": "Your model", "provider": "vendor",
          "hosting": "vendor-api", "description": "The model you run on, as named in your context"},
         {"id": "start", "kind": "start", "label": "User asks", "trigger": "human", "channel": "cli"},
-        {"id": "user", "kind": "human", "label": "Requester", "role": "developer"},
         {"id": "box", "kind": "environment", "label": "Developer machine", "env": "developer-machine",
          "description": "Where you run: developer-machine, sandbox, vendor-hosted, self-hosted or client-device"},
-        {"id": "me", "kind": "agent", "label": "Coding agent", "in": "box",
+        {"id": "me", "kind": "agent", "label": "Coding agent", "in": "box", "model": "main",
          "description": "You. One sentence on your role"},
-        {"id": "sys", "kind": "system-prompt", "label": "System prompt", "in": "box",
+        {"id": "sys", "kind": "prompt", "label": "System prompt", "in": "box",
          "description": "Summarised, never pasted"},
-        {"id": "project-memory", "kind": "memory", "label": "Project instructions file", "scope": "project",
-         "store": "file", "in": "box"},
+        {"id": "project-memory", "kind": "store", "label": "Project instructions file", "scope": "project",
+         "type": "file", "in": "box"},
         {"id": "skill-1", "kind": "skill", "label": "A skill you loaded", "in": "box"},
-        {"id": "shell", "kind": "code-execution", "label": "Shell", "runtime": "bash", "side": "write", "in": "box"},
+        {"id": "shell", "kind": "tool", "label": "Shell", "side": "write", "provider": "builtin", "in": "box"},
         {"id": "edit", "kind": "tool", "label": "Edit file", "side": "write", "provider": "builtin", "in": "box",
          "description": "provider: builtin (part of your harness), api (with system), or custom"},
         {"id": "hook-1", "kind": "hook", "label": "A hook your harness runs", "attachedTo": "me", "event": "pre-tool",
          "effect": "block", "in": "box", "inferred": True,
          "description": "Deterministic script at a lifecycle point. Delete if you have none"},
-        {"id": "third-party", "kind": "trust-boundary", "label": "Third-party services", "level": "third-party"},
-        {"id": "srv", "kind": "mcp-server", "label": "An MCP server", "transport": "stdio", "in": "third-party"},
+        {"id": "third-party", "kind": "environment", "label": "Third-party services", "trust": "third-party"},
+        {"id": "srv", "kind": "mcp-server", "label": "An MCP server", "transport": "http", "in": "third-party"},
         {"id": "srv.search", "kind": "tool", "label": "search", "side": "read", "server": "srv", "in": "third-party"},
-        {"id": "helper", "kind": "subagent", "label": "A subagent you spawned", "in": "box",
+        {"id": "helper", "kind": "agent", "label": "A helper agent you delegated to", "in": "box", "model": "main",
          "inferred": True, "description": "Mark inferred: true for anything you did not observe directly"},
     ]
     connectors: List[Dict[str, Any]] = [
-        {"from": "me", "to": "main", "kind": "runs-on"},
-        {"from": "helper", "to": "main", "kind": "runs-on"},
         {"from": "sys", "to": "me", "kind": "read"},
         {"from": "project-memory", "to": "me", "kind": "read"},
         {"from": "skill-1", "to": "me", "kind": "read"},
-        {"from": "user", "to": "me", "kind": "message", "label": "request"},
         {"from": "start", "to": "me", "kind": "sequence"},
         {"from": "me", "to": "shell", "kind": "invoke"},
         {"from": "me", "to": "edit", "kind": "invoke"},
@@ -196,21 +201,20 @@ def skeleton(which: str) -> Dict[str, Any]:
         {"from": "me", "to": "helper", "kind": "delegate", "label": "subtask"},
     ]
     model: Dict[str, Any] = {
-        "amn": "0.1",
+        "amn": "0.2",
         "meta": {"title": "My setup", "description": "One paragraph: what this agent is and where it runs.",
                  "generatedBy": "agent", "created": today, "model": "Your model"},
-        "views": [{"type": "structure"}],
         "elements": elements,
         "connectors": connectors,
     }
+    elements.append({"id": "result", "kind": "artifact", "label": "Result", "format": "patch", "in": "box"})
+    elements.append({"id": "end-returned", "kind": "end", "label": "Result returned", "outcome": "returned"})
+    connectors.append({"from": "me", "to": "result", "kind": "write"})
+    connectors.append({"from": "me", "to": "end-returned", "kind": "sequence"})
     if which == "run":
+        model["mode"] = "run"
         model["meta"]["title"] = "How I did the task"
         model["meta"]["description"] = "One paragraph: what was asked, what you did, what came out."
-        model["views"] = [{"type": "run"}, {"type": "structure"}]
-        elements.append({"id": "result", "kind": "artifact", "label": "Result", "format": "patch"})
-        elements.append({"id": "end-returned", "kind": "end", "label": "Result returned", "outcome": "returned"})
-        connectors.append({"from": "me", "to": "result", "kind": "produces"})
-        connectors.append({"from": "me", "to": "end-returned", "kind": "sequence"})
         model["run"] = {"steps": [
             {"n": 1, "from": "start", "to": "me", "kind": "sequence", "summary": "Received the request", "phase": "Understand"},
             {"n": 2, "from": "me", "to": "srv.search", "kind": "invoke", "summary": "Searched for the relevant code",
@@ -240,7 +244,7 @@ def build_parser() -> argparse.ArgumentParser:
     sub = p.add_subparsers(dest="command", metavar="COMMAND")
     sub.required = True
 
-    sp = sub.add_parser("validate", help="lint (W1-W12) and skill checks (S1-S4); exit 1 on errors")
+    sp = sub.add_parser("validate", help="AMN lint plus skill checks (secrets, title, inferred irreversible calls, run size); exit 1 on errors")
     sp.add_argument("file", help="model as .json or .amn ('-' for stdin)")
     sp.add_argument("--json", action="store_true", help="print findings as JSON")
     sp.set_defaults(func=cmd_validate)
@@ -266,7 +270,7 @@ def build_parser() -> argparse.ArgumentParser:
     sp.set_defaults(func=cmd_parse)
 
     sp = sub.add_parser("skeleton", help="print a starter JSON model")
-    sp.add_argument("which", choices=["setup", "run"], help="'setup' for a structure view, 'run' for a run report")
+    sp.add_argument("which", choices=["setup", "run"], help="'setup' for your setup, 'run' for a run report")
     sp.add_argument("-o", "--output")
     sp.set_defaults(func=cmd_skeleton)
     return p

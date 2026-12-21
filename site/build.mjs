@@ -61,8 +61,8 @@ export function stats(model) {
 function tagsFor(model, group) {
   const kinds = new Set((model.elements || []).map((e) => e.kind));
   const tags = [group];
-  if (kinds.has('orchestrator') || kinds.has('subagent')) tags.push('multi-agent');
-  if (kinds.has('approval') || kinds.has('human')) tags.push('human-in-the-loop');
+  if ((model.connectors || []).some((c) => c.kind === 'delegate')) tags.push('multi-agent');
+  if (kinds.has('human') || (model.elements || []).some((e) => e.kind === 'gate' && (!e.by || e.by === 'human'))) tags.push('human-in-the-loop');
   if (kinds.has('environment')) tags.push('deployment');
   if (kinds.has('mcp-server')) tags.push('mcp');
   if (model.run && model.run.steps && model.run.steps.length) tags.push('run');
@@ -78,7 +78,7 @@ export function loadExamples() {
     for (const file of files) {
       const text = read(file);
       const jsonFile = file.replace(/\.amn$/, '.json');
-      // conformance fixtures carry the expected JSON (with run steps and profiles the text may not hold)
+      // conformance fixtures carry the expected JSON
       const model = exists(jsonFile) ? JSON.parse(read(jsonFile)) : parse(text);
       let slug = exampleSlug(file);
       while (seen.has(slug)) slug += '-2';
@@ -87,7 +87,7 @@ export function loadExamples() {
       out.push({
         slug, file, text, model, group: src.group, groupLabel: src.groupLabel,
         title: (model.meta && model.meta.title) || slug,
-        view: (model.views && model.views[0] && model.views[0].type) || 'flow',
+        view: model.mode === 'run' ? 'run' : 'diagram',
         blurb: BLURBS[slug] || (model.meta && model.meta.description) || '',
         stats: stats(model), tags: tagsFor(model, src.group),
         errors: findings.filter((f) => f.severity === 'error').length,
@@ -138,7 +138,7 @@ export function iconFor(name, pool = ICONS) {
 
 function stripPrefix(prefix) { return ICONS.filter((i) => i.startsWith(prefix)).map((i) => i.slice(prefix.length)); }
 
-const CONNECTOR_TEXT = { ...catalogue.KIND_TO_ARROW, produces: 'produces', 'runs-on': 'on', read: '..> / reads', write: '..> / writes' };
+const CONNECTOR_TEXT = { ...catalogue.KIND_TO_ARROW, read: '..> / reads', write: '..> / writes' };
 
 /** Turn one spec table into symbol cards, or return null to keep it a table. */
 function symbolCards(table, il) {
@@ -154,7 +154,7 @@ function symbolCards(table, il) {
   if (type === 'trigger') { pool = stripPrefix('start-'); iconPrefix = 'start-'; }
   else if (type === 'outcome') { pool = stripPrefix('end-'); iconPrefix = 'end-'; }
   else if (type === 'environment') { pool = stripPrefix('env-'); iconPrefix = 'env-'; }
-  else { pool = ICONS.filter((i) => !/^(start|end|env|mid)-/.test(i)); iconPrefix = ''; }
+  else { pool = ICONS.filter((i) => !/^(start|end|env)-/.test(i)); iconPrefix = ''; }
   const cards = table.rows.map((r) => {
     const name = r[0];
     const icon = iconFor(name, pool);
@@ -356,17 +356,17 @@ ${renderBlocks(blocks.filter((b) => b !== h1), opts).replace(/^/, `<h1>${inline(
 </div>`;
     return { title, description, body };
   };
-  addPage('spec.html', '/spec', docPage(spec, specBlocks, 'Specification', 'The AMN language specification: symbols, connectors, views, grammar, conformance and the document-my-process skill.'));
+  addPage('spec.html', '/spec', docPage(spec, specBlocks, 'Specification', 'The AMN language specification: the six facts, symbols, connectors, the linter, grammar, conformance and the document-my-process skill.'));
   if (exists('docs/model.md')) addPage('reference.html', '/reference', docPage('docs/model.md', parseBlocks(read('docs/model.md')), 'Model reference', 'The normative AMN JSON model, its text syntax mapping and the exact linter rules.'));
 
   // Symbols, built from the spec's own tables
   const secs = sections(specBlocks);
   const il = (s) => inline(s, { link: linker(spec, copyAsset) });
   const symOpts = { link: linker(spec, copyAsset) };
-  const core = secs.find((s) => /core concepts/i.test(s.title));
-  const conns = secs.find((s) => /^connectors/i.test(s.title));
-  const views = secs.find((s) => /^diagram views/i.test(s.title));
-  const ctxSym = { ...ctx, core, conns, views, il, symOpts, renderSymbolBlocks, sections };
+  const symbols = secs.find((s) => /^symbols$/i.test(s.title));
+  const conns = secs.find((s) => /^connectors$/i.test(s.title));
+  const linter = secs.find((s) => /^the linter$/i.test(s.title));
+  const ctxSym = { ...ctx, symbols, conns, linter, il, symOpts, renderSymbolBlocks, sections };
 
   const pagesDir = path.join(SRC, 'pages');
   for (const name of fs.readdirSync(pagesDir).filter((f) => f.endsWith('.mjs')).sort()) {

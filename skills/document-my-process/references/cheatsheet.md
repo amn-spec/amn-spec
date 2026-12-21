@@ -1,48 +1,42 @@
-# AMN cheatsheet (v0.1)
+# AMN cheatsheet (v0.2)
 
 The full reference is `docs/model.md` in the AMN repository. This page is what you need to write a model.
 
 ## Document
 
 ```json
-{ "amn": "0.1",
+{ "amn": "0.2", "mode": "run",
   "meta": { "title": "…", "description": "…", "generatedBy": "agent", "created": "YYYY-MM-DD", "model": "…" },
-  "views": [ { "type": "run" }, { "type": "structure" } ],
   "elements": [ … ], "connectors": [ … ], "run": { "steps": [ … ] } }
 ```
 
-Views: `structure` (what exists), `flow` (order of work), `run` (one execution), `context` (one actor's context window, `focus: id`), `deployment` (where it runs, on which models).
+There is one diagram. Add `"mode": "run"` (text: `amn run`) and `run.steps` for a run report; leave both out to draw your setup.
 
 ## Elements
 
-Every element: `id` (unique; letters, digits, `-`, `_`), `kind`, optional `label`, `description`, `in` (id of its innermost container), `inferred: true`, `badge`, `loop: { until, max }`, `deterministic: true` (plain code, not a model).
+Every element: `id` (unique; letters, digits, `-`, `_`), `kind`, optional `label`, `description`, `in` (id of its environment), `model` (a model id, or a list: main one first), `inferred: true`, `badge`, `loop: { until, max }`, `deterministic: true` (plain code, not a model).
 
 | Family | kind (text keyword) | Useful fields |
 | --- | --- | --- |
-| Actor | `agent`, `orchestrator` (strategy), `subagent` (parent), `human` (role), `external-system` (`system`) | |
-| Capability | `tool` (**side**: read, write, irreversible; **provider**: builtin, mcp, api, custom; `server`; `system` for api), `mcp-server` (`mcp`; transport: stdio for local, http for remote), `skill`, `code-execution` (`exec`, side), `retrieval`, `model-call` (`modelcall`) | MCP tools are `tool` elements with id `server.tool` and `server: "server"`. Every other tool needs a `provider`: `builtin` for your harness's own tools (Read, Write, Bash), `api` plus `system` naming an `external-system`, or `custom` |
-| Context | `system-prompt` (`prompt`), `few-shot` (`fewshot`), `memory` (scope: turn, session, user, project), `knowledge-source` (`knowledge`), `artifact` | |
-| Control | `decision`, `parallel` (join), `guardrail` (type), `approval` (approver, timeout), `evaluator` (criteria, threshold), `hook` (**attachedTo**, event: session-start, user-prompt, pre-tool, post-tool, pre-response, stop, subagent-stop, pre-compact, notification; matcher; effect: block, modify, inject, allow, log) | Hooks are your harness's configured hook scripts; they are not in the flow, so give them no connectors |
-| Containers | `environment` (`env`: developer-machine, sandbox, vendor-hosted, self-hosted, client-device; isolation, egress), `trust-boundary` (level: internal, third-party, untrusted), `group`, `context-window` (`window`) | |
-| Events | `start` (trigger: human, a2a, mcp, parent, schedule, event, api; channel), `intermediate` (`wait`), `end` (outcome: returned, artifact, handoff, escalated, failed, silent), `error` (attachedTo) | |
-| Models | `model` (provider, hosting: vendor-api, cloud-marketplace, local), `model-router` (strategy) | Put them outside every container unless the weights run inside one |
+| Actor | `agent`, `human` (role), `external-system` (`system`) | An agent you delegated to is just an `agent`; the delegate connector says who leads |
+| Capability | `tool` (**side**: read, write, irreversible; **provider**: builtin, mcp, api, custom; `server`; `system` for api), `mcp-server` (`mcp`; transport: stdio for local, http for remote), `model-call` (`modelcall`) | MCP tools are `tool` elements with id `server.tool` and `server: "server"`. Every other tool needs a `provider`: `builtin` for your harness's own tools (Read, Write, Bash), `api` plus `system` naming an `external-system`, or `custom` |
+| Context | `prompt`, `skill`, `store` (scope: turn, session, user, project, shared; memory, a knowledge base, files), `artifact` | |
+| Control | `decision`, `gate` (by: human (default), code, model; timeout), `hook` (**attachedTo**, event: session-start, user-prompt, pre-tool, post-tool, pre-response, stop, subagent-stop, pre-compact, notification; matcher; effect: block, modify, inject, allow, log) | Hooks are your harness's configured hook scripts; they are not in the flow, so give them no connectors |
+| Environment | `environment` (`env`: developer-machine, sandbox, vendor-hosted, self-hosted, client-device; trust: internal, third-party, untrusted; isolation, egress) | Text `env third-party { … }` for a place you do not control |
+| Events | `start` (trigger: human, a2a, mcp, parent, schedule, event, api; channel), `end` (outcome: returned, artifact, handoff, escalated, failed, silent) | |
+| Models | `model` (provider, hosting: vendor-api, cloud-marketplace, local) | Put them outside every environment unless the weights run inside one |
 
 ## Connectors
 
-`{ "from": "a", "to": "b", "kind": "…", "label"?, "cardinality"?, "mode"?: "parallel" | "async", "order"? }`
+`{ "from": "a", "to": "b", "kind": "…", "label"? }`, plus on a delegate: `returns: false` (a handoff), `count` (a number or `"*"`), `async: true`.
 
 | kind | Text | From → to |
 | --- | --- | --- |
 | `sequence` | `->` | flow node → flow node |
-| `delegate` | `=>` | actor → actor; caller waits for the result |
-| `handoff` | `=>>` | actor → actor; control leaves for good |
-| `return` | `<=` | result coming back |
-| `invoke` | `~>` | actor → capability |
-| `read` | `..>` / `reads` | context or skill → actor |
-| `write`, `read-write` | `..>` / `writes`, `readwrites` | actor → context |
-| `message` | `-->` | asynchronous message |
-| `produces` | `produces` | actor → artifact |
-| `runs-on` | `on` | actor, model call, evaluator → model |
+| `delegate` | `=>`, `=>>` (no return), `=>[3]`, `=>[*, async]` | agent or person → agent |
+| `invoke` | `~>` | actor, model call or gate → tool, MCP server or model call |
+| `read` | `..>` / `reads` | prompt, skill, store or artifact → actor |
+| `write`, `read-write` | `..>` / `writes`, `readwrites` | actor → store or artifact |
 
 ## Run steps
 
@@ -51,25 +45,29 @@ Every element: `id` (unique; letters, digits, `-`, `_`), `kind`, optional `label
 ## Text syntax in one example
 
 ```amn
-amn flow "Title"
+amn "Title"
   models { model main "Model" }
   start human "User asks" via chat
   env sandbox box "Sandbox" egress=allowlist {
     agent me "Agent" on main reads prompt:policy
-    subagent a "Helper A", b "Helper B" on main
+    agent a "Helper A", b "Helper B" on main
+    tool read "Read" side=read provider=builtin
+    hook fmt "Format on save" at me event=post-tool matcher=Write effect=modify
   }
-  mcp gh "Git host" transport=http tools open_pr(write)
-  tool read "Read" side=read provider=builtin
-  hook fmt "Format on save" at me event=post-tool matcher=Write effect=modify
+  env third-party {
+    mcp gh "Git host" transport=http tools open_pr(write)
+  }
   start -> me
   me ~> read
-  me =>[2, parallel] a, b
+  me => a, b
+  me -> gate ok "Person approves" -> me
+  ok -> end failed "Stopped" : rejected
   me ~> gh.open_pr : open PR
   me -> end artifact "Pull request"
 ```
 
 ## Lint rules
 
-Errors: **W1** ids unique, kinds and references valid · **W2** connector ends have the right kinds · **W3** a subagent has exactly one parent · **W4** a flow has a start and an end and everything is reachable · **W5** a parallel split has a join · **W6** an approval has approved and rejected branches (and timed out when it has a timeout) · **W7** containers nest strictly.
-Warnings: **W8** a write or irreversible call across a boundary passes a guardrail or approval · **W9** every tool states its side · **W10** everything that reasons runs on a model · **W11** loops have a stop condition · **W12** no inferred element alone before an irreversible action. · **W13** hooks and deterministic elements do not run on a model · **W14** every tool says what provides it.
-Skill checks: **S1** secret-like strings (error) · **S2** missing title · **S3** over 200 steps · **S4** steps without a summary.
+Error: **invalid**: the document is malformed (unknown kind, missing reference, a connector between the wrong kinds).
+Warnings: **flow-complete** a start, an end, everything reachable · **gate-reject-path** a person's gate draws its rejected branch · **unguarded-write** a write or irreversible call into another environment has a gate or a blocking hook before it · **tool-side-effect** every tool states its side · **tool-provider** every tool says what provides it · **model-stated** everything that uses a model names it · **deterministic-no-model** hooks and code do not name a model · **loop-limit** loops have a stop condition.
+Skill checks: **secret** secret-like strings (error) · **page-title** missing title · **inferred-irreversible** an inferred element makes an irreversible call · **run-size** over 200 steps · **step-summary** steps without a summary.

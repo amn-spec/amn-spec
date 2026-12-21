@@ -7,6 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { build, iconFor, stats } from '../build.mjs';
 import { markdown, slugify } from '../lib/markdown.mjs';
+import * as catalogue from '../../packages/js/src/catalogue.js';
 
 const out = fs.mkdtempSync(path.join(os.tmpdir(), 'amn-site-'));
 const result = await build(out);
@@ -52,7 +53,7 @@ test('in-page anchors on the symbols page exist', () => {
   const ids = new Set([...page.matchAll(/\sid="([^"]+)"/g)].map((m) => m[1]));
   const missing = [...page.matchAll(/href="#([^"]+)"/g)].map((m) => m[1]).filter((id) => !ids.has(id));
   assert.deepEqual(missing, []);
-  for (let i = 1; i <= 12; i++) assert.ok(ids.has(`w${i}`), `lint rule anchor w${i} (the playground links to it)`);
+  for (const rule of catalogue.RULES) assert.ok(ids.has(rule), `lint rule anchor ${rule} (the playground links to it)`);
 });
 
 test('every example has a page, a rendered SVG and no lint errors', () => {
@@ -72,9 +73,8 @@ test('the playground embeds every example', () => {
 
 test('iconFor matches spec names to icons', () => {
   assert.equal(iconFor('MCP server'), 'mcp-server');
-  assert.equal(iconFor('Few-shot examples'), 'few-shot');
-  assert.equal(iconFor('Group / swimlane'), 'group');
-  assert.equal(iconFor('Model router'), 'model-router');
+  assert.equal(iconFor('Store'), 'store');
+  assert.equal(iconFor('Model call'), 'model-call');
   assert.equal(iconFor('Agent-to-agent (A2A)', ['human', 'a2a', 'mcp']), 'a2a');
   assert.equal(iconFor('Result returned', ['result', 'artifact']), 'result');
 });

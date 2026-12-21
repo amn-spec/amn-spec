@@ -13,7 +13,7 @@ from .lint import lint, has_errors
 from .page import build_page, find_secrets, SecretFoundError
 from .oas import from_open_agent_spec, OasImportError
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 __all__ = [
     "AmnSyntaxError",

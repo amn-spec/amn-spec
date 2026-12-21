@@ -292,7 +292,7 @@ Its guardrails are part of the design: anything the agent guessed rather than sa
 The skill works today and needs only Python 3: copy [`skills/document-my-process/`](skills/document-my-process/) into your agent's skills folder (for example `~/.claude/skills/`). Here is the page it made of the session that built this repository:
 
 <p align="center">
-  <img alt="An AMN run report page: a lead agent in a cloud sandbox delegates work to four helper agents, passes a test gate and opens a pull request, with a numbered list of twelve run steps beside the diagram" src="docs/assets/viewer-run-view.png" width="100%">
+  <img alt="An AMN run report page: a lead agent in a cloud sandbox delegates work to four helper agents, passes a code gate and opens a pull request, with a numbered list of twelve run steps beside the diagram" src="docs/assets/viewer-run-view.png" width="100%">
 </p>
 
 ## Getting started

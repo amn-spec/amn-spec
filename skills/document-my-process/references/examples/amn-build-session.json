@@ -1,13 +1,9 @@
 {
-  "amn": "0.1",
+  "amn": "0.2",
   "meta": {
     "title": "Building the AMN reference implementation"
   },
-  "views": [
-    {
-      "type": "run"
-    }
-  ],
+  "mode": "run",
   "elements": [
     {
       "id": "large",
@@ -33,19 +29,20 @@
     },
     {
       "id": "lead",
-      "kind": "orchestrator",
+      "kind": "agent",
       "label": "Lead agent",
-      "in": "cloud"
+      "in": "cloud",
+      "model": "large"
     },
     {
       "id": "brief",
-      "kind": "system-prompt",
+      "kind": "prompt",
       "label": "brief",
       "in": "cloud"
     },
     {
       "id": "spec",
-      "kind": "knowledge-source",
+      "kind": "store",
       "label": "spec",
       "in": "cloud"
     },
@@ -57,59 +54,58 @@
     },
     {
       "id": "js",
-      "kind": "subagent",
+      "kind": "agent",
       "label": "JS core",
-      "in": "cloud"
+      "in": "cloud",
+      "model": "large"
     },
     {
       "id": "py",
-      "kind": "subagent",
+      "kind": "agent",
       "label": "Python core",
-      "in": "cloud"
+      "in": "cloud",
+      "model": "large"
     },
     {
       "id": "rend",
-      "kind": "subagent",
+      "kind": "agent",
       "label": "Renderer and viewer",
-      "in": "cloud"
+      "in": "cloud",
+      "model": "large"
     },
     {
       "id": "libs",
-      "kind": "subagent",
+      "kind": "agent",
       "label": "Editor libraries",
-      "in": "cloud"
+      "in": "cloud",
+      "model": "large"
     },
     {
       "id": "shell",
-      "kind": "code-execution",
+      "kind": "tool",
       "label": "Shell and test runners",
       "in": "cloud",
-      "side": "write"
-    },
-    {
-      "id": "join",
-      "kind": "parallel",
-      "label": "All done",
-      "in": "cloud",
-      "join": "all"
+      "side": "write",
+      "provider": "builtin"
     },
     {
       "id": "tests",
-      "kind": "guardrail",
+      "kind": "gate",
       "label": "All tests pass",
       "in": "cloud",
-      "type": "policy"
+      "by": "code"
     },
     {
       "id": "third-party",
-      "kind": "trust-boundary",
-      "level": "third-party"
+      "kind": "environment",
+      "trust": "third-party"
     },
     {
       "id": "git",
       "kind": "mcp-server",
       "label": "Git host",
-      "in": "third-party"
+      "in": "third-party",
+      "transport": "http"
     },
     {
       "id": "git.push",
@@ -129,7 +125,7 @@
     },
     {
       "id": "review",
-      "kind": "approval",
+      "kind": "gate",
       "label": "Maintainer reviews the PR"
     },
     {
@@ -147,11 +143,6 @@
   ],
   "connectors": [
     {
-      "from": "lead",
-      "to": "large",
-      "kind": "runs-on"
-    },
-    {
       "from": "brief",
       "to": "lead",
       "kind": "read"
@@ -164,27 +155,7 @@
     {
       "from": "lead",
       "to": "pr",
-      "kind": "produces"
-    },
-    {
-      "from": "js",
-      "to": "large",
-      "kind": "runs-on"
-    },
-    {
-      "from": "py",
-      "to": "large",
-      "kind": "runs-on"
-    },
-    {
-      "from": "rend",
-      "to": "large",
-      "kind": "runs-on"
-    },
-    {
-      "from": "libs",
-      "to": "large",
-      "kind": "runs-on"
+      "kind": "write"
     },
     {
       "from": "start",
@@ -199,53 +170,40 @@
     {
       "from": "lead",
       "to": "js",
-      "kind": "delegate",
-      "cardinality": 4,
-      "mode": "parallel"
+      "kind": "delegate"
     },
     {
       "from": "lead",
       "to": "py",
-      "kind": "delegate",
-      "cardinality": 4,
-      "mode": "parallel"
+      "kind": "delegate"
     },
     {
       "from": "lead",
       "to": "rend",
-      "kind": "delegate",
-      "cardinality": 4,
-      "mode": "parallel"
+      "kind": "delegate"
     },
     {
       "from": "lead",
       "to": "libs",
-      "kind": "delegate",
-      "cardinality": 4,
-      "mode": "parallel"
+      "kind": "delegate"
     },
     {
       "from": "js",
-      "to": "join",
+      "to": "tests",
       "kind": "sequence"
     },
     {
       "from": "py",
-      "to": "join",
+      "to": "tests",
       "kind": "sequence"
     },
     {
       "from": "rend",
-      "to": "join",
+      "to": "tests",
       "kind": "sequence"
     },
     {
       "from": "libs",
-      "to": "join",
-      "kind": "sequence"
-    },
-    {
-      "from": "join",
       "to": "tests",
       "kind": "sequence"
     },
@@ -342,10 +300,10 @@
       },
       {
         "n": 8,
-        "from": "join",
+        "from": "js",
         "to": "tests",
         "kind": "sequence",
-        "summary": "Collected results from all four subagents",
+        "summary": "Collected results from all four helpers",
         "phase": "Verify"
       },
       {

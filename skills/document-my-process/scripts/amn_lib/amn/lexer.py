@@ -26,7 +26,7 @@ WORD = "word"        # identifiers, refs (k:id), dotted ids (server.tool)
 STRING = "string"    # "double quoted"
 NUMBER = "number"    # bare number (fan-out cardinality, profile version)
 ATTR = "attr"        # key=value, value already typed
-ARROW = "arrow"      # -> => =>> <= ~> ..> -->
+ARROW = "arrow"      # -> => =>> ~> ..>
 PUNCT = "punct"      # , { } [ ] ( ) ; *
 NEWLINE = "newline"
 LABEL = "label"      # the text after a standalone ':' in a flow statement
@@ -57,7 +57,17 @@ class Token:
 
 
 _NUMBER_RE = re.compile(r"-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?\Z")
-_ARROWS = ("=>>", "-->", "..>", "->", "=>", "<=", "~>")  # longest first
+_ARROWS = ("=>>", "..>", "->", "=>", "~>")  # longest first
+_ARROW_LIST = "->, =>, =>>, ~>, ..>"
+
+
+def _unknown_arrow(bad: str) -> str:
+    old = ""
+    if bad == "-->":
+        old = " ('-->' was removed: use '->' into an a2a or event start)"
+    elif bad == "<=":
+        old = " ('<=' was removed: a delegate returns by default)"
+    return f"unknown arrow '{bad}'; arrows are {_ARROW_LIST}{old}"
 _PUNCT = ",{}[]();*"
 # Characters that end a bare attribute value.
 _VALUE_STOP = set(" \t\r\n{};#\"")
@@ -148,8 +158,8 @@ class Lexer:
         while True:
             ch = self._peek()
             if _is_ident_char(ch):
-                if ch == "-" and (self._peek(1) == ">" or (self._peek(1) == "-" and self._peek(2) == ">")):
-                    break  # start of -> or -->
+                if ch == "-" and self._peek(1) == ">":
+                    break  # start of ->
                 self._advance()
             elif ch in ".:" and _is_ident_start(self._peek(1)):
                 self._advance()
@@ -217,11 +227,10 @@ class Lexer:
                 self._add(STRING, self._string(), line, col)
             elif any(self.text.startswith(a, self.pos) for a in _ARROWS):
                 arrow = next(a for a in _ARROWS if self.text.startswith(a, self.pos))
-                # '<=' followed by '>' or '-' is a typo of a two-way arrow.
                 nxt = self._peek(len(arrow))
                 if nxt in (">", "-", "<", "="):
                     bad = arrow + nxt
-                    raise self._error(f"unknown arrow '{bad}'; arrows are ->, =>, =>>, <=, ~>, ..>, -->")
+                    raise self._error(_unknown_arrow(bad))
                 self._add(ARROW, arrow, line, col)
                 self._advance(len(arrow))
             elif ch == "<" or (ch in "-=~." and self._peek(1) != "" and self._peek(1) in "<>-=~."):
@@ -229,7 +238,7 @@ class Lexer:
                 while j < len(self.text) and self.text[j] in "<>-=~.":
                     j += 1
                 bad = self.text[self.pos:j]
-                raise self._error(f"unknown arrow '{bad}'; arrows are ->, =>, =>>, <=, ~>, ..>, -->")
+                raise self._error(_unknown_arrow(bad))
             elif ch == ":":
                 self._label(line, col)
             elif ch in _PUNCT:
