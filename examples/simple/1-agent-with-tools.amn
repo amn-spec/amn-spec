@@ -1,0 +1,10 @@
+amn flow "An agent with two tools"
+  models { model main "General model" }
+  start human "User asks" via chat
+  agent helper "Helper agent" on main
+  tool search "Web search" side=read
+  tool email "Send email" side=write
+  start -> helper
+  helper ~> search
+  helper ~> email
+  helper -> end returned "Answer"

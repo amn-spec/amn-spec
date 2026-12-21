@@ -4,6 +4,7 @@ import {
   f, glyph, rrect, hexa, doc, cyl, diamond, octa, slab, circleEvent, esc, textWidth,
   KIND_GLYPH, START_GLYPH, END_GLYPH, ENV_GLYPH, FAMILY_CLASS,
 } from './glyphs.js';
+import { drawLegend } from './legend.js';
 
 const FONT = "Inter,system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif";
 
@@ -312,7 +313,9 @@ export function toSVG(L, model, opts = {}) {
   const meta = (model && model.meta) || {};
   const title = meta.title ? String(meta.title) : 'AMN diagram';
   const aria = `AMN ${L.view.type} view: ${title}`;
-  const W = L.width, H = L.height;
+  const W = L.width;
+  const legend = opts.legend === false ? { svg: '', height: 0 } : drawLegend(L, W, L.height, P);
+  const H = L.height + legend.height;
   const out = [];
   out.push(`<svg xmlns="http://www.w3.org/2000/svg" id="${P}" class="amn amn-${theme}${tint ? ' amn-tint' : ''}" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${esc(aria)}" data-view="${esc(L.view.type)}">`);
   out.push(`<title>${esc(title)}</title>`);
@@ -349,6 +352,7 @@ export function toSVG(L, model, opts = {}) {
     if (!n) continue;
     out.push(`<g class="amn-el-steps" data-id="${esc(id)}">${ns.map((k, i) => stepBadge(n.x + 4 + i * 22, n.y - 2, k)).join('')}</g>`);
   }
+  if (legend.svg) out.push(legend.svg);
   out.push('</svg>');
   return out.join('');
 }

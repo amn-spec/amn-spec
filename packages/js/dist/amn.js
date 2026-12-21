@@ -2266,11 +2266,248 @@ function labelBox(text) {
 return { normView: normView, viewFilter: viewFilter, displayLabel: displayLabel, containerSub: containerSub, layout: layout, pointAlongPath: pointAlongPath, labelBox: labelBox };
 })();
 
+// ---- src/render/legend.js
+const __m9 = (function () {
+// Automatic legend (key) for a rendered AMN diagram.
+//
+// AMN is a new notation, so every rendered diagram carries a key that shows
+// each symbol, container, connector and marker that the diagram actually
+// uses, and nothing else. The key is drawn under the diagram in the same
+// visual language, so it works in greyscale and in both themes.
+
+const f = __m6.f; const glyph = __m6.glyph; const rrect = __m6.rrect; const hexa = __m6.hexa; const doc = __m6.doc; const cyl = __m6.cyl; const diamond = __m6.diamond; const octa = __m6.octa; const slab = __m6.slab; const circleEvent = __m6.circleEvent; const esc = __m6.esc; const textWidth = __m6.textWidth; const KIND_GLYPH = __m6.KIND_GLYPH; const START_GLYPH = __m6.START_GLYPH; const END_GLYPH = __m6.END_GLYPH; const ENV_GLYPH = __m6.ENV_GLYPH; const FAMILY_CLASS = __m6.FAMILY_CLASS;
+const effectiveKind = __m5.effectiveKind; const familyOf = __m5.familyOf;
+
+const KIND_NAME = {
+  agent: 'Agent', orchestrator: 'Orchestrator', subagent: 'Subagent', human: 'Human', 'external-system': 'External system',
+  tool: 'Tool', 'mcp-server': 'MCP server', skill: 'Skill', 'code-execution': 'Code execution', retrieval: 'Retrieval',
+  'model-call': 'Model call', 'system-prompt': 'System prompt', 'few-shot': 'Few-shot examples', memory: 'Memory',
+  'knowledge-source': 'Knowledge source', artifact: 'Artifact', decision: 'Decision', parallel: 'Parallel split / join',
+  guardrail: 'Guardrail', approval: 'Human approval', evaluator: 'Evaluator', model: 'Model', 'model-router': 'Model router',
+};
+const TRIGGER_NAME = {
+  human: 'a person', a2a: 'another agent (A2A)', mcp: 'an MCP or tool call', parent: 'a parent agent', schedule: 'a schedule',
+  event: 'an event or webhook', api: 'an API call', timer: 'a timer',
+};
+const OUTCOME_NAME = {
+  returned: 'result returned', artifact: 'artifact delivered', handoff: 'handed off', escalated: 'escalated to a person',
+  failed: 'failed', silent: 'silent',
+};
+const ENV_NAME = {
+  'developer-machine': 'developer machine', sandbox: 'sandbox', 'vendor-hosted': 'vendor-hosted',
+  'self-hosted': 'self-hosted', 'client-device': 'client device',
+};
+const CONNECTOR_NAME = {
+  sequence: 'Sequence: then', delegate: 'Delegate: waits for result', handoff: 'Handoff: control leaves',
+  return: 'Return: result comes back', invoke: 'Invoke: calls', read: 'Read: loads context', write: 'Write: saves state',
+  'read-write': 'Read and write', message: 'Message: asynchronous', produces: 'Produces', 'runs-on': 'Runs on a model',
+};
+const CONNECTOR_ORDER = ['sequence', 'delegate', 'handoff', 'return', 'invoke', 'read', 'write', 'read-write', 'message', 'produces', 'runs-on'];
+const FAMILY_ORDER = ['event', 'actor', 'capability', 'context', 'control', 'model'];
+
+const SAMPLE_W = 50, SAMPLE_H = 26, ITEM_H = 36, COL_GAP = 18, PAD = 16, TITLE_H = 30;
+
+/** The distinct legend items a laid-out diagram needs, in a stable order. */
+function legendItems(L) {
+  const items = new Map();
+  const add = (key, item) => { if (!items.has(key)) items.set(key, item); };
+  let hasBadge = false, hasLoop = false, hasLock = false, hasInferred = false, hasGates = false, hasCard = false;
+  for (const n of Object.values(L.nodes)) {
+    const el = n.el;
+    const kind = effectiveKind(el);
+    const fam = familyOf(el);
+    if (el.inferred) hasInferred = true;
+    if (n.m && n.m.badge) hasBadge = true;
+    if (n.m && n.m.loop) hasLoop = true;
+    if (n.m && n.m.lock) hasLock = true;
+    if (kind === 'start' || kind === 'intermediate') {
+      const t = el.trigger || (kind === 'start' ? '' : 'timer');
+      const head = kind === 'start' ? 'Start' : 'Wait';
+      add(`${kind}:${t}`, { group: 0, rank: kind === 'start' ? 0 : 1, kind, el: { trigger: t },
+        label: t ? `${head}: by ${TRIGGER_NAME[t] || t}` : head });
+    } else if (kind === 'end') {
+      const o = el.outcome || '';
+      add(`end:${o}`, { group: 0, rank: 2, kind, el: { outcome: o }, label: `End: ${OUTCOME_NAME[o] || o || 'end'}` });
+    } else if (kind === 'error') {
+      add('error', { group: 0, rank: 3, kind, el: {}, label: 'Error: retry or fallback' });
+    } else {
+      const rank = FAMILY_ORDER.indexOf(fam);
+      add(kind, { group: 1 + Math.max(rank, 0), rank: 0, kind, el: {}, family: fam, label: KIND_NAME[kind] || kind });
+    }
+  }
+  for (const c of Object.values(L.containers)) {
+    if (c.virtual) continue;
+    const kind = c.kind;
+    if (kind === 'environment') {
+      const env = c.el && c.el.env;
+      add(`env:${env}`, { group: 8, rank: 0, kind, el: { env }, label: `Runs in: ${ENV_NAME[env] || env || 'environment'}` });
+    } else if (kind === 'trust-boundary') add(kind, { group: 8, rank: 1, kind, el: {}, label: 'Trust boundary' });
+    else if (kind === 'group') add(kind, { group: 8, rank: 2, kind, el: {}, label: 'Group' });
+    else if (kind === 'context-window') add(kind, { group: 8, rank: 3, kind, el: {}, label: 'Context window' });
+  }
+  const used = new Set();
+  for (const e of L.edges) {
+    used.add(e.kind);
+    if (e.gates && e.gates.length) hasGates = true;
+    if (e.connector && e.connector.cardinality != null) hasCard = true;
+    if (e.connector && e.connector.inferred) hasInferred = true;
+  }
+  for (const k of CONNECTOR_ORDER) if (used.has(k)) add(`conn:${k}`, { group: 9, rank: CONNECTOR_ORDER.indexOf(k), conn: k, label: CONNECTOR_NAME[k] });
+  if (hasGates) add('mark:gate', { group: 10, rank: 0, mark: 'gate', label: 'Crosses a boundary' });
+  if (hasCard) add('mark:card', { group: 10, rank: 1, mark: 'card', label: 'Fan-out count' });
+  if (hasBadge) add('mark:badge', { group: 10, rank: 2, mark: 'badge', label: 'Model it runs on' });
+  if (hasLoop) add('mark:loop', { group: 10, rank: 3, mark: 'loop', label: 'Repeats in a loop' });
+  if (hasLock) add('mark:lock', { group: 10, rank: 4, mark: 'lock', label: 'Needs credentials' });
+  if (hasInferred) add('mark:inferred', { group: 10, rank: 5, mark: 'inferred', label: 'Inferred, not observed' });
+  return [...items.values()].sort((a, b) => a.group - b.group || a.rank - b.rank);
+}
+
+function sampleShape(item, x, y) {
+  const w = SAMPLE_W, h = SAMPLE_H, cx = x + w / 2, cy = y + h / 2;
+  const kind = item.kind;
+  if (item.conn) return sampleConnector(item.conn, x, cy);
+  if (item.mark) return sampleMark(item.mark, x, y);
+  if (kind === 'start' || kind === 'intermediate' || kind === 'end') {
+    const g = kind === 'end' ? (END_GLYPH[item.el.outcome] || 'none') : (START_GLYPH[item.el.trigger] || (kind === 'start' ? 'none' : 'clock'));
+    return circleEvent(cx, cy, 12, kind === 'start' ? 'start' : kind === 'end' ? 'end' : 'mid', 'f-event') + glyph(g, cx, cy, 11, 1.6);
+  }
+  if (kind === 'error') return circleEvent(cx, cy, 9, 'mid', 'f-event') + glyph('bolt', cx, cy, 9, 1.5);
+  if (kind === 'environment') {
+    return `<rect x="${f(x + 4)}" y="${f(y + 3)}" width="${w - 8}" height="${h - 5}" rx="2" class="cbox" stroke="currentColor" stroke-width="1.5"/>` +
+      `<path d="M${f(x + 5)} ${f(y + 4)}H${f(x + w - 5)}" stroke="currentColor" stroke-width="4" stroke-linecap="round"/>` +
+      glyph(ENV_GLYPH[item.el.env] || 'server', cx, cy + 2, 11, 1.5);
+  }
+  if (kind === 'trust-boundary') {
+    return `<rect x="${f(x + 4)}" y="${f(y + 3)}" width="${w - 8}" height="${h - 5}" rx="3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="7 3 2 3"/>` +
+      glyph('lock', cx, cy + 1, 10, 1.4);
+  }
+  if (kind === 'group') {
+    return `<rect x="${f(x + 4)}" y="${f(y + 3)}" width="${w - 8}" height="${h - 5}" rx="3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="5 3"/>`;
+  }
+  if (kind === 'context-window') {
+    return `<path d="M${f(x + 14)} ${f(y + 3)}H${f(x + 5)}V${f(y + h - 2)}H${f(x + 14)}M${f(x + w - 14)} ${f(y + 3)}H${f(x + w - 5)}V${f(y + h - 2)}H${f(x + w - 14)}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>` +
+      glyph('frame', cx, cy, 10, 1.4);
+  }
+  const fam = item.family;
+  const fc = FAMILY_CLASS[fam] || 'f-actor';
+  const g = KIND_GLYPH[kind];
+  switch (fam) {
+    case 'actor': {
+      let s;
+      if (kind === 'orchestrator') {
+        s = rrect(x + 2, y + 2, w - 4, h - 4, fc, 1.3, 7) +
+          `<rect x="${f(x + 5)}" y="${f(y + 5)}" width="${w - 10}" height="${h - 10}" rx="4" fill="none" stroke="currentColor" stroke-width="1.2"/>`;
+      } else {
+        s = rrect(x + 2, y + 2, w - 4, h - 4, fc + (kind === 'external-system' ? ' ext' : ''), 1.5, 7, kind === 'subagent' ? '4 2.5' : null);
+      }
+      return s + glyph(g || 'spark', cx, cy, 12, 1.5);
+    }
+    case 'capability':
+      return (kind === 'mcp-server' ? hexa(x + 5, y + 1, w - 8, h - 6, fc, 1.1) : '') +
+        hexa(x + 2, y + 3, w - 8, h - 6, fc, 1.5) + glyph(g || 'wrench', cx - 2, cy, 11, 1.4);
+    case 'context':
+      if (kind === 'memory' || kind === 'knowledge-source') return cyl(x + 9, y + 1, w - 18, h - 2, fc, 1.5) + glyph(g || 'clock', cx, cy + 2, 10, 1.4);
+      return (kind === 'few-shot' ? doc(x + 10, y + 1, w - 18, h - 5, fc, 1.1) : '') +
+        doc(x + 7, y + 3, w - 18, h - 5, fc, 1.5, kind === 'artifact') + glyph(g || 'lines', cx - 2, cy, 10, 1.4);
+    case 'control':
+      if (kind === 'guardrail' || kind === 'approval') return octa(cx - 13, y, 26, 26, fc, 1.5) + glyph(g, cx, cy, 12, 1.5);
+      return diamond(cx - 13, y, 26, 26, fc, 1.5) + (kind === 'decision' ? '' : glyph(g, cx, cy, 11, kind === 'parallel' ? 2 : 1.6));
+    case 'model':
+      return slab(x + 2, y + 4, w - 4, h - 8, 'f-model', 1.5) + (kind === 'model-router' ? glyph(g || 'branch', cx, cy, 10, 1.4) : '');
+    default:
+      return rrect(x + 2, y + 2, w - 4, h - 4, fc, 1.5, 7);
+  }
+}
+
+// connector styles mirror svg.js: stroke width, dash, end marker, start marker
+const STY = {
+  sequence: ['1.7', null, 'fill', null], delegate: ['1.7', null, 'open', 'dot'], handoff: ['1.7', null, 'dopen', null],
+  return: ['1.5', '6 4', 'open', null], invoke: ['1.2', null, 'small', null], read: ['1.7', '0.1 4', 'open', null],
+  write: ['1.7', '0.1 4', 'open', null], 'read-write': ['1.7', '0.1 4', 'open', 'open'], message: ['1.5', '7 4', 'open', null],
+  produces: ['1.7', '0.1 4', 'fill', null], 'runs-on': ['1.4', '12 6', 'bar', null],
+};
+
+let markerPrefix = 'amn';
+
+function sampleConnector(kind, x, cy) {
+  const [sw, dash, end, start] = STY[kind] || STY.sequence;
+  const P = markerPrefix;
+  let a = dash ? ` stroke-dasharray="${dash}"` : '';
+  if (dash === '0.1 4') a += ' stroke-linecap="round"';
+  let s = `<path d="M${f(x + 4)} ${f(cy)}H${f(x + SAMPLE_W - 3)}" fill="none" stroke="currentColor" stroke-width="${sw}"${a} marker-end="url(#${P}-${end})"` +
+    (start ? ` marker-start="url(#${P}-${start})"` : '') + '/>';
+  if (kind === 'message') {
+    const mx = x + SAMPLE_W / 2;
+    s += `<g transform="translate(${f(mx)} ${f(cy)})"><rect x="-6" y="-4.5" width="12" height="9" rx="1.5" class="paper" stroke="currentColor" stroke-width="1.2"/>` +
+      '<path d="M-6 -3.5L0 1L6 -3.5" fill="none" stroke="currentColor" stroke-width="1.2"/></g>';
+  }
+  return s;
+}
+
+function sampleMark(mark, x, y) {
+  const cx = x + SAMPLE_W / 2, cy = y + SAMPLE_H / 2;
+  switch (mark) {
+    case 'gate':
+      return `<path d="M${f(x + 4)} ${f(cy)}H${f(x + SAMPLE_W - 4)}" stroke="currentColor" stroke-width="1.5"/>` +
+        `<path d="M${f(cx)} ${f(y + 2)}V${f(y + SAMPLE_H - 2)}" stroke="currentColor" stroke-width="1.4" stroke-dasharray="4 2"/>` +
+        `<rect x="${f(cx - 4)}" y="${f(cy - 7)}" width="8" height="14" rx="1.5" class="paper" stroke="currentColor" stroke-width="1.5"/>` +
+        `<path d="M${f(cx)} ${f(cy - 7)}V${f(cy + 7)}" stroke="currentColor" stroke-width="1.5"/>`;
+    case 'card':
+      return `<text x="${f(cx)}" y="${f(cy + 4)}" text-anchor="middle" class="card">×n</text>`;
+    case 'badge':
+      return `<rect x="${f(cx - 21)}" y="${f(cy - 8)}" width="42" height="16" rx="8" class="badge"/>` +
+        `<text x="${f(cx)}" y="${f(cy + 3.5)}" text-anchor="middle" class="bl">Model</text>`;
+    case 'loop':
+      return `<circle cx="${f(cx)}" cy="${f(cy)}" r="10" class="paper" stroke="currentColor" stroke-width="1.4"/>` + glyph('loop', cx, cy, 12, 1.5);
+    case 'lock':
+      return `<circle cx="${f(cx)}" cy="${f(cy)}" r="10" class="paper" stroke="currentColor" stroke-width="1.4"/>` + glyph('lock', cx, cy + 0.5, 11, 1.4);
+    case 'inferred':
+      return `<g class="inferred">${rrect(x + 2, y + 2, SAMPLE_W - 4, SAMPLE_H - 4, 'f-actor', 1.5, 7, '4 3')}</g>`;
+    default:
+      return '';
+  }
+}
+
+/**
+ * Draw the legend for a laid-out diagram.
+ * @param {any} L layout
+ * @param {number} width available width
+ * @param {number} top y where the legend starts
+ * @param {string} prefix SVG id prefix (for markers)
+ * @returns {{ svg: string, height: number }}
+ */
+function drawLegend(L, width, top, prefix) {
+  markerPrefix = prefix;
+  const items = legendItems(L);
+  if (!items.length) return { svg: '', height: 0 };
+  const colW = Math.max(...items.map((it) => SAMPLE_W + 10 + textWidth(it.label, 12, false))) + COL_GAP;
+  const cols = Math.max(1, Math.floor((width - 2 * PAD) / colW));
+  const rows = Math.ceil(items.length / cols);
+  const height = TITLE_H + rows * ITEM_H + PAD;
+  let s = `<g class="amn-legend" aria-label="Key">` +
+    `<path d="M${PAD} ${f(top + 0.5)}H${f(width - PAD)}" stroke="currentColor" stroke-width="1" opacity=".25"/>` +
+    `<text x="${PAD}" y="${f(top + 21)}" class="el b">Key</text>` +
+    `<text x="${PAD + 32}" y="${f(top + 21)}" class="el s">AMN symbols used in this diagram</text>`;
+  // Fill column by column so related items stay together.
+  items.forEach((it, i) => {
+    const col = Math.floor(i / rows), row = i % rows;
+    const x = PAD + col * colW, y = top + TITLE_H + row * ITEM_H;
+    s += `<g class="amn-legend-item">${sampleShape(it, x, y)}` +
+      `<text x="${f(x + SAMPLE_W + 10)}" y="${f(y + SAMPLE_H / 2 + 4)}" class="el">${esc(it.label)}</text></g>`;
+  });
+  s += '</g>';
+  return { svg: s, height };
+}
+
+return { legendItems: legendItems, drawLegend: drawLegend };
+})();
+
 // ---- src/render/svg.js
 const __m8 = (function () {
 // Draw a laid-out AMN model as a standalone SVG string.
 
 const f = __m6.f; const glyph = __m6.glyph; const rrect = __m6.rrect; const hexa = __m6.hexa; const doc = __m6.doc; const cyl = __m6.cyl; const diamond = __m6.diamond; const octa = __m6.octa; const slab = __m6.slab; const circleEvent = __m6.circleEvent; const esc = __m6.esc; const textWidth = __m6.textWidth; const KIND_GLYPH = __m6.KIND_GLYPH; const START_GLYPH = __m6.START_GLYPH; const END_GLYPH = __m6.END_GLYPH; const ENV_GLYPH = __m6.ENV_GLYPH; const FAMILY_CLASS = __m6.FAMILY_CLASS;
+const drawLegend = __m9.drawLegend;
 
 const FONT = "Inter,system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif";
 
@@ -2579,7 +2816,9 @@ function toSVG(L, model, opts = {}) {
   const meta = (model && model.meta) || {};
   const title = meta.title ? String(meta.title) : 'AMN diagram';
   const aria = `AMN ${L.view.type} view: ${title}`;
-  const W = L.width, H = L.height;
+  const W = L.width;
+  const legend = opts.legend === false ? { svg: '', height: 0 } : drawLegend(L, W, L.height, P);
+  const H = L.height + legend.height;
   const out = [];
   out.push(`<svg xmlns="http://www.w3.org/2000/svg" id="${P}" class="amn amn-${theme}${tint ? ' amn-tint' : ''}" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${esc(aria)}" data-view="${esc(L.view.type)}">`);
   out.push(`<title>${esc(title)}</title>`);
@@ -2616,6 +2855,7 @@ function toSVG(L, model, opts = {}) {
     if (!n) continue;
     out.push(`<g class="amn-el-steps" data-id="${esc(id)}">${ns.map((k, i) => stepBadge(n.x + 4 + i * 22, n.y - 2, k)).join('')}</g>`);
   }
+  if (legend.svg) out.push(legend.svg);
   out.push('</svg>');
   return out.join('');
 }
@@ -2632,7 +2872,8 @@ const toSVG = __m8.toSVG;
 /**
  * Render a model to a standalone SVG string.
  * @param {object} model AMN JSON model
- * @param {{view?: string|object, theme?: 'light'|'dark', tint?: boolean, idPrefix?: string}} [opts]
+ * @param {{view?: string|object, theme?: 'light'|'dark', tint?: boolean, idPrefix?: string, legend?: boolean}} [opts]
+ *   legend: draw the key of symbols used (default true)
  */
 function render(model, opts = {}) {
   const L = layout(model, opts);
@@ -2645,7 +2886,7 @@ return { layout: layout, viewFilter: viewFilter, render: render };
 })();
 
 // ---- src/parse.js
-const __m9 = (function () {
+const __m10 = (function () {
 // @ts-check
 /**
  * AMN text syntax → JSON model, following docs/model.md section 5.
@@ -3509,7 +3750,7 @@ return { AmnSyntaxError: AmnSyntaxError, tokenize: tokenize, parse: parse };
 })();
 
 // ---- src/print.js
-const __m10 = (function () {
+const __m11 = (function () {
 // @ts-check
 /**
  * JSON model → canonical AMN text (docs/model.md, "Printing JSON back to text").
@@ -4088,8 +4329,8 @@ const __m1 = (function () {
 // DOM, own styles, no network requests except an explicit `src` URL).
 
 const render = __m2.render; const viewFilter = __m2.viewFilter;
-const parse = __m9.parse;
-const print = __m10.print;
+const parse = __m10.parse;
+const print = __m11.print;
 const coreKind = __m4.coreKind; const FAMILY = __m4.FAMILY;
 const displayLabel = __m3.displayLabel;
 
@@ -4727,7 +4968,7 @@ return { availableViews: availableViews, defaultView: defaultView, isLowValueSte
 })();
 
 // ---- src/mermaid.js
-const __m11 = (function () {
+const __m12 = (function () {
 // @ts-check
 /**
  * AMN → Mermaid flowchart export.
@@ -4752,7 +4993,7 @@ const __m11 = (function () {
 
 const effectiveKind = __m5.effectiveKind; const familyOf = __m5.familyOf; const CONTAINER_KINDS = __m5.CONTAINER_KINDS;
 
-/** @typedef {{ view?: string, direction?: 'LR'|'TB', modelLayer?: boolean }} MermaidOptions */
+/** @typedef {{ view?: string, direction?: 'LR'|'TB', modelLayer?: boolean, legend?: boolean }} MermaidOptions */
 
 const DOC_KINDS = new Set(['system-prompt', 'few-shot', 'artifact']);
 const STORE_KINDS = new Set(['memory', 'knowledge-source']);
@@ -4877,6 +5118,51 @@ function containerTitle(el) {
   return name;
 }
 
+const KEY_NAME = {
+  agent: 'Agent', orchestrator: 'Orchestrator', subagent: 'Subagent', human: 'Human', 'external-system': 'External system',
+  tool: 'Tool', 'mcp-server': 'MCP server', skill: 'Skill', 'code-execution': 'Code execution', retrieval: 'Retrieval',
+  'model-call': 'Model call', 'system-prompt': 'System prompt', 'few-shot': 'Few-shot examples', memory: 'Memory',
+  'knowledge-source': 'Knowledge source', artifact: 'Artifact', decision: 'Decision', parallel: 'Parallel', guardrail: 'Guardrail',
+  approval: 'Human approval', evaluator: 'Evaluator', start: 'Start event', intermediate: 'Wait', end: 'End event',
+  error: 'Error event', model: 'Model', 'model-router': 'Model router',
+};
+const KEY_CONNECTOR = {
+  sequence: 'solid arrow: then', delegate: 'thick arrow: delegate, waits for result', handoff: 'thick arrow labelled handoff: control leaves',
+  return: 'dotted, returns: result comes back', invoke: 'thin arrow: calls a capability', read: 'dotted: reads context',
+  write: 'dotted: writes state', 'read-write': 'dotted both ways: reads and writes', message: 'dotted ✉: asynchronous message',
+  produces: 'dotted, produces: creates an artifact', 'runs-on': 'dashed, no head: runs on a model',
+};
+
+/** A "Key" subgraph showing one sample of each element kind used, and what each line means. */
+function keyLines(elements, usedConnectors, toolsByServer) {
+  const seen = new Set();
+  const out = ['  subgraph amn_key["Key: AMN symbols used here"]', '    direction LR'];
+  const classes = [];
+  let i = 0;
+  for (const el of elements) {
+    const kind = effectiveKind(el);
+    if (CONTAINER_KINDS.has(kind) || seen.has(kind) || (kind === 'tool' && el.server)) continue;
+    seen.add(kind);
+    const sample = { id: `amn_key_${i++}`, kind, label: KEY_NAME[kind] ?? kind, trigger: el.trigger, outcome: el.outcome };
+    out.push(`    ${shape(sample, q(sample.label))}`);
+    classes.push([sample.id, classOf({ ...sample, inferred: false })[0]]);
+  }
+  const containers = [...new Set(elements.filter((e) => CONTAINER_KINDS.has(effectiveKind(e))).map((e) => effectiveKind(e)))];
+  const notes = [
+    ...containers.map((k) => ({ environment: 'Box with thick border: where it runs', 'trust-boundary': 'Box with 🔒 and dash-dot border: trust boundary', group: 'Dashed box: group', 'context-window': 'Box: context window' })[k]),
+    ...[...usedConnectors].map((k) => KEY_CONNECTOR[k]).filter(Boolean),
+  ];
+  if (notes.length) out.push(`    amn_key_lines["${q(notes.join('\n'))}"]`);
+  // Invisible links lay the samples out in a row (they come after every real
+  // edge, so linkStyle indexes of real edges are unaffected).
+  const ids = [...classes.map(([id]) => id), ...(notes.length ? ['amn_key_lines'] : [])];
+  if (ids.length > 1) out.push(`    ${ids.join(' ~~~ ')}`);
+  out.push('  end');
+  for (const [id, cls] of classes) out.push(`  class ${id} ${cls}`);
+  if (notes.length) out.push('  style amn_key_lines fill:none,stroke:none,text-align:left');
+  return out;
+}
+
 /**
  * Convert an AMN model to Mermaid flowchart source.
  * @param {any} model
@@ -4956,6 +5242,8 @@ function toMermaid(model, options = {}) {
 
   const styles = [];
   let index = 0;
+  /** @type {Set<string>} */
+  const usedConnectors = new Set();
   for (const c of connectors) {
     const from = alias.get(c.from) ?? c.from;
     const to = alias.get(c.to) ?? c.to;
@@ -4970,11 +5258,14 @@ function toMermaid(model, options = {}) {
     if (c.order !== undefined) parts.push(`#${c.order}`);
     const text = parts.length ? `|"${q(parts.join(' · '))}"|` : '';
     lines.push(`  ${mid(from)} ${arrow}${text} ${mid(to)}`);
+    usedConnectors.add(c.kind);
     if (dash) styles.push(`  linkStyle ${index} stroke-dasharray:${dash}`);
     else if (c.kind === 'invoke') styles.push(`  linkStyle ${index} stroke-width:1px`);
     index++;
   }
+  if (options.legend !== false) lines.push(...keyLines(elements.filter((e) => visited.has(e.id)), usedConnectors, toolsByServer));
   lines.push(...styles, ...containerStyles);
+  if (options.legend !== false) lines.push('  style amn_key fill:none,stroke:#999,stroke-dasharray:2 3');
 
   lines.push(...CLASS_DEFS.map((d) => `  ${d}`));
   /** @type {Map<string, string[]>} */
@@ -4994,7 +5285,7 @@ return { toMermaid: toMermaid };
 })();
 
 // ---- src/lint.js
-const __m12 = (function () {
+const __m13 = (function () {
 // @ts-check
 /**
  * The AMN linter: well-formedness rules W1–W12 exactly as docs/model.md
@@ -5507,10 +5798,10 @@ const __m0 = (function () {
 // Browser entry point: registers <amn-viewer> and exposes window.AMN.
 
 const AmnViewer = __m1.AmnViewer; const defineViewer = __m1.defineViewer;
-const parse = __m9.parse;
-const print = __m10.print;
-const toMermaid = __m11.toMermaid;
-const lint = __m12.lint;
+const parse = __m10.parse;
+const print = __m11.print;
+const toMermaid = __m12.toMermaid;
+const lint = __m13.lint;
 const render = __m2.render; const layout = __m2.layout; const viewFilter = __m2.viewFilter;
 
 /** Load AMN text, a JSON string or a model object. */

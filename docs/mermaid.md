@@ -32,7 +32,7 @@ Mermaid has fewer outlines than AMN, so the export keeps meaning through the clo
 | Return, read, write, produces, message | Dotted arrows, with the kind in the label where needed |
 | Runs on | Long-dashed line with no head |
 
-Inferred elements are drawn faded.
+Inferred elements are drawn faded. Every export ends with a **Key** subgraph that shows one sample of each symbol the diagram uses and explains its line styles; pass `legend: false` (API) to leave it out.
 
 ## Example
 
@@ -72,6 +72,30 @@ flowchart LR
   refund_ok -->|"rejected"| end_escalated
   support --> end_returned
   support --> end_escalated_2
+  subgraph amn_key["Key: AMN symbols used here"]
+    direction LR
+    amn_key_0[/"Model"/]
+    amn_key_1(("Start event"))
+    amn_key_2("Agent")
+    amn_key_3>"System prompt"]
+    amn_key_4>"Few-shot examples"]
+    amn_key_5[("Memory")]
+    amn_key_6{{"MCP server"}}
+    amn_key_7[/"Human approval"\]
+    amn_key_8((("End event")))
+    amn_key_lines["Box with thick border: where it runs<br/>Box with 🔒 and dash-dot border: trust boundary<br/>dashed, no head: runs on a model<br/>dotted: reads context<br/>dotted both ways: reads and writes<br/>solid arrow: then<br/>thin arrow: calls a capability"]
+    amn_key_0 ~~~ amn_key_1 ~~~ amn_key_2 ~~~ amn_key_3 ~~~ amn_key_4 ~~~ amn_key_5 ~~~ amn_key_6 ~~~ amn_key_7 ~~~ amn_key_8 ~~~ amn_key_lines
+  end
+  class amn_key_0 model
+  class amn_key_1 start
+  class amn_key_2 actor
+  class amn_key_3 context
+  class amn_key_4 context
+  class amn_key_5 context
+  class amn_key_6 capability
+  class amn_key_7 control
+  class amn_key_8 finish
+  style amn_key_lines fill:none,stroke:none,text-align:left
   linkStyle 0 stroke-dasharray:10 5
   linkStyle 1 stroke-dasharray:2 3
   linkStyle 2 stroke-dasharray:2 3
@@ -81,6 +105,7 @@ flowchart LR
   style host fill:none,stroke:#111,stroke-width:3px
   style third_party fill:none,stroke:#111,stroke-dasharray:8 3 2 3
   style amn_model_layer fill:#f4f4f4,stroke:#bbb,stroke-dasharray:2 3
+  style amn_key fill:none,stroke:#999,stroke-dasharray:2 3
   classDef actor fill:#eef2ff,stroke:#111,stroke-width:2px,color:#111
   classDef subagent fill:#eef2ff,stroke:#111,stroke-width:2px,stroke-dasharray:5 3,color:#111
   classDef system fill:#e5e5e5,stroke:#111,stroke-width:2px,color:#111

@@ -117,3 +117,7 @@ capabilities underneath detour around them. Elements placed outside a
 container that sit between elements inside it in the flow (a decision written
 at the top level of an otherwise enclosed flow) produce long connectors in
 and out of the container.
+
+## Key (legend)
+
+Every rendered diagram ends with a key, drawn by `src/render/legend.js`. It lists only what the diagram uses: each element kind (start and end events by trigger and outcome, environments by type), containers, connector kinds, and markers (boundary gates, fan-out counts, model badges, loops, locks, inferred items), in a stable order and in as many columns as fit the diagram's width. Pass `legend: false` to `render()` to leave it out, for example when embedding a diagram next to a shared key. `legendItems(layout)` returns the entries without drawing them.

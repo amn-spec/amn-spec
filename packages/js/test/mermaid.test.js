@@ -34,3 +34,12 @@ test('structure view drops events and sequence lines', () => {
   const out = toMermaid(parse('amn flow\n  agent a "A"\n  start api "Go"\n  start -> a -> end returned\n'), { view: 'structure' });
   assert.doesNotMatch(out, /^\s+start|-->/m);
 });
+
+test('mermaid export carries a key of the symbols used', () => {
+  const out = toMermaid(parse('amn flow\n  models { model m "M" }\n  start api "Go"\n  agent a "A" on m\n  start -> a -> end returned\n'));
+  assert.match(out, /subgraph amn_key\["Key: AMN symbols used here"\]/);
+  assert.match(out, /amn_key_\d+\("Agent"\)/);
+  assert.match(out, /solid arrow: then/);
+  assert.doesNotMatch(out, /"Subagent"/);
+  assert.doesNotMatch(toMermaid(parse('amn flow\n  agent a "A"\n'), { legend: false }), /amn_key/);
+});

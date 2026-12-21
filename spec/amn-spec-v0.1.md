@@ -117,6 +117,7 @@ amn structure
 - Connector labels are short verbs or payloads (“asks”, “order id”), not sentences.
 - Aim for 30 elements or fewer per diagram. Past that, split by view or collapse a group into one element with a drill-down.
 - Colour is optional and only for emphasis: one accent for the element the diagram is about.
+- **Every diagram carries a key.** A key (legend) lists each symbol, container, connector and marker the diagram uses, and nothing else, drawn in the same style. AMN is new to most readers, so the key is required on every published diagram; the reference renderer, viewer and Mermaid export add it automatically.
 
 ### Common mistakes
 
@@ -318,7 +319,7 @@ AMN defines five views over one model. Each view shows a subset of elements, so 
 
 Any view can switch on the model layer as a band along its bottom edge. Small systems may combine structure and flow in one picture, as in the first example below.
 
-![A code review agent drawn in AMN, with its flow, sandbox environment and model layer](../examples/code-review.svg)
+![A code review agent drawn in AMN, with its flow, sandbox environment and model layer](../examples/rendered/08-code-review.svg)
 
 The orchestrator reads a skill and few-shot examples, delegates to three subagents in parallel, and each subagent calls a third-party MCP server across a trust boundary. The draft reaches the pull request only through the approval gate.
 

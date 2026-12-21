@@ -5,7 +5,8 @@ import { toSVG } from './svg.js';
 /**
  * Render a model to a standalone SVG string.
  * @param {object} model AMN JSON model
- * @param {{view?: string|object, theme?: 'light'|'dark', tint?: boolean, idPrefix?: string}} [opts]
+ * @param {{view?: string|object, theme?: 'light'|'dark', tint?: boolean, idPrefix?: string, legend?: boolean}} [opts]
+ *   legend: draw the key of symbols used (default true)
  */
 export function render(model, opts = {}) {
   const L = layout(model, opts);

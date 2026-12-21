@@ -1,0 +1,8 @@
+amn flow "A lead agent with two subagents"
+  models { model big "Large model"; model fast "Fast model" }
+  start human "User asks" via chat
+  orchestrator lead "Research lead" on big
+  subagent web "Web researcher", docs "Docs researcher" on fast
+  start -> lead
+  lead =>[2, parallel] web, docs
+  lead -> end artifact "Report"

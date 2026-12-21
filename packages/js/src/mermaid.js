@@ -22,7 +22,7 @@
 
 import { effectiveKind, familyOf, CONTAINER_KINDS } from './catalogue.js';
 
-/** @typedef {{ view?: string, direction?: 'LR'|'TB', modelLayer?: boolean }} MermaidOptions */
+/** @typedef {{ view?: string, direction?: 'LR'|'TB', modelLayer?: boolean, legend?: boolean }} MermaidOptions */
 
 const DOC_KINDS = new Set(['system-prompt', 'few-shot', 'artifact']);
 const STORE_KINDS = new Set(['memory', 'knowledge-source']);
@@ -147,6 +147,51 @@ function containerTitle(el) {
   return name;
 }
 
+const KEY_NAME = {
+  agent: 'Agent', orchestrator: 'Orchestrator', subagent: 'Subagent', human: 'Human', 'external-system': 'External system',
+  tool: 'Tool', 'mcp-server': 'MCP server', skill: 'Skill', 'code-execution': 'Code execution', retrieval: 'Retrieval',
+  'model-call': 'Model call', 'system-prompt': 'System prompt', 'few-shot': 'Few-shot examples', memory: 'Memory',
+  'knowledge-source': 'Knowledge source', artifact: 'Artifact', decision: 'Decision', parallel: 'Parallel', guardrail: 'Guardrail',
+  approval: 'Human approval', evaluator: 'Evaluator', start: 'Start event', intermediate: 'Wait', end: 'End event',
+  error: 'Error event', model: 'Model', 'model-router': 'Model router',
+};
+const KEY_CONNECTOR = {
+  sequence: 'solid arrow: then', delegate: 'thick arrow: delegate, waits for result', handoff: 'thick arrow labelled handoff: control leaves',
+  return: 'dotted, returns: result comes back', invoke: 'thin arrow: calls a capability', read: 'dotted: reads context',
+  write: 'dotted: writes state', 'read-write': 'dotted both ways: reads and writes', message: 'dotted ✉: asynchronous message',
+  produces: 'dotted, produces: creates an artifact', 'runs-on': 'dashed, no head: runs on a model',
+};
+
+/** A "Key" subgraph showing one sample of each element kind used, and what each line means. */
+function keyLines(elements, usedConnectors, toolsByServer) {
+  const seen = new Set();
+  const out = ['  subgraph amn_key["Key: AMN symbols used here"]', '    direction LR'];
+  const classes = [];
+  let i = 0;
+  for (const el of elements) {
+    const kind = effectiveKind(el);
+    if (CONTAINER_KINDS.has(kind) || seen.has(kind) || (kind === 'tool' && el.server)) continue;
+    seen.add(kind);
+    const sample = { id: `amn_key_${i++}`, kind, label: KEY_NAME[kind] ?? kind, trigger: el.trigger, outcome: el.outcome };
+    out.push(`    ${shape(sample, q(sample.label))}`);
+    classes.push([sample.id, classOf({ ...sample, inferred: false })[0]]);
+  }
+  const containers = [...new Set(elements.filter((e) => CONTAINER_KINDS.has(effectiveKind(e))).map((e) => effectiveKind(e)))];
+  const notes = [
+    ...containers.map((k) => ({ environment: 'Box with thick border: where it runs', 'trust-boundary': 'Box with 🔒 and dash-dot border: trust boundary', group: 'Dashed box: group', 'context-window': 'Box: context window' })[k]),
+    ...[...usedConnectors].map((k) => KEY_CONNECTOR[k]).filter(Boolean),
+  ];
+  if (notes.length) out.push(`    amn_key_lines["${q(notes.join('\n'))}"]`);
+  // Invisible links lay the samples out in a row (they come after every real
+  // edge, so linkStyle indexes of real edges are unaffected).
+  const ids = [...classes.map(([id]) => id), ...(notes.length ? ['amn_key_lines'] : [])];
+  if (ids.length > 1) out.push(`    ${ids.join(' ~~~ ')}`);
+  out.push('  end');
+  for (const [id, cls] of classes) out.push(`  class ${id} ${cls}`);
+  if (notes.length) out.push('  style amn_key_lines fill:none,stroke:none,text-align:left');
+  return out;
+}
+
 /**
  * Convert an AMN model to Mermaid flowchart source.
  * @param {any} model
@@ -226,6 +271,8 @@ export function toMermaid(model, options = {}) {
 
   const styles = [];
   let index = 0;
+  /** @type {Set<string>} */
+  const usedConnectors = new Set();
   for (const c of connectors) {
     const from = alias.get(c.from) ?? c.from;
     const to = alias.get(c.to) ?? c.to;
@@ -240,11 +287,14 @@ export function toMermaid(model, options = {}) {
     if (c.order !== undefined) parts.push(`#${c.order}`);
     const text = parts.length ? `|"${q(parts.join(' · '))}"|` : '';
     lines.push(`  ${mid(from)} ${arrow}${text} ${mid(to)}`);
+    usedConnectors.add(c.kind);
     if (dash) styles.push(`  linkStyle ${index} stroke-dasharray:${dash}`);
     else if (c.kind === 'invoke') styles.push(`  linkStyle ${index} stroke-width:1px`);
     index++;
   }
+  if (options.legend !== false) lines.push(...keyLines(elements.filter((e) => visited.has(e.id)), usedConnectors, toolsByServer));
   lines.push(...styles, ...containerStyles);
+  if (options.legend !== false) lines.push('  style amn_key fill:none,stroke:#999,stroke-dasharray:2 3');
 
   lines.push(...CLASS_DEFS.map((d) => `  ${d}`));
   /** @type {Map<string, string[]>} */

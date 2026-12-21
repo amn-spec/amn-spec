@@ -16,7 +16,7 @@
 <p align="center">
   <a href="spec/amn-spec-v0.1.md"><b>Read the spec</b></a> ·
   <a href="#the-symbols">Symbols</a> ·
-  <a href="#see-it-in-action">Examples</a> ·
+  <a href="#start-simple">Examples</a> ·
   <a href="#write-it-as-text">Text syntax</a> ·
   <a href="#let-agents-draw-themselves">Self-documenting agents</a> ·
   <a href="#roadmap">Roadmap</a> ·
@@ -44,12 +44,85 @@ Agent systems are being built faster than anyone can describe them. Every design
 | **Agents cannot explain themselves visually.** | A compact text syntax an LLM can write reliably, and a skill that turns an agent's own run into an interactive page. |
 | **Diagrams drift from reality.** | The JSON model is the source of truth, so diagrams can be generated from code and traces instead of redrawn. |
 
+## Start simple
+
+Four small diagrams, each with its AMN text. Every rendered diagram ends with a **key** that explains exactly the symbols it uses, so you can read one without learning the notation first.
+
+**1. An agent with two tools.** A person asks, the agent calls a read-only search tool and an email tool that writes, and returns an answer. The badge on the agent and the dashed line to the model layer both say which model it runs on.
+
+```text
+amn flow "An agent with two tools"
+  models { model main "General model" }
+  start human "User asks" via chat
+  agent helper "Helper agent" on main
+  tool search "Web search" side=read
+  tool email "Send email" side=write
+  start -> helper
+  helper ~> search
+  helper ~> email
+  helper -> end returned "Answer"
+```
+
+<p align="center"><img alt="An agent with two tools, drawn in AMN, with its key" src="examples/simple/1-agent-with-tools.svg" width="80%"></p>
+
+**2. A lead agent with two subagents.** `=>` is a delegate: the lead waits for both results. The dashed borders mark subagents, and the two models show that the lead and the subagents run on different ones.
+
+```text
+amn flow "A lead agent with two subagents"
+  models { model big "Large model"; model fast "Fast model" }
+  start human "User asks" via chat
+  orchestrator lead "Research lead" on big
+  subagent web "Web researcher", docs "Docs researcher" on fast
+  start -> lead
+  lead =>[2, parallel] web, docs
+  lead -> end artifact "Report"
+```
+
+<p align="center"><img alt="A lead agent delegating to two subagents in parallel, drawn in AMN, with its key" src="examples/simple/2-delegate-to-subagents.svg" width="70%"></p>
+
+**3. Ask a person before an irreversible action.** The refund tool sits behind a trust boundary and cannot be undone, so a person approves first. The gate mark shows where the call leaves the agent's control; the linter (rule W8) warns if no approval or guardrail comes before such a call.
+
+```text
+amn flow "Ask a person before an irreversible action"
+  models { model main "General model" }
+  start human "Customer asks for a refund" via chat
+  agent support "Support agent" on main
+  approval ok "Team lead approves"
+  boundary third-party {
+    tool refund "Issue refund" side=irreversible
+  }
+  start -> support -> ok
+  ok -> support : approved
+  ok -> end escalated "Lead takes over" : rejected
+  support ~> refund
+  support -> end returned "Refund confirmed"
+```
+
+<p align="center"><img alt="A support agent that needs a team lead's approval before an irreversible refund, drawn in AMN, with its key" src="examples/simple/3-approval-before-irreversible.svg" width="80%"></p>
+
+**4. Show where it runs.** Environments are containers. This nightly job runs in a throwaway sandbox with limited network access and opens a pull request.
+
+```text
+amn flow "A coding agent in a sandbox"
+  models { model main "Coding model" }
+  start schedule "Every night"
+  env sandbox box "Sandbox VM" egress=allowlist lifetime=ephemeral {
+    agent coder "Coding agent" on main reads prompt:policy
+    exec shell "Shell" side=write
+  }
+  start -> coder
+  coder ~> shell
+  coder -> end artifact "Pull request"
+```
+
+<p align="center"><img alt="A scheduled coding agent inside a sandbox environment, drawn in AMN, with its key" src="examples/simple/4-where-it-runs.svg" width="70%"></p>
+
 ## See it in action
 
 A code review agent, drawn in AMN. Two triggers lead through an injection scan to a review lead. The lead fans out to three reviewers in parallel inside a sandbox, an evaluator on a separate judge model scores their findings, and the verdict routes to one of three outcomes. The model layer along the bottom shows which agent runs on which model.
 
 <p align="center">
-  <img alt="A code review agent in AMN: webhook and chat triggers, an injection scan, a review lead delegating to three parallel reviewers in a sandbox, a judge evaluator, and a verdict routing to request changes, approve or escalate, with a model layer underneath" src="examples/code-review.svg" width="100%">
+  <img alt="A code review agent in AMN: webhook and chat triggers, an injection scan, a review lead delegating to three parallel reviewers in a sandbox, a judge evaluator, and a verdict routing to request changes, approve or escalate, with a model layer underneath" src="examples/rendered/08-code-review.svg" width="100%">
 </p>
 
 <details>
@@ -59,7 +132,7 @@ A code review agent, drawn in AMN. Two triggers lead through an injection scan t
 Three ways in (an app, an email and a broker's agent over A2A), PII redaction before anything else, three specialists in parallel, and a payments API that is irreversible and sits behind a trust boundary. A claims handler approves anything the rules cannot, with a 48-hour timer that escalates. One model runs on local weights inside the insurer's own environment, which AMN shows by drawing it inside the environment container.
 
 <p align="center">
-  <img alt="An insurance claim processing agent in AMN, self-hosted, with three triggers, parallel specialists, an approval gate with a timer, and a mix of vendor and local models" src="examples/insurance-claims.svg" width="100%">
+  <img alt="An insurance claim processing agent in AMN, self-hosted, with three triggers, parallel specialists, an approval gate with a timer, and a mix of vendor and local models" src="examples/rendered/09-insurance-claims.svg" width="100%">
 </p>
 </details>
 
@@ -260,7 +333,7 @@ AMN/
 │   └── document-my-process/   Working agent skill: draw your own setup or run as an interactive page
 ├── libraries/             draw.io, Excalidraw and Lucid symbol libraries
 ├── icons/                 49 standalone SVG icons, one per element and marker
-├── examples/              Worked example diagrams (hand-placed) and rendered/ (auto-layout)
+├── examples/              simple/ (the README examples) and rendered/ (every conformance fixture)
 ├── tools/                 Generators for icons, README images, libraries and skill assets
 ├── CONTRIBUTING.md        How to propose a new element or change (RFC process)
 ├── LICENSE                MIT, for code
