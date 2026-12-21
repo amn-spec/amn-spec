@@ -1,4 +1,4 @@
-# Contributing to AMN
+# Contributing to AMN (Agent Modelling Notation)
 
 Thanks for helping shape AMN. The notation is a v0.2 draft, so feedback from people drawing real agent systems is the most valuable thing you can give.
 

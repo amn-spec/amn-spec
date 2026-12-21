@@ -1,4 +1,4 @@
-# AMN model reference (v0.2)
+# AMN (Agent Modelling Notation) model reference (v0.2)
 
 This is the normative reference for the **AMN JSON model** and for how the **text syntax** maps onto it. The [language specification](../spec/amn-spec-v0.2.md) says what each element means; this page pins down the field names, parsing rules and lint checks that every implementation in this repository (JavaScript, Python) follows, and that the [conformance suite](../conformance/) checks.
 

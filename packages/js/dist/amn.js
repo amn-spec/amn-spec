@@ -15,6 +15,12 @@ const __m5 = (function () {
 /** Language version written in the `amn` field. */
 const AMN_VERSION = '0.2';
 
+/** The notation's full name. "AMN" alone is ambiguous, so use this wherever a diagram leaves the project. */
+const AMN_NAME = 'AMN (Agent Modelling Notation)';
+
+/** Public home of the notation. Every exported diagram links here. */
+const SITE_URL = 'https://amn-three.vercel.app';
+
 /**
  * Every core element kind with its family, text keyword, and whether it is a
  * container. Family names: actor, capability, context, control, event,
@@ -329,7 +335,7 @@ function glyphFor(element) {
   return glyph === undefined ? null : glyph;
 }
 
-return { AMN_VERSION: AMN_VERSION, ELEMENT_KINDS: ELEMENT_KINDS, CORE_KINDS: CORE_KINDS, KEYWORD_TO_KIND: KEYWORD_TO_KIND, KIND_TO_KEYWORD: KIND_TO_KEYWORD, SIMPLE_KEYWORDS: SIMPLE_KEYWORDS, ACTOR_KINDS: ACTOR_KINDS, REASONING_KINDS: REASONING_KINDS, CAPABILITY_KINDS: CAPABILITY_KINDS, CONTEXT_KINDS: CONTEXT_KINDS, CONTAINER_KINDS: CONTAINER_KINDS, CONTROL_KINDS: CONTROL_KINDS, EVENT_KINDS: EVENT_KINDS, MODEL_KINDS: MODEL_KINDS, FLOW_KINDS: FLOW_KINDS, CONNECTOR_KINDS: CONNECTOR_KINDS, FLOW_CONNECTORS: FLOW_CONNECTORS, ARROWS: ARROWS, KIND_TO_ARROW: KIND_TO_ARROW, REF_CLAUSES: REF_CLAUSES, CLAUSE_KEYWORDS: CLAUSE_KEYWORDS, START_TRIGGERS: START_TRIGGERS, TRIGGER_ALIASES: TRIGGER_ALIASES, END_OUTCOMES: END_OUTCOMES, OUTCOME_ALIASES: OUTCOME_ALIASES, ENV_KINDS: ENV_KINDS, ENV_ALIASES: ENV_ALIASES, TRUST_LEVELS: TRUST_LEVELS, SIDES: SIDES, TOOL_PROVIDERS: TOOL_PROVIDERS, GATE_BY: GATE_BY, HOOK_EVENTS: HOOK_EVENTS, HOOK_EFFECTS: HOOK_EFFECTS, SIDE_RANK: SIDE_RANK, EGRESS: EGRESS, STORE_SCOPES: STORE_SCOPES, STORE_TYPES: STORE_TYPES, TOOL_TYPES: TOOL_TYPES, TYPE_GLYPHS: TYPE_GLYPHS, UNTRUSTED_KINDS: UNTRUSTED_KINDS, CONTEXT_MODES: CONTEXT_MODES, MODEL_HOSTING: MODEL_HOSTING, STEP_STATUSES: STEP_STATUSES, RULES: RULES, coreKind: coreKind, effectiveKind: effectiveKind, familyOf: familyOf, isContainerKind: isContainerKind, modelsOf: modelsOf, isDeterministic: isDeterministic, gateBy: gateBy, GATE_GLYPHS: GATE_GLYPHS, TRIGGER_GLYPHS: TRIGGER_GLYPHS, OUTCOME_GLYPHS: OUTCOME_GLYPHS, ENV_GLYPHS: ENV_GLYPHS, glyphFor: glyphFor };
+return { AMN_VERSION: AMN_VERSION, AMN_NAME: AMN_NAME, SITE_URL: SITE_URL, ELEMENT_KINDS: ELEMENT_KINDS, CORE_KINDS: CORE_KINDS, KEYWORD_TO_KIND: KEYWORD_TO_KIND, KIND_TO_KEYWORD: KIND_TO_KEYWORD, SIMPLE_KEYWORDS: SIMPLE_KEYWORDS, ACTOR_KINDS: ACTOR_KINDS, REASONING_KINDS: REASONING_KINDS, CAPABILITY_KINDS: CAPABILITY_KINDS, CONTEXT_KINDS: CONTEXT_KINDS, CONTAINER_KINDS: CONTAINER_KINDS, CONTROL_KINDS: CONTROL_KINDS, EVENT_KINDS: EVENT_KINDS, MODEL_KINDS: MODEL_KINDS, FLOW_KINDS: FLOW_KINDS, CONNECTOR_KINDS: CONNECTOR_KINDS, FLOW_CONNECTORS: FLOW_CONNECTORS, ARROWS: ARROWS, KIND_TO_ARROW: KIND_TO_ARROW, REF_CLAUSES: REF_CLAUSES, CLAUSE_KEYWORDS: CLAUSE_KEYWORDS, START_TRIGGERS: START_TRIGGERS, TRIGGER_ALIASES: TRIGGER_ALIASES, END_OUTCOMES: END_OUTCOMES, OUTCOME_ALIASES: OUTCOME_ALIASES, ENV_KINDS: ENV_KINDS, ENV_ALIASES: ENV_ALIASES, TRUST_LEVELS: TRUST_LEVELS, SIDES: SIDES, TOOL_PROVIDERS: TOOL_PROVIDERS, GATE_BY: GATE_BY, HOOK_EVENTS: HOOK_EVENTS, HOOK_EFFECTS: HOOK_EFFECTS, SIDE_RANK: SIDE_RANK, EGRESS: EGRESS, STORE_SCOPES: STORE_SCOPES, STORE_TYPES: STORE_TYPES, TOOL_TYPES: TOOL_TYPES, TYPE_GLYPHS: TYPE_GLYPHS, UNTRUSTED_KINDS: UNTRUSTED_KINDS, CONTEXT_MODES: CONTEXT_MODES, MODEL_HOSTING: MODEL_HOSTING, STEP_STATUSES: STEP_STATUSES, RULES: RULES, coreKind: coreKind, effectiveKind: effectiveKind, familyOf: familyOf, isContainerKind: isContainerKind, modelsOf: modelsOf, isDeterministic: isDeterministic, gateBy: gateBy, GATE_GLYPHS: GATE_GLYPHS, TRIGGER_GLYPHS: TRIGGER_GLYPHS, OUTCOME_GLYPHS: OUTCOME_GLYPHS, ENV_GLYPHS: ENV_GLYPHS, glyphFor: glyphFor };
 })();
 
 // ---- src/render/kinds.js
@@ -3026,7 +3032,7 @@ return { legendItems: legendItems, MAX_KEY_ROWS: MAX_KEY_ROWS, legendWidth: lege
 const __m9 = (function () {
 // Draw a laid-out AMN model as a standalone SVG string.
 
-const GATE_GLYPHS = __m5.GATE_GLYPHS; const TYPE_GLYPHS = __m5.TYPE_GLYPHS; const gateBy = __m5.gateBy;
+const AMN_NAME = __m5.AMN_NAME; const GATE_GLYPHS = __m5.GATE_GLYPHS; const SITE_URL = __m5.SITE_URL; const TYPE_GLYPHS = __m5.TYPE_GLYPHS; const gateBy = __m5.gateBy;
 const f = __m7.f; const glyph = __m7.glyph; const rrect = __m7.rrect; const hexa = __m7.hexa; const doc = __m7.doc; const cyl = __m7.cyl; const diamond = __m7.diamond; const octa = __m7.octa; const slab = __m7.slab; const circleEvent = __m7.circleEvent; const esc = __m7.esc; const textWidth = __m7.textWidth; const hookBox = __m7.hookBox; const detMark = __m7.detMark; const warnMark = __m7.warnMark; const KIND_GLYPH = __m7.KIND_GLYPH; const START_GLYPH = __m7.START_GLYPH; const END_GLYPH = __m7.END_GLYPH; const ENV_GLYPH = __m7.ENV_GLYPH; const FAMILY_CLASS = __m7.FAMILY_CLASS;
 const drawLegend = __m10.drawLegend; const legendWidth = __m10.legendWidth;
 
@@ -3055,6 +3061,7 @@ function css(P, theme = 'light', tint = true) {
     `${S} .mband{fill:${t.band}}${S} .cbox{fill:none}` +
     `${S} text{fill:currentColor}${S} .nl{font-size:13px}${S} .b{font-weight:600}${S} .s{font-size:11.5px;opacity:.72}${S} .el{font-size:11.5px}` +
     `${S} .lim{font-size:10.5px;font-weight:600}${S} .i{font-style:italic}${S} .card{font-size:11.5px;font-weight:700}` +
+    `${S} .cr{font-size:10.5px;opacity:.72}${S} .amn-credit:hover .cr{opacity:1;text-decoration:underline}` +
     `${S} .inferred{opacity:.55}` +
     `${S} .hit{stroke:transparent;fill:none;stroke-width:12}` +
     `${S} .stepn{fill:currentColor}${S} .stept{fill:${t.paper};font-size:10px;font-weight:700}` +
@@ -3308,6 +3315,19 @@ function attrList(o) {
   return Object.entries(o).filter(([, v]) => v != null).map(([k, v]) => ` ${k}="${esc(v)}"`).join('');
 }
 
+const CREDIT_TEXT = `Made with ${AMN_NAME} · ${SITE_URL.replace(/^https?:\/\//, '')}`;
+const CREDIT_H = 24;
+const CREDIT_PAD = 16;
+
+/** Width the credit line needs on its own. */
+const creditWidth = () => Math.ceil(textWidth(CREDIT_TEXT, 10.5, false)) + 2 * CREDIT_PAD;
+
+/** The line that leads back to the notation. The address is written out so it survives a screenshot or an <img>. */
+function drawCredit(W, top) {
+  return `<a class="amn-credit" href="${esc(SITE_URL)}" target="_blank" rel="noopener">` +
+    `<text x="${f(W - CREDIT_PAD)}" y="${f(top + 12)}" text-anchor="end" class="cr">${esc(CREDIT_TEXT)}</text></a>`;
+}
+
 /** Turn a layout into a standalone SVG document string. */
 function toSVG(L, model, opts = {}) {
   const P = String(opts.idPrefix || 'amn').replace(/[^A-Za-z0-9_-]/g, '') || 'amn';
@@ -3317,9 +3337,10 @@ function toSVG(L, model, opts = {}) {
   const title = meta.title ? String(meta.title) : 'AMN diagram';
   const aria = `AMN ${L.view.type === 'run' ? 'run' : 'diagram'}: ${title}`;
   // The key is at most 4 rows deep and grows sideways, so a long key can make the canvas wider than the drawing.
-  const W = opts.legend === false ? L.width : Math.max(L.width, legendWidth(L));
+  const credit = opts.credit !== false;
+  const W = Math.max(L.width, opts.legend === false ? 0 : legendWidth(L), credit ? creditWidth() : 0);
   const legend = opts.legend === false ? { svg: '', height: 0 } : drawLegend(L, W, L.height, P);
-  const H = L.height + legend.height;
+  const H = L.height + legend.height + (credit ? CREDIT_H : 0);
   const out = [];
   out.push(`<svg xmlns="http://www.w3.org/2000/svg" id="${P}" class="amn amn-${theme}${tint ? ' amn-tint' : ''}" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${esc(aria)}" data-view="${esc(L.view.type)}">`);
   out.push(`<title>${esc(title)}</title>`);
@@ -3363,6 +3384,7 @@ function toSVG(L, model, opts = {}) {
     out.push(`<g class="amn-el-steps" data-id="${esc(id)}">${ns.map((k, i) => stepBadge(n.x + (n.m.untrusted ? 26 : 4) + i * 22, n.y - 2, k)).join('')}</g>`);
   }
   if (legend.svg) out.push(legend.svg);
+  if (credit) out.push(drawCredit(W, H - CREDIT_H));
   out.push('</svg>');
   return out.join('');
 }
@@ -3379,8 +3401,9 @@ const toSVG = __m9.toSVG;
 /**
  * Render a model to a standalone SVG string.
  * @param {object} model AMN JSON model
- * @param {{view?: string|object, theme?: 'light'|'dark', tint?: boolean, idPrefix?: string, legend?: boolean}} [opts]
+ * @param {{view?: string|object, theme?: 'light'|'dark', tint?: boolean, idPrefix?: string, legend?: boolean, credit?: boolean}} [opts]
  *   legend: draw the key of symbols used (default true)
+ *   credit: draw the "Made with AMN" link under the diagram (default true)
  */
 function render(model, opts = {}) {
   const L = layout(model, opts);
@@ -5497,7 +5520,7 @@ const __m13 = (function () {
  * dotted, and invoke is thin.
  */
 
-const effectiveKind = __m5.effectiveKind; const familyOf = __m5.familyOf; const CONTAINER_KINDS = __m5.CONTAINER_KINDS; const modelsOf = __m5.modelsOf; const isDeterministic = __m5.isDeterministic; const gateBy = __m5.gateBy;
+const AMN_NAME = __m5.AMN_NAME; const SITE_URL = __m5.SITE_URL; const effectiveKind = __m5.effectiveKind; const familyOf = __m5.familyOf; const CONTAINER_KINDS = __m5.CONTAINER_KINDS; const modelsOf = __m5.modelsOf; const isDeterministic = __m5.isDeterministic; const gateBy = __m5.gateBy;
 
 /** @typedef {{ direction?: 'LR'|'TB', modelLayer?: boolean, legend?: boolean }} MermaidOptions */
 
@@ -5742,7 +5765,7 @@ function toMermaid(model, options = {}) {
     children.get(parent)?.push(el);
   }
 
-  const lines = [`flowchart ${direction}`];
+  const lines = [`flowchart ${direction}`, `  %% Made with ${AMN_NAME}: ${SITE_URL}`];
   if (model.meta?.title) lines.unshift(`---\ntitle: ${String(model.meta.title).replace(/\n/g, ' ')}\n---`);
   const visited = new Set();
   /** @type {string[]} */

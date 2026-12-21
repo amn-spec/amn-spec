@@ -119,5 +119,5 @@ ${families.map(([id, title, sub, items]) => `<section class="family" id="${esc(i
 </section>
 <p class="muted" style="margin-top:32px">Connectors and lint rules come from <a href="/spec">${esc(specFile())}</a>.</p>
 </div>`;
-  return [{ file: 'symbols.html', urlPath: '/symbols', title: 'Symbols', description: 'Every AMN symbol: actors, capabilities, context, control, events, environments, models and connectors, with downloadable SVG icons.', body }];
+  return [{ file: 'symbols.html', urlPath: '/symbols', title: 'Symbols', description: 'Every AMN (Agent Modelling Notation) symbol: actors, capabilities, context, control, events, environments, models and connectors, with downloadable SVG icons.', body }];
 }

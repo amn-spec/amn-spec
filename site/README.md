@@ -1,4 +1,4 @@
-# AMN explorer site
+# AMN (Agent Modelling Notation) explorer site
 
 A static website for exploring and adopting AMN: a landing page, a step-by-step tutorial (basic, realistic, complex), a playground (AMN text on the left, a live diagram and lint results on the right, with share links and SVG, JSON and Mermaid export), an example gallery, a symbol reference and the full spec.
 

@@ -20,7 +20,7 @@ export function pages(ctx) {
 
   const index = {
     file: 'examples/index.html', urlPath: '/examples/', title: 'Examples',
-    description: 'AMN example diagrams: single agents, delegation, approval gates, A2A, sandboxes, hooks and full systems.',
+    description: 'AMN (Agent Modelling Notation) example diagrams: single agents, delegation, approval gates, A2A, sandboxes, hooks and full systems.',
     body: `
 <section class="wrap hero" style="padding-bottom:4px">
   <span class="eyebrow">Gallery</span>
@@ -41,7 +41,7 @@ export function pages(ctx) {
       : 'Passes every lint rule';
     return {
       file: `examples/${ex.slug}.html`, urlPath: `/examples/${ex.slug}`, title: ex.title,
-      description: ex.blurb || `${ex.title}, drawn in AMN.`,
+      description: `${ex.blurb || `${ex.title}.`} Drawn in AMN (Agent Modelling Notation).`,
       body: `
 <section class="wrap ex-head">
   <div class="crumbs"><a href="/examples/">Examples</a> / ${esc(ex.groupLabel)}</div>

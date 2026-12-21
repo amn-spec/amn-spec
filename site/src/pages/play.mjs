@@ -41,5 +41,5 @@ export function pages(ctx) {
 </div>
 <div class="toast" id="toast" role="status"></div>
 <script type="application/json" id="pg-examples">${JSON.stringify(data).replace(/</g, '\\u003c')}</script>`;
-  return [{ file: 'play.html', urlPath: '/play', title: 'Playground', bodyClass: 'play', description: 'Write AMN text and see the diagram and lint results live. Share a link or export SVG, JSON or Mermaid.', body, scripts: ['/amn.js', '/assets/play.js'] }];
+  return [{ file: 'play.html', urlPath: '/play', title: 'Playground', bodyClass: 'play', description: 'Write AMN (Agent Modelling Notation) text and see the diagram and lint results live. Share a link or export SVG, JSON or Mermaid.', body, scripts: ['/amn.js', '/assets/play.js'] }];
 }

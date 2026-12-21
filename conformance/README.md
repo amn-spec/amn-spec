@@ -1,4 +1,4 @@
-# AMN conformance suite
+# AMN (Agent Modelling Notation) conformance suite
 
 These files pin down what an AMN 0.2 implementation must produce. The JSON model, the text-syntax mapping and the linter rules they check are defined in [`docs/model.md`](../docs/model.md); the conformance levels come from the [specification](../spec/amn-spec-v0.2.md#conformance).
 

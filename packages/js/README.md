@@ -1,6 +1,6 @@
 # amn-notation (JavaScript)
 
-The reference JavaScript implementation of **AMN, Agent Modelling Notation**: parse the AMN text syntax into the JSON model, print models back to canonical text, and lint them: one error rule (`invalid`) and eight named warnings.
+The reference JavaScript implementation of **AMN (Agent Modelling Notation)**: parse the AMN text syntax into the JSON model, print models back to canonical text, and lint them: one error rule (`invalid`) and eight named warnings.
 
 - Plain ES modules, Node.js 18 or later, **no dependencies**.
 - Follows [`docs/model.md`](../../docs/model.md) exactly and passes the [conformance suite](../../conformance/) at the Validate level.
