@@ -30,7 +30,7 @@
 It does for agent workflows what BPMN did for business processes and UML did for software structure. AMN has a small symbol set you can sketch on a whiteboard, a JSON format that tools and agents can read and write, and a skill that lets an agent draw its own process.
 
 > [!NOTE]
-> AMN is a **v0.1 draft**. The symbols, spec and icons are ready to use and to argue with. The parser, renderer and skill come in v0.2 and v0.3. Now is the best time to shape it: [open an RFC](CONTRIBUTING.md).
+> AMN is a **v0.1 draft**. The symbols, spec, icons, reference parser, linter, renderer, viewer and `document-my-process` skill all work today, and everything may still change. Now is the best time to shape it: [open an RFC](CONTRIBUTING.md).
 
 ## Why AMN?
 
@@ -116,6 +116,7 @@ amn structure
   start -> support
   support ~> orders.lookup_order
   support -> approval refund_ok "Agent lead approves" -> support ~> orders.issue_refund
+  refund_ok -> end escalated "Lead takes over" : rejected
   support -> end returned
   support -> end escalated
 ```
@@ -146,10 +147,12 @@ The text parses one-to-one into a **JSON model**, which is the source of truth. 
     { "id": "fast", "kind": "model", "label": "Fast model", "hosting": "vendor-api" },
     { "id": "lead", "kind": "orchestrator", "label": "Review lead", "in": "cloud" },
     { "id": "sec", "kind": "subagent", "label": "Security check", "parent": "lead", "in": "box" },
-    { "id": "gh", "kind": "mcp-server", "label": "GitHub", "boundary": "third-party" },
+    { "id": "tp", "kind": "trust-boundary", "level": "third-party" },
+    { "id": "gh", "kind": "mcp-server", "label": "GitHub", "in": "tp" },
     { "id": "skill", "kind": "skill", "label": "code-review" },
     { "id": "ok", "kind": "approval", "approver": "developer" },
-    { "id": "end", "kind": "end", "outcome": "artifact" }
+    { "id": "end", "kind": "end", "outcome": "artifact" },
+    { "id": "back", "kind": "end", "outcome": "returned", "label": "Changes requested" }
   ],
   "connectors": [
     { "from": "start", "to": "lead", "kind": "sequence" },
@@ -159,7 +162,8 @@ The text parses one-to-one into a **JSON model**, which is the source of truth. 
     { "from": "lead", "to": "big", "kind": "runs-on" },
     { "from": "sec", "to": "fast", "kind": "runs-on" },
     { "from": "lead", "to": "ok", "kind": "sequence" },
-    { "from": "ok", "to": "end", "kind": "sequence" }
+    { "from": "ok", "to": "end", "kind": "sequence", "label": "approved" },
+    { "from": "ok", "to": "back", "kind": "sequence", "label": "rejected" }
   ],
   "views": [ { "type": "structure" }, { "type": "flow" }, { "type": "deployment", "modelLayer": true } ]
 }
@@ -198,19 +202,46 @@ See [well-formedness rules](spec/amn-spec-v0.1.md#well-formedness-rules) for all
 
 Its guardrails are part of the design: every element is tagged **observed** or **inferred**, secrets are redacted before anything is modelled, and long runs collapse into phases. If the agent cannot run code, it falls back to emitting the text syntax in a Markdown block.
 
-The skill is planned for v0.3. Its design is in [`skills/document-my-process/`](skills/document-my-process/) and in the [spec](spec/amn-spec-v0.1.md#self-documenting-skill-document-my-process).
+The skill works today and needs only Python 3: copy [`skills/document-my-process/`](skills/document-my-process/) into your agent's skills folder (for example `~/.claude/skills/`). Here is the page it made of the session that built this repository:
+
+<p align="center">
+  <img alt="An AMN run report page: a lead agent in a cloud sandbox fans work out to four subagents in parallel, passes a test gate and opens a pull request, with a numbered list of twelve run steps beside the diagram" src="docs/assets/viewer-run-view.png" width="100%">
+</p>
 
 ## Getting started
 
 **Use the icons.** Copy any file from [`icons/`](icons/) into your docs, slides or design tool. Each icon is a self-contained SVG with no CSS and no fonts.
 
-**Read the spec.** [`spec/amn-spec-v0.1.md`](spec/amn-spec-v0.1.md) has a nine-step language guide that builds a diagram from nothing, then the full reference.
+**Draw in your editor.** Import the symbol libraries for [draw.io / diagrams.net, Excalidraw](libraries/) and [Lucid](libraries/lucid/).
 
-**Rebuild the icons, examples and these README images from source.** The generator is plain Python 3 with no dependencies:
+**Read the spec.** [`spec/amn-spec-v0.1.md`](spec/amn-spec-v0.1.md) has a nine-step language guide that builds a diagram from nothing, then the full reference. [`docs/model.md`](docs/model.md) pins down the JSON model and how text maps onto it.
+
+**Write, check and render diagrams.** Both reference implementations have no runtime dependencies:
 
 ```bash
 git clone https://github.com/joebaldwin95/AMN.git
 cd AMN
+
+# JavaScript (Node 18+)
+node packages/js/src/cli.js lint conformance/valid/08-code-review.amn          # W1-W12 well-formedness rules
+node packages/js/src/cli.js render conformance/valid/08-code-review.amn -o review.svg
+node packages/js/src/cli.js page conformance/valid/08-code-review.amn -o review.html   # interactive viewer, one offline file
+node packages/js/src/cli.js mermaid conformance/valid/08-code-review.amn        # Mermaid flowchart for GitHub
+
+# Python (3.9+)
+pip install -e packages/python
+amn parse conformance/valid/01-support-agent.amn -o support.json
+amn lint support.json
+amn page support.json -o support.html
+```
+
+**Embed the viewer.** [`packages/js/dist/amn.js`](packages/js/dist/amn.js) is one script that defines `<amn-viewer>` (flow, structure, deployment, run and context views, pan and zoom, detail panel, run scrubber, downloads) and `window.AMN` (`parse`, `print`, `lint`, `render`, `toMermaid`).
+
+**Put diagrams in Markdown.** [`docs/mermaid.md`](docs/mermaid.md) shows how AMN maps onto a Mermaid flowchart, which renders on GitHub without any AMN tooling.
+
+**Rebuild the icons, examples and README images.** The original generator is plain Python 3:
+
+```bash
 python3 tools/generator/build.py site          # icons, example diagrams and the visual reference page
 python3 tools/generator/readme_assets.py       # banner, symbol sheet and connector legend
 ```
@@ -218,15 +249,19 @@ python3 tools/generator/readme_assets.py       # banner, symbol sheet and connec
 ## Repository layout
 
 ```text
-amn/
-├── spec/                  The AMN language specification (v0.1 draft)
-├── icons/                 49 standalone SVG icons, one per element and marker
-├── examples/              Worked example diagrams as SVG
+AMN/
+├── spec/                  The AMN language specification (v0.1 draft) and JSON Schema
+├── docs/model.md          Normative JSON model and text-syntax mapping, linter rules in detail
+├── conformance/           Fixtures with expected JSON and lint results; every implementation must match
+├── packages/
+│   ├── js/                Parser, printer, linter, auto-layout SVG renderer, <amn-viewer>, Mermaid export, CLI
+│   └── python/            Stdlib-only parser, printer, linter, page builder, CLI
 ├── skills/
-│   └── document-my-process/   Design for the self-documenting agent skill
-├── tools/
-│   └── generator/         Python generator for icons, examples, reference page and README images
-├── docs/assets/           Images used by this README
+│   └── document-my-process/   Working agent skill: draw your own setup or run as an interactive page
+├── libraries/             draw.io, Excalidraw and Lucid symbol libraries
+├── icons/                 49 standalone SVG icons, one per element and marker
+├── examples/              Worked example diagrams (hand-placed) and rendered/ (auto-layout)
+├── tools/                 Generators for icons, README images, libraries and skill assets
 ├── CONTRIBUTING.md        How to propose a new element or change (RFC process)
 ├── LICENSE                MIT, for code
 └── LICENSE-CC-BY-4.0.md   CC BY 4.0, for the spec, icons and examples
@@ -235,10 +270,11 @@ amn/
 ## Roadmap
 
 - [x] **v0.1 draft**: language spec, 49 SVG icons, worked examples, generator
-- [ ] **v0.1**: JSON Schema, draw.io shape library, a third worked example
-- [ ] **v0.2 tooling**: text-syntax parser (TypeScript and Python), renderer with auto-layout, web viewer, Excalidraw library
-- [ ] **v0.3 skill**: `document-my-process` as an open skill, importers for OpenTelemetry GenAI traces and Open Agent Spec
-- [ ] **v0.5 community**: Mermaid plugin so `amn` code blocks render on GitHub, framework profiles, a gallery of real systems
+- [x] **v0.1**: JSON Schema, conformance suite, draw.io, Excalidraw and Lucid libraries, eleven worked examples
+- [x] **v0.2 tooling**: text-syntax parser (JavaScript and Python), linter, renderer with auto-layout, web viewer, Mermaid export
+- [x] **v0.3 skill**: `document-my-process` as a working open skill
+- [ ] **v0.3 importers**: OpenTelemetry GenAI traces and Open Agent Spec
+- [ ] **v0.5 community**: a Mermaid plugin so `amn` code blocks render natively, framework profiles, a gallery of real systems
 - [ ] **v1.0**: frozen core after feedback from at least three teams using AMN on real systems
 
 ### Open questions we'd love input on
@@ -280,6 +316,6 @@ See [CONTRIBUTING.md](CONTRIBUTING.md) for the full process.
 ## License
 
 - The **specification, icons and example diagrams** are licensed under [CC BY 4.0](LICENSE-CC-BY-4.0.md). Use them anywhere, including commercially, with attribution.
-- The **code** in `tools/` and `skills/` is licensed under the [MIT License](LICENSE).
+- The **code** in `packages/`, `tools/` and `skills/` is licensed under the [MIT License](LICENSE).
 
 <p align="center"><sub>AMN is an independent open project. BPMN and UML are standards of the Object Management Group; AMN is not affiliated with or endorsed by the OMG.</sub></p>

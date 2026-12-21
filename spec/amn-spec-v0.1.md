@@ -2,6 +2,8 @@
 
 Draft v0.1 · December 2026 · [Licence: CC BY 4.0](../LICENSE-CC-BY-4.0.md)
 
+> **Reference implementation notes (21 December 2026).** Building the parser and linter surfaced a few gaps, fixed here: examples with an approval now draw its rejected branch (rule W6), the JSON example puts the MCP server in its trust boundary with `in`, and the exact JSON field names, text-to-JSON mapping and linter checks are pinned down in [`docs/model.md`](../docs/model.md). The grammar gained small additions documented there: `wait`, `error … at`, `group`, `window`, `profile`, `step`, `<=` for return, `produces`, continuation lines and several declarations on one line.
+
 AMN (Agent Modelling Notation) is an open notation for drawing agentic AI systems: who the agents are, what they can call, what context they carry, and where humans step in. It does for agent workflows what BPMN did for business processes and UML for software structure, with a small symbol set, a JSON interchange format, and a skill that lets agents draw their own process.
 
 ## Problem statement
@@ -102,6 +104,7 @@ amn structure
   start -> support
   support ~> orders.lookup_order
   support -> approval refund_ok "Agent lead approves" -> support ~> orders.issue_refund
+  refund_ok -> end escalated "Lead takes over" : rejected
   support -> end returned
   support -> end escalated
 ```
@@ -430,7 +433,9 @@ amn flow
   start -> fixer
   fixer ~> tests
   fixer ~> repo.open_pr
-  fixer -> approval review "Maintainer reviews PR" -> end artifact "Merged PR"
+  fixer -> approval review "Maintainer reviews PR"
+  review -> end artifact "Merged PR" : approved
+  review -> end failed "PR closed" : rejected
 ```
 
 ## Interchange format and tooling
@@ -453,10 +458,12 @@ A document has `elements`, `connectors`, `views` and `meta`. Element and connect
     { "id": "fast", "kind": "model", "label": "Fast model", "hosting": "vendor-api" },
     { "id": "lead", "kind": "orchestrator", "label": "Review lead", "in": "cloud" },
     { "id": "sec", "kind": "subagent", "label": "Security check", "parent": "lead", "in": "box" },
-    { "id": "gh", "kind": "mcp-server", "label": "GitHub", "boundary": "third-party" },
+    { "id": "tp", "kind": "trust-boundary", "level": "third-party" },
+    { "id": "gh", "kind": "mcp-server", "label": "GitHub", "in": "tp" },
     { "id": "skill", "kind": "skill", "label": "code-review" },
     { "id": "ok", "kind": "approval", "approver": "developer" },
-    { "id": "end", "kind": "end", "outcome": "artifact" }
+    { "id": "end", "kind": "end", "outcome": "artifact" },
+    { "id": "back", "kind": "end", "outcome": "returned", "label": "Changes requested" }
   ],
   "connectors": [
     { "from": "start", "to": "lead", "kind": "sequence" },
@@ -466,7 +473,8 @@ A document has `elements`, `connectors`, `views` and `meta`. Element and connect
     { "from": "lead", "to": "big", "kind": "runs-on" },
     { "from": "sec", "to": "fast", "kind": "runs-on" },
     { "from": "lead", "to": "ok", "kind": "sequence" },
-    { "from": "ok", "to": "end", "kind": "sequence" }
+    { "from": "ok", "to": "end", "kind": "sequence", "label": "approved" },
+    { "from": "ok", "to": "back", "kind": "sequence", "label": "rejected" }
   ],
   "views": [ { "type": "structure" }, { "type": "flow" }, { "type": "deployment", "modelLayer": true } ]
 }
@@ -496,7 +504,8 @@ amn flow
     mcp gh "GitHub"
   }
   sec, style, tests ~> gh
-  lead -> approval ok "Sign-off" -> end artifact "PR review comments"
+  lead -> approval ok "Sign-off" -> end artifact "PR review comments" : approved
+  ok -> end returned "Changes requested" : rejected
 ```
 
 Arrow tokens: `->` sequence, `=>` delegate, `=>>` handoff, `~>` invoke, `..>` read/write, `-->` message.

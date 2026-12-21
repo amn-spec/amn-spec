@@ -1,6 +1,10 @@
 # document-my-process
 
-> **Status: design, planned for v0.3.** The scripts and viewer below do not exist yet. This folder holds the design so it can be reviewed before it is built.
+> **Status: working (v0.1).** Copy this folder into your agent's skills directory (for example `~/.claude/skills/document-my-process`) or any agent that supports Agent Skills. It needs Python 3.9+ and nothing else: the AMN tools and the viewer are vendored in `scripts/amn_lib/` and `assets/viewer.js`.
+>
+> Quick check: `python3 scripts/amn.py skeleton run -o model.json && python3 scripts/amn.py page model.json -o report.html`.
+>
+> Inside the AMN repository, regenerate the vendored files with `python3 tools/sync_skill_assets.py` and run the tests with `python3 -m unittest discover -s skills/document-my-process/tests`.
 
 A skill that lets any agent turn what it just did, or how it is built, into a single interactive web page drawn in AMN. It works with any agent that supports skills.
 
@@ -21,7 +25,7 @@ One self-contained HTML file that works offline, with:
 5. Filters to hide low-value steps, and a timeline scrubber to replay the run.
 6. A download button for the JSON model and SVG.
 
-## Draft SKILL.md
+## SKILL.md (original design)
 
 ```markdown
 ---
@@ -43,7 +47,7 @@ description: Draw your own setup or the run you just finished as an interactive 
    two-line summary of what the page shows.
 ```
 
-## Planned bundled files
+## Bundled files
 
 ```text
 document-my-process/

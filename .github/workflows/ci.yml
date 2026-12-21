@@ -1,0 +1,80 @@
+name: CI
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  js:
+    name: JavaScript (Node ${{ matrix.node }})
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node: [18, 20, 22]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - name: Unit, conformance, render and viewer tests
+        working-directory: packages/js
+        run: node --test test/
+      - name: Bundle is up to date
+        working-directory: packages/js
+        run: |
+          node scripts/build.mjs
+          git diff --exit-code -- dist/
+
+  python:
+    name: Python ${{ matrix.python }}
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python: ["3.9", "3.11", "3.13"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - name: Unit and conformance tests
+        run: python -m unittest discover -s packages/python/tests -t packages/python
+      - name: Skill tests
+        run: python -m unittest discover -s skills/document-my-process/tests
+
+  generated:
+    name: Generated files are up to date
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - name: Skill assets
+        run: python tools/sync_skill_assets.py --check
+      - name: draw.io and Excalidraw libraries
+        run: python tools/libraries/build_libraries.py --check
+      - name: Lucid shapes
+        run: python tools/libraries/build_lucid.py --check
+      - name: Rendered examples
+        working-directory: packages/js
+        run: |
+          node scripts/render-examples.mjs
+          git diff --exit-code -- ../../examples/rendered/
+      - name: Validate conformance JSON against the schema
+        run: |
+          pip install --quiet jsonschema
+          python - <<'PY'
+          import json, glob, jsonschema
+          schema = json.load(open("spec/schema/amn-0.1.schema.json"))
+          files = sorted(glob.glob("conformance/valid/*.json"))
+          files = [f for f in files if not f.endswith(".lint.json")]
+          for f in files:
+              jsonschema.validate(json.load(open(f)), schema)
+          print(f"{len(files)} models valid against the schema")
+          PY

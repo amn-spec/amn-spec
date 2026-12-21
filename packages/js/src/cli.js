@@ -16,7 +16,7 @@
 
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { parse, print, lint, hasErrors, load, describeConnector } from './index.js';
+import { parse, print, lint, hasErrors, load, describeConnector, toMermaid } from './index.js';
 
 /**
  * @typedef {object} Command
@@ -125,6 +125,16 @@ export const commands = {
       else if (!findings.length) io.out('no findings\n');
       else io.out(findings.map((f) => formatFinding(f, model)).join('\n') + '\n');
       return hasErrors(findings) ? 1 : 0;
+    },
+  },
+  mermaid: {
+    usage: 'amn mermaid <file> [-o out.mmd] [--view=flow] [--direction=LR|TB]',
+    summary: 'Export a model as a Mermaid flowchart (renders on GitHub)',
+    run(args, io) {
+      const { positional, opts } = parseArgs(args);
+      const model = loadFile(positional[0]);
+      writeOutput(toMermaid(model, { view: opts.view, direction: opts.direction }), opts, io);
+      return 0;
     },
   },
   fmt: {

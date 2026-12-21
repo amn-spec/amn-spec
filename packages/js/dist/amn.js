@@ -4726,8 +4726,275 @@ defineViewer();
 return { availableViews: availableViews, defaultView: defaultView, isLowValueStep: isLowValueStep, connectorLine: connectorLine, elementDetails: elementDetails, connectorDetails: connectorDetails, loadText: loadText, AmnViewer: AmnViewer, defineViewer: defineViewer };
 })();
 
-// ---- src/lint.js
+// ---- src/mermaid.js
 const __m11 = (function () {
+// @ts-check
+/**
+ * AMN → Mermaid flowchart export.
+ *
+ * Mermaid cannot draw every AMN outline, so this maps each family onto the
+ * closest classic Mermaid flowchart shape (supported by GitHub, GitLab and
+ * most docs sites) and keeps the meaning in classes, line styles and labels:
+ *
+ *   actor → rounded box (orchestrator: double-sided subroutine box)
+ *   capability → hexagon            context → flag (documents) or cylinder (stores)
+ *   decision / parallel / evaluator → rhombus
+ *   guardrail / approval → trapezoid
+ *   start → circle, end → double circle, wait → circle
+ *   model → parallelogram (the AMN "slab")
+ *   environment / trust boundary / group / context window → subgraph
+ *
+ * Connector styles follow the AMN line styles as far as Mermaid allows:
+ * delegate and handoff are thick, return / read / write / produces / message
+ * are dotted, runs-on is a dotted line with no head. Their kind is written
+ * into the label where the line style alone would be ambiguous.
+ */
+
+const effectiveKind = __m5.effectiveKind; const familyOf = __m5.familyOf; const CONTAINER_KINDS = __m5.CONTAINER_KINDS;
+
+/** @typedef {{ view?: string, direction?: 'LR'|'TB', modelLayer?: boolean }} MermaidOptions */
+
+const DOC_KINDS = new Set(['system-prompt', 'few-shot', 'artifact']);
+const STORE_KINDS = new Set(['memory', 'knowledge-source']);
+const OCTAGON_KINDS = new Set(['guardrail', 'approval']);
+const DIAMOND_GLYPH = { parallel: '+', evaluator: '✓', decision: '' };
+
+const TRIGGER_WORD = {
+  human: 'person', a2a: 'A2A', mcp: 'MCP call', parent: 'spawned', schedule: 'schedule', event: 'event', api: 'API',
+};
+const OUTCOME_WORD = {
+  returned: 'result', artifact: 'artifact', handoff: 'handoff', escalated: 'escalated', failed: 'failed', silent: 'silent',
+};
+
+/** Connector kind → [mermaid arrow, label prefix, dashed?] */
+const EDGE = {
+  sequence: ['-->', '', null],
+  delegate: ['==>', '', null],
+  handoff: ['==>', 'handoff', null],
+  return: ['-.->', 'returns', null],
+  invoke: ['-->', '', null],
+  read: ['-.->', '', '2 3'],
+  write: ['-.->', '', '2 3'],
+  'read-write': ['<-.->', '', '2 3'],
+  message: ['-.->', '✉', '6 4'],
+  produces: ['-.->', 'produces', '2 3'],
+  'runs-on': ['-.-', 'runs on', '10 5'],
+};
+
+const CLASS_DEFS = [
+  'classDef actor fill:#eef2ff,stroke:#111,stroke-width:2px,color:#111',
+  'classDef subagent fill:#eef2ff,stroke:#111,stroke-width:2px,stroke-dasharray:5 3,color:#111',
+  'classDef system fill:#e5e5e5,stroke:#111,stroke-width:2px,color:#111',
+  'classDef capability fill:#fff4e5,stroke:#111,stroke-width:2px,color:#111',
+  'classDef context fill:#f3eefe,stroke:#111,stroke-width:2px,color:#111',
+  'classDef control fill:#fdecee,stroke:#111,stroke-width:2px,color:#111',
+  'classDef start fill:#fff,stroke:#111,stroke-width:1.5px,color:#111',
+  'classDef finish fill:#fff,stroke:#111,stroke-width:4px,color:#111',
+  'classDef wait fill:#fff,stroke:#111,stroke-width:1.5px,color:#111',
+  'classDef model fill:#e8f8ee,stroke:#111,stroke-width:2px,color:#111',
+  'classDef inferred opacity:0.55,stroke-dasharray:3 3',
+];
+
+/** Make an id safe for Mermaid (letters, digits, underscore). */
+function mid(id) {
+  const safe = String(id).replace(/[^A-Za-z0-9_]/g, '_');
+  // Mermaid reserves a few words as node ids.
+  return /^(end|graph|subgraph|style|class|classDef|click|linkStyle|flowchart|direction)$/i.test(safe) ? `n_${safe}` : safe;
+}
+
+/** Escape a label for a quoted Mermaid string. */
+function q(text) {
+  return String(text).replace(/"/g, '#quot;').replace(/\n/g, '<br/>');
+}
+
+/**
+ * @param {any} el
+ * @param {Map<string, any[]>} toolsByServer
+ */
+function nodeText(el, toolsByServer) {
+  const kind = effectiveKind(el);
+  let label = el.label ?? el.id;
+  if (kind === 'start' || kind === 'intermediate') {
+    const t = TRIGGER_WORD[el.trigger] ?? el.trigger ?? '';
+    label = el.label ? `${el.label}<br/>${t}` : t;
+  } else if (kind === 'end') {
+    const o = OUTCOME_WORD[el.outcome] ?? el.outcome ?? '';
+    label = el.label ? `${el.label}<br/>${o}` : o;
+  } else if (kind === 'mcp-server' && toolsByServer.has(el.id)) {
+    const tools = toolsByServer.get(el.id) ?? [];
+    const list = tools.map((t) => `${t.label ?? t.id}${t.side ? ` (${t.side})` : ''}`).join(', ');
+    label = `${label}<br/>MCP · ${list}`;
+  } else if (kind === 'tool' && el.side) {
+    label = `${label}<br/>${el.side}`;
+  } else if (kind in DIAMOND_GLYPH && DIAMOND_GLYPH[kind]) {
+    label = `${DIAMOND_GLYPH[kind]} ${label}`;
+  }
+  return q(label);
+}
+
+/** @param {any} el @param {string} text */
+function shape(el, text) {
+  const kind = effectiveKind(el);
+  const id = mid(el.id);
+  switch (familyOf(el)) {
+    case 'actor':
+      return kind === 'orchestrator' ? `${id}[["${text}"]]` : kind === 'external-system' ? `${id}["${text}"]` : `${id}("${text}")`;
+    case 'capability':
+      return `${id}{{"${text}"}}`;
+    case 'context':
+      return STORE_KINDS.has(kind) ? `${id}[("${text}")]` : `${id}>"${text}"]`;
+    case 'control':
+      return OCTAGON_KINDS.has(kind) ? `${id}[/"${text}"\\]` : `${id}{"${text}"}`;
+    case 'event':
+      return kind === 'end' ? `${id}((("${text}")))` : `${id}(("${text}"))`;
+    case 'model':
+      return `${id}[/"${text}"/]`;
+    default:
+      return `${id}["${text}"]`;
+  }
+}
+
+/** @param {any} el */
+function classOf(el) {
+  const kind = effectiveKind(el);
+  const fam = familyOf(el);
+  let cls = fam;
+  if (kind === 'subagent') cls = 'subagent';
+  else if (kind === 'external-system') cls = 'system';
+  else if (kind === 'start') cls = 'start';
+  else if (kind === 'end') cls = 'finish';
+  else if (fam === 'event') cls = 'wait';
+  return el.inferred ? [cls, 'inferred'] : [cls];
+}
+
+/** @param {any} el */
+function containerTitle(el) {
+  const kind = effectiveKind(el);
+  const name = el.label ?? el.id;
+  if (kind === 'environment') return `${name} · ${el.env ?? 'environment'}`;
+  if (kind === 'trust-boundary') return `🔒 ${el.label ?? (el.level ?? 'trust boundary')}`;
+  if (kind === 'context-window') return `${name} · context window`;
+  return name;
+}
+
+/**
+ * Convert an AMN model to Mermaid flowchart source.
+ * @param {any} model
+ * @param {MermaidOptions} [options]
+ * @returns {string}
+ */
+function toMermaid(model, options = {}) {
+  const view = options.view ?? model.views?.[0]?.type ?? 'flow';
+  const direction = options.direction ?? 'LR';
+  const elements = Array.isArray(model.elements) ? model.elements : [];
+  const connectors = Array.isArray(model.connectors) ? model.connectors : [];
+  const byId = new Map(elements.map((e) => [e.id, e]));
+
+  // MCP tools collapse into their server, as in the SVG renderer.
+  /** @type {Map<string, any[]>} */
+  const toolsByServer = new Map();
+  /** @type {Map<string, string>} */
+  const alias = new Map();
+  for (const el of elements) {
+    if (effectiveKind(el) === 'tool' && el.server && byId.has(el.server)) {
+      if (!toolsByServer.has(el.server)) toolsByServer.set(el.server, []);
+      toolsByServer.get(el.server)?.push(el);
+      alias.set(el.id, el.server);
+    }
+  }
+
+  const hidden = new Set();
+  if (view === 'structure') {
+    for (const el of elements) if (familyOf(el) === 'event') hidden.add(el.id);
+  }
+  const showModels = view !== 'context' && options.modelLayer !== false;
+  if (!showModels) for (const el of elements) if (familyOf(el) === 'model') hidden.add(el.id);
+
+  /** @type {Map<string, any[]>} children by container id ('' = top level) */
+  const children = new Map();
+  for (const el of elements) {
+    if (alias.has(el.id) || hidden.has(el.id)) continue;
+    const parent = el.in && byId.has(el.in) && CONTAINER_KINDS.has(effectiveKind(byId.get(el.in))) ? el.in : '';
+    if (!children.has(parent)) children.set(parent, []);
+    children.get(parent)?.push(el);
+  }
+
+  const lines = [`flowchart ${direction}`];
+  if (model.meta?.title) lines.unshift(`---\ntitle: ${String(model.meta.title).replace(/\n/g, ' ')}\n---`);
+  const visited = new Set();
+  /** @type {string[]} */
+  const containerStyles = [];
+
+  /** @param {string} parent @param {string} indent */
+  const emit = (parent, indent) => {
+    const kids = children.get(parent) ?? [];
+    const models = [];
+    for (const el of kids) {
+      if (visited.has(el.id)) continue;
+      visited.add(el.id);
+      if (CONTAINER_KINDS.has(effectiveKind(el))) {
+        lines.push(`${indent}subgraph ${mid(el.id)}["${q(containerTitle(el))}"]`);
+        emit(el.id, indent + '  ');
+        lines.push(`${indent}end`);
+        const k = effectiveKind(el);
+        const border = k === 'environment' ? 'stroke-width:3px' : k === 'trust-boundary' ? 'stroke-dasharray:8 3 2 3' : 'stroke-dasharray:4 3';
+        containerStyles.push(`  style ${mid(el.id)} fill:none,stroke:#111,${border}`);
+      } else if (familyOf(el) === 'model' && parent === '') {
+        models.push(el);
+      } else {
+        lines.push(`${indent}${shape(el, nodeText(el, toolsByServer))}`);
+      }
+    }
+    if (models.length) {
+      lines.push(`${indent}subgraph amn_model_layer["Model layer"]`);
+      for (const el of models) lines.push(`${indent}  ${shape(el, nodeText(el, toolsByServer))}`);
+      lines.push(`${indent}end`);
+      containerStyles.push('  style amn_model_layer fill:#f4f4f4,stroke:#bbb,stroke-dasharray:2 3');
+    }
+  };
+  emit('', '  ');
+
+  const styles = [];
+  let index = 0;
+  for (const c of connectors) {
+    const from = alias.get(c.from) ?? c.from;
+    const to = alias.get(c.to) ?? c.to;
+    if (!byId.has(from) || !byId.has(to) || hidden.has(from) || hidden.has(to)) continue;
+    if (view === 'structure' && c.kind === 'sequence') continue;
+    const [arrow, prefix, dash] = EDGE[c.kind] ?? ['-->', c.kind, null];
+    const parts = [];
+    if (prefix) parts.push(prefix);
+    if (c.to !== to) parts.push(byId.get(c.to)?.label ?? c.to);
+    if (c.label) parts.push(c.label);
+    if (c.cardinality !== undefined) parts.push(`×${c.cardinality}${c.mode ? ` ${c.mode}` : ''}`);
+    if (c.order !== undefined) parts.push(`#${c.order}`);
+    const text = parts.length ? `|"${q(parts.join(' · '))}"|` : '';
+    lines.push(`  ${mid(from)} ${arrow}${text} ${mid(to)}`);
+    if (dash) styles.push(`  linkStyle ${index} stroke-dasharray:${dash}`);
+    else if (c.kind === 'invoke') styles.push(`  linkStyle ${index} stroke-width:1px`);
+    index++;
+  }
+  lines.push(...styles, ...containerStyles);
+
+  lines.push(...CLASS_DEFS.map((d) => `  ${d}`));
+  /** @type {Map<string, string[]>} */
+  const classes = new Map();
+  for (const el of elements) {
+    if (!visited.has(el.id) || CONTAINER_KINDS.has(effectiveKind(el))) continue;
+    for (const cls of classOf(el)) {
+      if (!classes.has(cls)) classes.set(cls, []);
+      classes.get(cls)?.push(mid(el.id));
+    }
+  }
+  for (const [cls, ids] of classes) lines.push(`  class ${ids.join(',')} ${cls}`);
+  return lines.join('\n') + '\n';
+}
+
+return { toMermaid: toMermaid };
+})();
+
+// ---- src/lint.js
+const __m12 = (function () {
 // @ts-check
 /**
  * The AMN linter: well-formedness rules W1–W12 exactly as docs/model.md
@@ -5242,7 +5509,8 @@ const __m0 = (function () {
 const AmnViewer = __m1.AmnViewer; const defineViewer = __m1.defineViewer;
 const parse = __m9.parse;
 const print = __m10.print;
-const lint = __m11.lint;
+const toMermaid = __m11.toMermaid;
+const lint = __m12.lint;
 const render = __m2.render; const layout = __m2.layout; const viewFilter = __m2.viewFilter;
 
 /** Load AMN text, a JSON string or a model object. */
@@ -5252,7 +5520,7 @@ function load(textOrJson) {
   return textOrJson.trimStart().startsWith('{') ? JSON.parse(textOrJson) : parse(textOrJson);
 }
 
-const AMN = { parse, print, lint, render, layout, viewFilter, load, AmnViewer, defineViewer };
+const AMN = { parse, print, toMermaid, lint, render, layout, viewFilter, load, AmnViewer, defineViewer };
 
 if (typeof window !== 'undefined') window.AMN = AMN;
 
