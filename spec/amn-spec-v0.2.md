@@ -45,7 +45,7 @@ Seven families. The outline names the family; the glyph inside names the kind.
 | --- | --- | --- |
 | **Actors**: reason and decide | rounded rectangle | `agent`, `human`, `system` (external system). An agent that another agent delegates to is drawn with a dashed border |
 | **Capabilities**: things an actor calls | hexagon | `tool`, `mcp` (MCP server, a stacked hexagon), `modelcall` (one model call, not an agent) |
-| **Context**: what an actor knows | document, cylinder | `prompt`, `skill`, `artifact` (documents), `store` (cylinder: memory, a knowledge base, a database, files) |
+| **Context**: what an actor knows | document, cylinder | `prompt`, `skill`, `artifact` (documents), `store` (cylinder: memory, a knowledge base, a database, files; see [Typed stores and tools](#typed-stores-and-tools)) |
 | **Control**: order of work | diamond, octagon, notched block | `decision` (diamond), `gate` (octagon), `hook` (notched block) |
 | **Events**: start and end | circle | `start <trigger>` (thin), `end <outcome>` (thick) |
 | **Environments**: where it runs | box with a thick top edge | `env <kind>`; `env third-party` is dashed with a lock |
@@ -102,6 +102,19 @@ Every tool says what it does (`side=read`, `write` or `irreversible`) and what p
 | `mcp git "Git" transport=stdio tools status(read), commit(write)` | An MCP server: `stdio` is local, `http` is remote |
 | `tool refund "Refund" side=irreversible provider=api system=pay` | An outside API, the external system `pay` |
 | `tool score "Score" side=read provider=custom` | Your own code |
+
+### Typed stores and tools
+
+Four kinds of store and tool matter enough in agent systems to get their own glyph. They are still a `store` or a `tool`, so the kind count does not change; `type` picks the glyph, and the key lists only the ones a diagram uses.
+
+| Written | Glyph | Meaning |
+| --- | --- | --- |
+| `store notes "Notes" type=memory` | bookmark | The agent's own memory: notes it keeps and reloads across runs |
+| `store docs "Product docs" type=knowledge` | magnifier | A knowledge base: shared documents the agent searches |
+| `tool run "Run code" type=code side=write provider=builtin` | `>_` prompt | Runs code the model wrote, the riskiest ordinary tool |
+| `tool browse "Browser" type=computer side=write provider=builtin` | screen and cursor | Computer use: drives a screen, a browser or a desktop |
+
+`type=database` and `type=files` are also allowed on a store and draw the plain cylinder.
 
 ### Environments
 
@@ -247,7 +260,7 @@ amn "A coding agent with a hook, and where its tools come from"
   start human "Developer asks" via cli
   env developer-machine laptop "Developer laptop" {
     agent coder "Coding agent" on main
-    tool bash "Bash" side=write provider=builtin
+    tool bash "Bash" type=code side=write provider=builtin
     mcp git "Git server" transport=stdio tools commit(write)
     hook nopush "Block force push" at coder event=pre-tool matcher="Bash(git push --force*)" effect=block
   }

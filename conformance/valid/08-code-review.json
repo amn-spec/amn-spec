@@ -84,6 +84,7 @@
       "kind": "store",
       "label": "conventions",
       "in": "ci",
+      "type": "memory",
       "scope": "project"
     },
     {

@@ -78,7 +78,8 @@
       "id": "policy",
       "kind": "store",
       "label": "policy",
-      "in": "insurer"
+      "in": "insurer",
+      "type": "knowledge"
     },
     {
       "id": "history",

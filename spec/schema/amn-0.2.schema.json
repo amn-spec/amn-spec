@@ -186,6 +186,13 @@
               },
               "system": {
                 "$ref": "#/$defs/ident"
+              },
+              "type": {
+                "enum": [
+                  "code",
+                  "computer"
+                ],
+                "description": "What the tool does: runs code, or drives a screen (computer use)"
               }
             }
           }
@@ -233,6 +240,15 @@
                   "project",
                   "shared"
                 ]
+              },
+              "type": {
+                "enum": [
+                  "memory",
+                  "knowledge",
+                  "database",
+                  "files"
+                ],
+                "description": "What the store holds (memory and knowledge get their own glyph)"
               }
             }
           }

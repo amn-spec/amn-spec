@@ -7,7 +7,7 @@
 
 <p align="center">
   <a href="spec/amn-spec-v0.2.md"><img alt="Spec: v0.2 draft" src="https://img.shields.io/badge/spec-v0.2%20draft-b8f5d0?style=flat-square&labelColor=111111"></a>
-  <a href="icons/"><img alt="Icons: 38 SVG" src="https://img.shields.io/badge/icons-38%20SVG-b8f5d0?style=flat-square&labelColor=111111"></a>
+  <a href="icons/"><img alt="Icons: 42 SVG" src="https://img.shields.io/badge/icons-42%20SVG-b8f5d0?style=flat-square&labelColor=111111"></a>
   <a href="LICENSE-CC-BY-4.0.md"><img alt="Spec and icons: CC BY 4.0" src="https://img.shields.io/badge/spec%20%2B%20icons-CC%20BY%204.0-111111?style=flat-square"></a>
   <a href="LICENSE"><img alt="Code: MIT" src="https://img.shields.io/badge/code-MIT-111111?style=flat-square"></a>
   <a href="CONTRIBUTING.md"><img alt="RFCs welcome" src="https://img.shields.io/badge/RFCs-welcome-111111?style=flat-square"></a>
@@ -109,7 +109,7 @@ amn "A coding agent in a sandbox"
   start schedule "Every night"
   env sandbox box "Sandbox VM" egress=allowlist lifetime=ephemeral {
     agent coder "Coding agent" on main reads prompt:policy
-    tool shell "Shell" side=write provider=builtin
+    tool shell "Shell" type=code side=write provider=builtin
   }
   start -> coder
   coder ~> shell
@@ -126,7 +126,7 @@ amn "A coding agent with a hook, and where its tools come from"
   start human "Developer asks" via cli
   env developer-machine laptop "Developer laptop" {
     agent coder "Coding agent" on main
-    tool bash "Bash" side=write provider=builtin
+    tool bash "Bash" type=code side=write provider=builtin
     mcp git "Git server" transport=stdio tools commit(write)
     hook nopush "Block force push" at coder event=pre-tool matcher="Bash(git push --force*)" effect=block
   }
@@ -346,7 +346,7 @@ AMN/
 ├── skills/
 │   └── document-my-process/   Working agent skill: draw your own setup or run as an interactive page
 ├── libraries/             draw.io, Excalidraw and Lucid symbol libraries
-├── icons/                 38 standalone SVG icons, one per element and marker
+├── icons/                 42 standalone SVG icons, one per element and marker
 ├── examples/              simple/ (the README examples) and rendered/ (every conformance fixture)
 ├── tools/                 Generators for icons, README images, libraries and skill assets
 ├── CONTRIBUTING.md        How to propose a new element or change (RFC process)

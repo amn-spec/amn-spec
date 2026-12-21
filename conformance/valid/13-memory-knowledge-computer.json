@@ -1,0 +1,105 @@
+{
+  "amn": "0.2",
+  "meta": {
+    "title": "Research assistant with memory, a knowledge base and computer use"
+  },
+  "elements": [
+    {
+      "id": "main",
+      "kind": "model",
+      "label": "General model"
+    },
+    {
+      "id": "start",
+      "kind": "start",
+      "label": "User asks",
+      "trigger": "human",
+      "channel": "chat"
+    },
+    {
+      "id": "box",
+      "kind": "environment",
+      "label": "Sandbox VM",
+      "env": "sandbox"
+    },
+    {
+      "id": "helper",
+      "kind": "agent",
+      "label": "Research assistant",
+      "in": "box",
+      "model": "main"
+    },
+    {
+      "id": "notes",
+      "kind": "store",
+      "label": "notes",
+      "in": "box",
+      "type": "memory",
+      "scope": "user"
+    },
+    {
+      "id": "docs",
+      "kind": "store",
+      "label": "docs",
+      "in": "box",
+      "type": "knowledge",
+      "scope": "shared"
+    },
+    {
+      "id": "run",
+      "kind": "tool",
+      "label": "Run code",
+      "in": "box",
+      "type": "code",
+      "side": "write",
+      "provider": "builtin"
+    },
+    {
+      "id": "browse",
+      "kind": "tool",
+      "label": "Browser",
+      "in": "box",
+      "type": "computer",
+      "side": "read",
+      "provider": "builtin"
+    },
+    {
+      "id": "end-returned",
+      "kind": "end",
+      "label": "Answer",
+      "outcome": "returned"
+    }
+  ],
+  "connectors": [
+    {
+      "from": "helper",
+      "to": "notes",
+      "kind": "read-write"
+    },
+    {
+      "from": "docs",
+      "to": "helper",
+      "kind": "read"
+    },
+    {
+      "from": "start",
+      "to": "helper",
+      "kind": "sequence"
+    },
+    {
+      "from": "helper",
+      "to": "run",
+      "kind": "invoke"
+    },
+    {
+      "from": "helper",
+      "to": "browse",
+      "kind": "invoke"
+    },
+    {
+      "from": "helper",
+      "to": "end-returned",
+      "kind": "sequence"
+    }
+  ]
+}

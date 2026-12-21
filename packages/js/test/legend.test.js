@@ -55,3 +55,14 @@ test('key is never more than 4 rows deep; extra entries add columns', async () =
     assert.ok(ys.size <= 4, `${f}: key has ${ys.size} rows`);
   }
 });
+
+test('store and tool types get their own key entries', () => {
+  const model = parse('amn\n  models { model m "M" }\n  start human "Ask"\n  agent a "A" on m reads store:notes, store:kb, store:db\n' +
+    '  store notes "Notes" type=memory\n  store kb "Docs" type=knowledge\n  store db "Orders" type=database\n' +
+    '  tool run "Run" type=code side=write provider=builtin\n  tool web "Browse" type=computer side=write provider=builtin\n' +
+    '  start -> a\n  a ~> run\n  a ~> web\n  a -> end returned\n');
+  const labels = legendItems(layout(model)).map((i) => i.label);
+  for (const want of ["Store: the agent's own memory", 'Store: knowledge base it searches', 'Store: memory or data',
+    'Tool: runs code', 'Tool: drives a screen (computer use)']) assert.ok(labels.includes(want), want);
+  assert.ok(!labels.includes('Tool'), 'no plain tool entry when every tool has a type');
+});

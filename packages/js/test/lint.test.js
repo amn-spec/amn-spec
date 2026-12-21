@@ -23,6 +23,8 @@ describe('lint', () => {
         { id: 'x', kind: 'orchestrator' },
         { id: 'h', kind: 'hook' },
         { id: 'g', kind: 'gate', by: 'magic' },
+        { id: 'st', kind: 'store', type: 'vector' },
+        { id: 'tt', kind: 'tool', type: 'robot', side: 'read', provider: 'custom' },
         { id: 'bad id', kind: 'agent', model: 'ghost' },
       ],
       connectors: [{ from: 's', to: 'e', kind: 'teleport', count: 0 }, { from: 's', to: 'e', kind: 'sequence', returns: false }],
@@ -31,7 +33,7 @@ describe('lint', () => {
     assert.ok(hasErrors(f));
     assert.ok(f.every((x) => ['invalid', 'flow-complete', 'gate-reject-path', 'tool-side-effect', 'tool-provider', 'model-stated', 'deterministic-no-model'].includes(x.rule)), JSON.stringify(f.map((x) => x.rule)));
     const msgs = f.filter((x) => x.rule === 'invalid').map((x) => x.message).join('\n');
-    for (const s of ['"mode"', 'needs "trigger"', '"outcome"', '"env"', '"trust"', '"side"', '"in": "nowhere"', 'unknown kind "orchestrator"', 'needs "attachedTo"', '"by"', 'not a valid identifier', '"model": "ghost"', 'unknown connector kind', '"count"', 'belong on a delegate', '"from": "ghost"', '"status"']) {
+    for (const s of ['"mode"', 'needs "trigger"', '"outcome"', '"env"', '"trust"', '"side"', '"in": "nowhere"', 'unknown kind "orchestrator"', 'needs "attachedTo"', '"by"', 'not a valid identifier', '"model": "ghost"', '"type": "vector"', '"type": "robot"', 'unknown connector kind', '"count"', 'belong on a delegate', '"from": "ghost"', '"status"']) {
       assert.ok(msgs.includes(s), `expected a message about ${s}`);
     }
     assert.deepEqual(lint(/** @type {any} */ (null)).map((x) => x.rule), ['invalid']);

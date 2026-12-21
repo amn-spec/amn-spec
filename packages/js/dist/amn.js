@@ -149,6 +149,15 @@ const HOOK_EFFECTS = ['block', 'modify', 'inject', 'allow', 'log'];
 const SIDE_RANK = { read: 1, write: 2, irreversible: 3 };
 const EGRESS = ['open', 'allowlist', 'none'];
 const STORE_SCOPES = ['turn', 'session', 'user', 'project', 'shared'];
+/** What a store holds. `memory` and `knowledge` get their own glyph; the rest are a plain cylinder. */
+const STORE_TYPES = ['memory', 'knowledge', 'database', 'files'];
+/** What a tool does, where it matters for review. Absent means an ordinary tool. */
+const TOOL_TYPES = ['code', 'computer'];
+/** `type` → glyph for stores and tools that have one. */
+const TYPE_GLYPHS = {
+  store: { memory: 'bookmark', knowledge: 'magnifier' },
+  tool: { code: 'terminal', computer: 'pointer' },
+};
 const MODEL_HOSTING = ['vendor-api', 'cloud-marketplace', 'local'];
 const STEP_STATUSES = ['ok', 'error', 'retried', 'skipped'];
 
@@ -284,7 +293,7 @@ const ENV_GLYPHS = {
  * environments pick their glyph from `trigger`, `outcome`, `by` or `env`
  * (aliases accepted).
  *
- * @param {{ kind?: unknown, trigger?: unknown, outcome?: unknown, env?: unknown, by?: unknown, trust?: unknown }} element
+ * @param {{ kind?: unknown, trigger?: unknown, outcome?: unknown, env?: unknown, by?: unknown, trust?: unknown, type?: unknown }} element
  * @returns {string | null}
  */
 function glyphFor(element) {
@@ -308,11 +317,15 @@ function glyphFor(element) {
     const env = /** @type {Record<string,string>} */ (ENV_ALIASES)[e] || e;
     return /** @type {Record<string,string>} */ (ENV_GLYPHS)[env] || 'lock';
   }
+  if (kind === 'store' || kind === 'tool') {
+    const byType = /** @type {Record<string,string>} */ (TYPE_GLYPHS[kind])[str(element.type)];
+    if (byType) return byType;
+  }
   const glyph = /** @type {Record<string,string|null>} */ (KIND_GLYPHS)[kind];
   return glyph === undefined ? null : glyph;
 }
 
-return { AMN_VERSION: AMN_VERSION, ELEMENT_KINDS: ELEMENT_KINDS, CORE_KINDS: CORE_KINDS, KEYWORD_TO_KIND: KEYWORD_TO_KIND, KIND_TO_KEYWORD: KIND_TO_KEYWORD, SIMPLE_KEYWORDS: SIMPLE_KEYWORDS, ACTOR_KINDS: ACTOR_KINDS, REASONING_KINDS: REASONING_KINDS, CAPABILITY_KINDS: CAPABILITY_KINDS, CONTEXT_KINDS: CONTEXT_KINDS, CONTAINER_KINDS: CONTAINER_KINDS, CONTROL_KINDS: CONTROL_KINDS, EVENT_KINDS: EVENT_KINDS, MODEL_KINDS: MODEL_KINDS, FLOW_KINDS: FLOW_KINDS, CONNECTOR_KINDS: CONNECTOR_KINDS, FLOW_CONNECTORS: FLOW_CONNECTORS, ARROWS: ARROWS, KIND_TO_ARROW: KIND_TO_ARROW, REF_CLAUSES: REF_CLAUSES, CLAUSE_KEYWORDS: CLAUSE_KEYWORDS, START_TRIGGERS: START_TRIGGERS, TRIGGER_ALIASES: TRIGGER_ALIASES, END_OUTCOMES: END_OUTCOMES, OUTCOME_ALIASES: OUTCOME_ALIASES, ENV_KINDS: ENV_KINDS, ENV_ALIASES: ENV_ALIASES, TRUST_LEVELS: TRUST_LEVELS, SIDES: SIDES, TOOL_PROVIDERS: TOOL_PROVIDERS, GATE_BY: GATE_BY, HOOK_EVENTS: HOOK_EVENTS, HOOK_EFFECTS: HOOK_EFFECTS, SIDE_RANK: SIDE_RANK, EGRESS: EGRESS, STORE_SCOPES: STORE_SCOPES, MODEL_HOSTING: MODEL_HOSTING, STEP_STATUSES: STEP_STATUSES, RULES: RULES, coreKind: coreKind, effectiveKind: effectiveKind, familyOf: familyOf, isContainerKind: isContainerKind, modelsOf: modelsOf, isDeterministic: isDeterministic, gateBy: gateBy, GATE_GLYPHS: GATE_GLYPHS, TRIGGER_GLYPHS: TRIGGER_GLYPHS, OUTCOME_GLYPHS: OUTCOME_GLYPHS, ENV_GLYPHS: ENV_GLYPHS, glyphFor: glyphFor };
+return { AMN_VERSION: AMN_VERSION, ELEMENT_KINDS: ELEMENT_KINDS, CORE_KINDS: CORE_KINDS, KEYWORD_TO_KIND: KEYWORD_TO_KIND, KIND_TO_KEYWORD: KIND_TO_KEYWORD, SIMPLE_KEYWORDS: SIMPLE_KEYWORDS, ACTOR_KINDS: ACTOR_KINDS, REASONING_KINDS: REASONING_KINDS, CAPABILITY_KINDS: CAPABILITY_KINDS, CONTEXT_KINDS: CONTEXT_KINDS, CONTAINER_KINDS: CONTAINER_KINDS, CONTROL_KINDS: CONTROL_KINDS, EVENT_KINDS: EVENT_KINDS, MODEL_KINDS: MODEL_KINDS, FLOW_KINDS: FLOW_KINDS, CONNECTOR_KINDS: CONNECTOR_KINDS, FLOW_CONNECTORS: FLOW_CONNECTORS, ARROWS: ARROWS, KIND_TO_ARROW: KIND_TO_ARROW, REF_CLAUSES: REF_CLAUSES, CLAUSE_KEYWORDS: CLAUSE_KEYWORDS, START_TRIGGERS: START_TRIGGERS, TRIGGER_ALIASES: TRIGGER_ALIASES, END_OUTCOMES: END_OUTCOMES, OUTCOME_ALIASES: OUTCOME_ALIASES, ENV_KINDS: ENV_KINDS, ENV_ALIASES: ENV_ALIASES, TRUST_LEVELS: TRUST_LEVELS, SIDES: SIDES, TOOL_PROVIDERS: TOOL_PROVIDERS, GATE_BY: GATE_BY, HOOK_EVENTS: HOOK_EVENTS, HOOK_EFFECTS: HOOK_EFFECTS, SIDE_RANK: SIDE_RANK, EGRESS: EGRESS, STORE_SCOPES: STORE_SCOPES, STORE_TYPES: STORE_TYPES, TOOL_TYPES: TOOL_TYPES, TYPE_GLYPHS: TYPE_GLYPHS, MODEL_HOSTING: MODEL_HOSTING, STEP_STATUSES: STEP_STATUSES, RULES: RULES, coreKind: coreKind, effectiveKind: effectiveKind, familyOf: familyOf, isContainerKind: isContainerKind, modelsOf: modelsOf, isDeterministic: isDeterministic, gateBy: gateBy, GATE_GLYPHS: GATE_GLYPHS, TRIGGER_GLYPHS: TRIGGER_GLYPHS, OUTCOME_GLYPHS: OUTCOME_GLYPHS, ENV_GLYPHS: ENV_GLYPHS, glyphFor: glyphFor };
 })();
 
 // ---- src/render/kinds.js
@@ -358,7 +371,7 @@ const __m6 = (function () {
  * @module lint
  */
 
-const TOOL_PROVIDERS = __m5.TOOL_PROVIDERS; const AMN_VERSION = __m5.AMN_VERSION; const CORE_KINDS = __m5.CORE_KINDS; const CONNECTOR_KINDS = __m5.CONNECTOR_KINDS; const ACTOR_KINDS = __m5.ACTOR_KINDS; const REASONING_KINDS = __m5.REASONING_KINDS; const CAPABILITY_KINDS = __m5.CAPABILITY_KINDS; const CONTEXT_KINDS = __m5.CONTEXT_KINDS; const CONTAINER_KINDS = __m5.CONTAINER_KINDS; const FLOW_KINDS = __m5.FLOW_KINDS; const FLOW_CONNECTORS = __m5.FLOW_CONNECTORS; const START_TRIGGERS = __m5.START_TRIGGERS; const END_OUTCOMES = __m5.END_OUTCOMES; const ENV_KINDS = __m5.ENV_KINDS; const EGRESS = __m5.EGRESS; const TRUST_LEVELS = __m5.TRUST_LEVELS; const STORE_SCOPES = __m5.STORE_SCOPES; const GATE_BY = __m5.GATE_BY; const SIDES = __m5.SIDES; const SIDE_RANK = __m5.SIDE_RANK; const STEP_STATUSES = __m5.STEP_STATUSES; const KIND_TO_ARROW = __m5.KIND_TO_ARROW; const RULES = __m5.RULES; const modelsOf = __m5.modelsOf; const isDeterministic = __m5.isDeterministic; const gateBy = __m5.gateBy;
+const TOOL_PROVIDERS = __m5.TOOL_PROVIDERS; const AMN_VERSION = __m5.AMN_VERSION; const CORE_KINDS = __m5.CORE_KINDS; const CONNECTOR_KINDS = __m5.CONNECTOR_KINDS; const ACTOR_KINDS = __m5.ACTOR_KINDS; const REASONING_KINDS = __m5.REASONING_KINDS; const CAPABILITY_KINDS = __m5.CAPABILITY_KINDS; const CONTEXT_KINDS = __m5.CONTEXT_KINDS; const CONTAINER_KINDS = __m5.CONTAINER_KINDS; const FLOW_KINDS = __m5.FLOW_KINDS; const FLOW_CONNECTORS = __m5.FLOW_CONNECTORS; const START_TRIGGERS = __m5.START_TRIGGERS; const END_OUTCOMES = __m5.END_OUTCOMES; const ENV_KINDS = __m5.ENV_KINDS; const EGRESS = __m5.EGRESS; const TRUST_LEVELS = __m5.TRUST_LEVELS; const STORE_SCOPES = __m5.STORE_SCOPES; const STORE_TYPES = __m5.STORE_TYPES; const TOOL_TYPES = __m5.TOOL_TYPES; const GATE_BY = __m5.GATE_BY; const SIDES = __m5.SIDES; const SIDE_RANK = __m5.SIDE_RANK; const STEP_STATUSES = __m5.STEP_STATUSES; const KIND_TO_ARROW = __m5.KIND_TO_ARROW; const RULES = __m5.RULES; const modelsOf = __m5.modelsOf; const isDeterministic = __m5.isDeterministic; const gateBy = __m5.gateBy;
 
 /**
  * @typedef {object} Finding
@@ -494,10 +507,10 @@ function lint(model) {
       case 'start': checkEnum(el, i, 'trigger', START_TRIGGERS, true); break;
       case 'end': checkEnum(el, i, 'outcome', END_OUTCOMES, true); break;
       case 'hook': if (el.attachedTo === undefined) bad('hook needs "attachedTo" (write: hook id "Label" at <agent>)', { element: i }); break;
-      case 'tool': checkEnum(el, i, 'provider', TOOL_PROVIDERS); break;
+      case 'tool': checkEnum(el, i, 'provider', TOOL_PROVIDERS); checkEnum(el, i, 'type', TOOL_TYPES); break;
       case 'gate': checkEnum(el, i, 'by', GATE_BY); break;
       case 'environment': checkEnum(el, i, 'env', ENV_KINDS); checkEnum(el, i, 'egress', EGRESS); checkEnum(el, i, 'trust', TRUST_LEVELS); break;
-      case 'store': checkEnum(el, i, 'scope', STORE_SCOPES); break;
+      case 'store': checkEnum(el, i, 'scope', STORE_SCOPES); checkEnum(el, i, 'type', STORE_TYPES); break;
       default: break;
     }
   }
@@ -861,6 +874,9 @@ const GLYPHS = {
   layers: '<path d="M-7.5 -2L0 -6L7.5 -2L0 2ZM-7.5 2L0 6L7.5 2"/>',
   branch: '<path d="M-7.5 0H-2.5M-2.5 0L4 -5.5M-2.5 0H4.5M-2.5 0L4 5.5"/><circle cx="6" cy="-5.5" r="1.6"/><circle cx="6.5" cy="0" r="1.6"/><circle cx="6" cy="5.5" r="1.6"/>',
   bolt: '<path d="M2 -8L-4.5 1H0L-2 8L4.5 -1H0Z"/>',
+  bookmark: '<path d="M-5 -8H5V8L0 3.8L-5 8Z"/>',
+  pointer: '<path d="M-2 4H-7A1 1 0 0 1 -8 3V-6A1 1 0 0 1 -7 -7H7A1 1 0 0 1 8 -6V-1"/>' +
+    '<path d="M0.5 -2.5L8 4L4.6 4.6L6.4 8L4.8 8.8L3 5.4L0.5 7.5Z"/>',
   hook: '<circle cx="2.5" cy="-6" r="2"/><path d="M2.5 -4V2.5A4.5 4.5 0 0 1 -6.5 2.5V-1.5M-6.5 -1.5L-4 1"/>',
   none: '',
 };
@@ -1365,6 +1381,8 @@ const END_WORD = { returned: 'Result returned', artifact: 'Artifact delivered', 
 const SIDE_WORD = { read: 'reads', write: 'writes', irreversible: "can't undo" };
 // Who provides a tool, as shown under its name.
 const PROVIDER_WORD = { builtin: 'built-in', mcp: 'MCP', api: 'API', custom: 'own code' };
+const TOOL_TYPE_WORD = { code: 'runs code', computer: 'computer use' };
+const STORE_TYPE_WORD = { memory: 'agent memory', knowledge: 'knowledge base', database: 'database', files: 'files' };
 // MCP transports: stdio runs a local process, the rest go over the network.
 function transportWord(t) {
   if (t == null || t === '') return '';
@@ -1415,7 +1433,7 @@ function subLabel(el, kind, tools) {
     }
     case 'tool': {
       const prov = PROVIDER_WORD[el.provider] || '';
-      return [prov, SIDE_WORD[el.side] || ''].filter(Boolean).join(' · ') || 'tool';
+      return [TOOL_TYPE_WORD[el.type] || '', prov, SIDE_WORD[el.side] || ''].filter(Boolean).join(' · ') || 'tool';
     }
     case 'hook': {
       const parts = [HOOK_EFFECT_WORD[el.effect] || str(el.effect), HOOK_EVENT_WORD[el.event] || str(el.event)].filter(Boolean);
@@ -1425,7 +1443,9 @@ function subLabel(el, kind, tools) {
     case 'skill': return 'skill';
     case 'model-call': return str(el.purpose) || 'model call';
     case 'prompt': return el.version != null ? `prompt v${el.version}` : 'prompt';
-    case 'store': return el.scope ? `${el.scope} store` : 'store';
+    case 'store':
+      if (STORE_TYPE_WORD[el.type]) return [STORE_TYPE_WORD[el.type], str(el.scope)].filter(Boolean).join(' · ');
+      return el.scope ? `${el.scope} store` : 'store';
     case 'artifact': return str(el.format) || 'artifact';
     case 'human': return str(el.role);
     case 'external-system': return str(el.owner) || 'external system';
@@ -2686,7 +2706,7 @@ function labelBox(text) {
   return { w: Math.ceil(w), h: 15 * lines.length + 4, lines };
 }
 
-return { normView: normView, viewFilter: viewFilter, SIDE_WORD: SIDE_WORD, PROVIDER_WORD: PROVIDER_WORD, transportWord: transportWord, HOOK_EVENT_WORD: HOOK_EVENT_WORD, HOOK_EFFECT_WORD: HOOK_EFFECT_WORD, isDeterministic: isDeterministic, isOutside: isOutside, displayLabel: displayLabel, containerSub: containerSub, layout: layout, pointAlongPath: pointAlongPath, labelBox: labelBox };
+return { normView: normView, viewFilter: viewFilter, SIDE_WORD: SIDE_WORD, PROVIDER_WORD: PROVIDER_WORD, TOOL_TYPE_WORD: TOOL_TYPE_WORD, STORE_TYPE_WORD: STORE_TYPE_WORD, transportWord: transportWord, HOOK_EVENT_WORD: HOOK_EVENT_WORD, HOOK_EFFECT_WORD: HOOK_EFFECT_WORD, isDeterministic: isDeterministic, isOutside: isOutside, displayLabel: displayLabel, containerSub: containerSub, layout: layout, pointAlongPath: pointAlongPath, labelBox: labelBox };
 })();
 
 // ---- src/render/legend.js
@@ -2699,13 +2719,17 @@ const __m10 = (function () {
 // visual language, so it works in greyscale and in both themes.
 
 const f = __m7.f; const glyph = __m7.glyph; const rrect = __m7.rrect; const hexa = __m7.hexa; const doc = __m7.doc; const cyl = __m7.cyl; const diamond = __m7.diamond; const octa = __m7.octa; const slab = __m7.slab; const circleEvent = __m7.circleEvent; const esc = __m7.esc; const textWidth = __m7.textWidth; const hookBox = __m7.hookBox; const detMark = __m7.detMark; const KIND_GLYPH = __m7.KIND_GLYPH; const START_GLYPH = __m7.START_GLYPH; const END_GLYPH = __m7.END_GLYPH; const ENV_GLYPH = __m7.ENV_GLYPH; const FAMILY_CLASS = __m7.FAMILY_CLASS;
-const effectiveKind = __m5.effectiveKind; const familyOf = __m5.familyOf; const GATE_GLYPHS = __m5.GATE_GLYPHS; const gateBy = __m5.gateBy;
+const effectiveKind = __m5.effectiveKind; const familyOf = __m5.familyOf; const GATE_GLYPHS = __m5.GATE_GLYPHS; const TYPE_GLYPHS = __m5.TYPE_GLYPHS; const gateBy = __m5.gateBy;
 
 const KIND_NAME = {
   agent: 'Agent', human: 'Human', 'external-system': 'External system',
   tool: 'Tool', 'mcp-server': 'MCP server', 'model-call': 'Model call', prompt: 'Prompt', skill: 'Skill',
   store: 'Store: memory or data', artifact: 'Artifact', decision: 'Decision',
   hook: 'Hook: script at a lifecycle point', model: 'Model',
+};
+const TYPE_NAME = {
+  store: { memory: "Store: the agent's own memory", knowledge: 'Store: knowledge base it searches' },
+  tool: { code: 'Tool: runs code', computer: 'Tool: drives a screen (computer use)' },
 };
 const GATE_NAME = { human: 'Gate: a person approves', code: 'Gate: a code check', model: 'Gate: a model check' };
 const TRIGGER_NAME = {
@@ -2755,6 +2779,9 @@ function legendItems(L) {
       add(`gate:${by}`, { group: 1 + FAMILY_ORDER.indexOf('control'), rank: 1, kind, el: { by }, family: fam, label: GATE_NAME[by] });
     } else if (kind === 'agent' && n.delegated) {
       add('agent:delegated', { group: 1 + FAMILY_ORDER.indexOf('actor'), rank: 1, kind, el: {}, delegated: true, family: fam, label: 'Agent run by a delegate' });
+    } else if ((kind === 'store' || kind === 'tool') && TYPE_GLYPHS[kind][el.type]) {
+      const rank = FAMILY_ORDER.indexOf(fam);
+      add(`${kind}:${el.type}`, { group: 1 + Math.max(rank, 0), rank: 1, kind, el: { type: el.type }, family: fam, label: TYPE_NAME[kind][el.type] });
     } else {
       const rank = FAMILY_ORDER.indexOf(fam);
       add(kind, { group: 1 + Math.max(rank, 0), rank: 0, kind, el: {}, family: fam, label: KIND_NAME[kind] || kind });
@@ -2805,7 +2832,7 @@ function sampleShape(item, x, y) {
   }
   const fam = item.family;
   const fc = FAMILY_CLASS[fam] || 'f-actor';
-  const g = KIND_GLYPH[kind];
+  const g = (TYPE_GLYPHS[kind] && TYPE_GLYPHS[kind][item.el.type]) || KIND_GLYPH[kind];
   switch (fam) {
     case 'actor':
       return rrect(x + 2, y + 2, w - 4, h - 4, fc + (kind === 'external-system' ? ' ext' : ''), 1.5, 7, item.delegated ? '4 2.5' : null) +
@@ -2929,9 +2956,15 @@ return { legendItems: legendItems, MAX_KEY_ROWS: MAX_KEY_ROWS, legendWidth: lege
 const __m9 = (function () {
 // Draw a laid-out AMN model as a standalone SVG string.
 
-const GATE_GLYPHS = __m5.GATE_GLYPHS; const gateBy = __m5.gateBy;
+const GATE_GLYPHS = __m5.GATE_GLYPHS; const TYPE_GLYPHS = __m5.TYPE_GLYPHS; const gateBy = __m5.gateBy;
 const f = __m7.f; const glyph = __m7.glyph; const rrect = __m7.rrect; const hexa = __m7.hexa; const doc = __m7.doc; const cyl = __m7.cyl; const diamond = __m7.diamond; const octa = __m7.octa; const slab = __m7.slab; const circleEvent = __m7.circleEvent; const esc = __m7.esc; const textWidth = __m7.textWidth; const hookBox = __m7.hookBox; const detMark = __m7.detMark; const KIND_GLYPH = __m7.KIND_GLYPH; const START_GLYPH = __m7.START_GLYPH; const END_GLYPH = __m7.END_GLYPH; const ENV_GLYPH = __m7.ENV_GLYPH; const FAMILY_CLASS = __m7.FAMILY_CLASS;
 const drawLegend = __m10.drawLegend; const legendWidth = __m10.legendWidth;
+
+/** Glyph for a store or tool, picked by its `type` when it has one. */
+function typedGlyph(kind, el, fallback) {
+  const byType = TYPE_GLYPHS[kind] && TYPE_GLYPHS[kind][el.type];
+  return byType || KIND_GLYPH[kind] || fallback;
+}
 
 const FONT = "Inter,system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif";
 
@@ -3104,7 +3137,7 @@ function drawNode(n) {
     }
     case 'cap':
       if (kind === 'mcp-server') s += hexa(x + 5, y - 5, w, h, fc, 1.4, dash);
-      s += hexa(x, y, w, h, fc, 1.8, dash) + glyph(KIND_GLYPH[kind] || 'wrench', x + 30, cy, 16);
+      s += hexa(x, y, w, h, fc, 1.8, dash) + glyph(typedGlyph(kind, n.el, 'wrench'), x + 30, cy, 16);
       tx = x + m.tx;
       break;
     case 'doc':
@@ -3112,7 +3145,7 @@ function drawNode(n) {
       tx = x + m.tx;
       break;
     case 'cyl':
-      s += cyl(x, y, w, h, fc, 1.8, dash) + glyph(KIND_GLYPH[kind] || 'clock', x + 20, cy + 3, 15);
+      s += cyl(x, y, w, h, fc, 1.8, dash) + glyph(typedGlyph(kind, n.el, 'clock'), x + 20, cy + 3, 15);
       tx = x + m.tx;
       break;
     case 'slab':

@@ -53,12 +53,12 @@ Any other attribute is kept as a plain field (`"isolation": "microVM"`).
 | Actor | `agent` | `agent` | `maxTurns` |
 | Actor | `human` | `human` | `role` |
 | Actor | `external-system` | `system` | `owner` |
-| Capability | `tool` | `tool` | `side`, `provider` (`builtin`, `mcp`, `api`, `custom`), `server` (id of the MCP server that exposes it), `system` (id of the `external-system` an `api` tool calls) |
+| Capability | `tool` | `tool` | `side`, `provider` (`builtin`, `mcp`, `api`, `custom`), `type` (`code`: runs code the model wrote; `computer`: drives a screen or browser; absent for any other tool), `server` (id of the MCP server that exposes it), `system` (id of the `external-system` an `api` tool calls) |
 | Capability | `mcp-server` | `mcp` | `transport` (`stdio` for a local process; `http`, `sse` or `streamable-http` for a remote server), `host` |
 | Capability | `model-call` | `modelcall` | `purpose` |
 | Context | `prompt` | `prompt` | `version`, `source` |
 | Context | `skill` | `skill` | `trigger` |
-| Context | `store` | `store` | `scope` (`turn`, `session`, `user`, `project`, `shared`), `type` (free text: `vector`, `sql`, `files`, …) |
+| Context | `store` | `store` | `scope` (`turn`, `session`, `user`, `project`, `shared`), `type` (`memory`: the agent's own notes kept across runs; `knowledge`: shared documents it searches; `database`; `files`) |
 | Context | `artifact` | `artifact` | `format`, `destination` |
 | Control | `decision` | `decision` | `condition` |
 | Control | `gate` | `gate` | `by` (`human`, the default; `code`; `model`), `timeout`, `default` |

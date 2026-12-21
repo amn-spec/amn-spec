@@ -9,6 +9,8 @@ const FAMILIES = [
   ]],
   ['capabilities', 'Capabilities', 'Hexagon: things an actor calls.', [
     ['tool', 'Tool', 'tool … side= provider=', 'One callable action. Says what it does (read, write, irreversible) and what provides it.'],
+    ['tool-code', 'Tool: runs code', 'tool … type=code', 'A tool that runs code the model wrote, such as a shell or a code interpreter.'],
+    ['tool-computer', 'Tool: computer use', 'tool … type=computer', 'A tool that drives a screen: a browser, a desktop or a phone.'],
     ['mcp-server', 'MCP server', 'mcp … transport= tools …', 'A server exposing tools over the Model Context Protocol. stdio is local, http is remote.'],
     ['model-call', 'Model call', 'modelcall … on <model>', 'One call to a model that is not an agent, such as a classifier or a judge.'],
   ]],
@@ -16,6 +18,8 @@ const FAMILIES = [
     ['prompt', 'Prompt', 'prompt', 'Instructions or examples given to a model.'],
     ['skill', 'Skill', 'skill', 'A packaged set of instructions and files an agent loads on demand.'],
     ['store', 'Store', 'store … scope=', 'Anything read or written that outlives one call: memory, a knowledge base, a database, files.'],
+    ['store-memory', 'Store: agent memory', 'store … type=memory', 'The agent\'s own notes and instruction files, kept and reloaded across runs.'],
+    ['store-knowledge', 'Store: knowledge base', 'store … type=knowledge', 'Shared documents the agent searches for answers.'],
     ['artifact', 'Artifact', 'artifact', 'Something the run produces: a file, a report, a pull request.'],
   ]],
   ['control', 'Control', 'Diamond, octagon, notched block: the order of work.', [

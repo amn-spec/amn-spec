@@ -10,7 +10,7 @@ amn "Insurance claim processing agent"
     start a2a broker "Broker agent" protocol=a2a caller=broker
     gate pii "PII redaction" by=code
     agent orch "Claims orchestrator" on large loop max=5
-      reads store:policy
+      reads store:policy type=knowledge
       readwrites store:history scope=project
     agent reader "Document reader" on vision
     agent coverage "Coverage check", fraud "Fraud screen" on large

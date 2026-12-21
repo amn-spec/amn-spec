@@ -109,6 +109,8 @@ const END_WORD = { returned: 'Result returned', artifact: 'Artifact delivered', 
 export const SIDE_WORD = { read: 'reads', write: 'writes', irreversible: "can't undo" };
 // Who provides a tool, as shown under its name.
 export const PROVIDER_WORD = { builtin: 'built-in', mcp: 'MCP', api: 'API', custom: 'own code' };
+export const TOOL_TYPE_WORD = { code: 'runs code', computer: 'computer use' };
+export const STORE_TYPE_WORD = { memory: 'agent memory', knowledge: 'knowledge base', database: 'database', files: 'files' };
 // MCP transports: stdio runs a local process, the rest go over the network.
 export function transportWord(t) {
   if (t == null || t === '') return '';
@@ -159,7 +161,7 @@ function subLabel(el, kind, tools) {
     }
     case 'tool': {
       const prov = PROVIDER_WORD[el.provider] || '';
-      return [prov, SIDE_WORD[el.side] || ''].filter(Boolean).join(' · ') || 'tool';
+      return [TOOL_TYPE_WORD[el.type] || '', prov, SIDE_WORD[el.side] || ''].filter(Boolean).join(' · ') || 'tool';
     }
     case 'hook': {
       const parts = [HOOK_EFFECT_WORD[el.effect] || str(el.effect), HOOK_EVENT_WORD[el.event] || str(el.event)].filter(Boolean);
@@ -169,7 +171,9 @@ function subLabel(el, kind, tools) {
     case 'skill': return 'skill';
     case 'model-call': return str(el.purpose) || 'model call';
     case 'prompt': return el.version != null ? `prompt v${el.version}` : 'prompt';
-    case 'store': return el.scope ? `${el.scope} store` : 'store';
+    case 'store':
+      if (STORE_TYPE_WORD[el.type]) return [STORE_TYPE_WORD[el.type], str(el.scope)].filter(Boolean).join(' · ');
+      return el.scope ? `${el.scope} store` : 'store';
     case 'artifact': return str(el.format) || 'artifact';
     case 'human': return str(el.role);
     case 'external-system': return str(el.owner) || 'external system';

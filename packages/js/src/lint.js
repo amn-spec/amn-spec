@@ -9,7 +9,7 @@
 import {
   TOOL_PROVIDERS, AMN_VERSION, CORE_KINDS, CONNECTOR_KINDS, ACTOR_KINDS, REASONING_KINDS,
   CAPABILITY_KINDS, CONTEXT_KINDS, CONTAINER_KINDS, FLOW_KINDS, FLOW_CONNECTORS,
-  START_TRIGGERS, END_OUTCOMES, ENV_KINDS, EGRESS, TRUST_LEVELS, STORE_SCOPES, GATE_BY,
+  START_TRIGGERS, END_OUTCOMES, ENV_KINDS, EGRESS, TRUST_LEVELS, STORE_SCOPES, STORE_TYPES, TOOL_TYPES, GATE_BY,
   SIDES, SIDE_RANK, STEP_STATUSES, KIND_TO_ARROW, RULES, modelsOf, isDeterministic, gateBy,
 } from './catalogue.js';
 
@@ -147,10 +147,10 @@ export function lint(model) {
       case 'start': checkEnum(el, i, 'trigger', START_TRIGGERS, true); break;
       case 'end': checkEnum(el, i, 'outcome', END_OUTCOMES, true); break;
       case 'hook': if (el.attachedTo === undefined) bad('hook needs "attachedTo" (write: hook id "Label" at <agent>)', { element: i }); break;
-      case 'tool': checkEnum(el, i, 'provider', TOOL_PROVIDERS); break;
+      case 'tool': checkEnum(el, i, 'provider', TOOL_PROVIDERS); checkEnum(el, i, 'type', TOOL_TYPES); break;
       case 'gate': checkEnum(el, i, 'by', GATE_BY); break;
       case 'environment': checkEnum(el, i, 'env', ENV_KINDS); checkEnum(el, i, 'egress', EGRESS); checkEnum(el, i, 'trust', TRUST_LEVELS); break;
-      case 'store': checkEnum(el, i, 'scope', STORE_SCOPES); break;
+      case 'store': checkEnum(el, i, 'scope', STORE_SCOPES); checkEnum(el, i, 'type', STORE_TYPES); break;
       default: break;
     }
   }

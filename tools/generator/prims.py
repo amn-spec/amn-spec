@@ -23,6 +23,9 @@ GLYPHS = {
     "wrench": '<path d="M6.6 -6.6A4.6 4.6 0 0 0 .8 -.9L-6.2 6.1A1.5 1.5 0 0 0 -4.1 8.2L2.9 1.2A4.6 4.6 0 0 0 8.6 -4.6L5.7 -1.7L3.2 -2.2L2.7 -4.7Z"/>',
     "plug": '<path d="M-3 -8V-4M3 -8V-4M-6 -4H6V-1A6 6 0 0 1 -6 -1Z M0 5V8"/>',
     "book": '<path d="M0 -5C-2 -6.6 -5 -7 -8 -6.5V6C-5 5.5 -2 6 0 7.5C2 6 5 5.5 8 6V-6.5C5 -7 2 -6.6 0 -5ZM0 -5V7.5"/>',
+    "bookmark": '<path d="M-5 -8H5V8L0 3.8L-5 8Z"/>',
+    "pointer": ('<path d="M-2 4H-7A1 1 0 0 1 -8 3V-6A1 1 0 0 1 -7 -7H7A1 1 0 0 1 8 -6V-1"/>'
+                '<path d="M0.5 -2.5L8 4L4.6 4.6L6.4 8L4.8 8.8L3 5.4L0.5 7.5Z"/>'),
     "terminal": '<path d="M-7 -5L-1.5 0L-7 5M0.5 6H7.5"/>',
     "magnifier": '<circle cx="-1.6" cy="-1.6" r="5.2"/><path d="M2.3 2.3L7.5 7.5"/>',
     "chip": '<rect x="-5" y="-5" width="10" height="10" rx="1.5"/><rect x="-1.8" y="-1.8" width="3.6" height="3.6"/>'
@@ -158,12 +161,16 @@ ICONS = [
     ("external-system", "actor", "External system", "gear", "Non-agent software the system talks to (API, database, CI)", "owner"),
     # capabilities
     ("tool", "capability", "Tool", "wrench", "A single callable function", "side (read, write, irreversible), provider (built-in, MCP server, API + system, custom code)"),
+    ("tool-code", "capability", "Tool: runs code", "terminal", "A tool that runs code the model wrote (a shell, a code interpreter)", "type=code, side, provider"),
+    ("tool-computer", "capability", "Tool: computer use", "pointer", "A tool that drives a screen: a browser, a desktop or a phone", "type=computer, side, provider"),
     ("mcp-server", "capability", "MCP server", "plug", "A Model Context Protocol server and the tools it exposes", "transport (stdio = local, http = remote), tools"),
     ("model-call", "capability", "Model call", "chip", "A bare model call with no agent loop (classifier, summariser, judge)", "model (on), purpose"),
     # context
     ("prompt", "context", "Prompt", "slash", "Standing instructions or examples for an actor", "version"),
     ("skill", "context", "Skill", "book", "Packaged instructions and files an agent loads on demand", "name, files"),
     ("store", "context", "Store", "none", "Data that outlives a turn: memory, a knowledge base, a database or index", "scope (turn, session, user, project, shared)"),
+    ("store-memory", "context", "Store: agent memory", "bookmark", "The agent's own memory: notes it keeps and reloads across runs", "type=memory, scope"),
+    ("store-knowledge", "context", "Store: knowledge base", "magnifier", "Shared documents the agent searches for answers", "type=knowledge, scope"),
     ("artifact", "context", "Artifact", "lines", "An output the system produces and others consume", "format, destination"),
     # control
     ("decision", "control", "Decision", "none", "Exclusive choice: one branch is taken", "condition"),
@@ -230,6 +237,8 @@ def icon_body(iid, fam, g):
     if fam == "context":
         if iid == "store":
             return cyl(9, 6, 30, 36, c)
+        if iid.startswith("store-"):
+            return cyl(9, 6, 30, 36, c) + glyph(g, 24, 27, 13)
         if iid == "artifact":
             return doc(9, 6, 30, 36, c, fold=True) + glyph(g, 22.5, 22, 14)
         return doc(9, 6, 30, 36, c) + glyph(g, 24, 22, 14)

@@ -49,6 +49,19 @@ class Lint(unittest.TestCase):
         self.assertEqual([x["rule"] for x in lint(None)], ["invalid"])
         self.assertEqual(lint({"amn": "0.1", "elements": [], "connectors": []})[0]["rule"], "invalid")
 
+    def test_store_and_tool_types(self):
+        ok = parse('amn\nmodels { model m "M" }\nstart api\nagent a "A" on m reads store:n, store:k\n'
+                   'store n "N" type=memory\nstore k "K" type=knowledge\n'
+                   'tool c "C" type=code side=write provider=builtin\ntool w "W" type=computer side=write provider=builtin\n'
+                   'start -> a -> end returned\na ~> c\na ~> w')
+        self.assertEqual(lint(ok), [])
+        bad = lint({"amn": "0.2", "elements": [{"id": "s", "kind": "store", "type": "vector"},
+                                                 {"id": "t", "kind": "tool", "type": "robot", "side": "read", "provider": "custom"}],
+                    "connectors": []})
+        msgs = "\n".join(f["message"] for f in bad if f["rule"] == "invalid")
+        self.assertIn('"type": "vector"', msgs)
+        self.assertIn('"type": "robot"', msgs)
+
     def test_invalid_connector_endpoints(self):
         found = rules(f'amn\n{M}\nagent a "A" on m\nprompt p "P"\ntool t "T" side=read\nt => a\na ~> p\np ..> t')
         self.assertEqual([r for r in found if r == "invalid"], ["invalid"] * 3)

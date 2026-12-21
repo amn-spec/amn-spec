@@ -4,8 +4,8 @@ Drag-and-drop AMN symbols for two diagram editors:
 
 | File | Editor | Entries |
 | --- | --- | --- |
-| [`drawio/amn.drawio.xml`](drawio/amn.drawio.xml) | draw.io / diagrams.net (web, desktop, VS Code extension, Confluence and Jira apps) | 43: 38 symbols and 5 connectors |
-| [`excalidraw/amn.excalidrawlib`](excalidraw/amn.excalidrawlib) | Excalidraw (excalidraw.com, Obsidian Excalidraw, the npm package) | 43: 38 symbols and 5 connectors |
+| [`drawio/amn.drawio.xml`](drawio/amn.drawio.xml) | draw.io / diagrams.net (web, desktop, VS Code extension, Confluence and Jira apps) | 47: 42 symbols and 5 connectors |
+| [`excalidraw/amn.excalidrawlib`](excalidraw/amn.excalidrawlib) | Excalidraw (excalidraw.com, Obsidian Excalidraw, the npm package) | 47: 42 symbols and 5 connectors |
 
 Both hold the full set from the [specification](../spec/amn-spec-v0.2.md#symbols): 4 actors (agent, agent run by a delegate, human, external system), 3 capabilities, 4 context elements (prompt, skill, store, artifact), 7 control symbols (decision, three gates, hook, the deterministic mark, loop), 13 events (7 start, 6 end), 6 environments (five kinds and someone else's system) and the model. They also hold the 4 drawn [connectors](../spec/amn-spec-v0.2.md#connectors), with delegate in both its returning and no-return forms. Every entry is titled `AMN · <name>`, for example `AMN · Agent`, `AMN · Start event: Schedule` and `AMN · Connector: Delegate`.
 

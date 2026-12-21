@@ -45,7 +45,7 @@ def fmt(v):
 
 
 # =====================================================================
-# 1. Catalogue: 38 symbols + 5 connectors
+# 1. Catalogue: 42 symbols + 5 connectors
 # =====================================================================
 FAMILY_ORDER = ["actor", "capability", "context", "control", "event", "environment", "model"]
 
@@ -451,11 +451,14 @@ def drawio_symbol(it):
         e.glyph(g, p, 16, (0, 0.5), (30, 0))
         return e, w, h
     if fam == "context":
-        if iid == "store":
+        if iid.startswith("store"):
             w, h = SZ["cyl"]
             st = NODE + LEFT + "shape=cylinder3;boundedLbl=1;backgroundOutline=1;size=7;strokeWidth=1.8;spacingLeft=34;spacingTop=4;"
-            st = st.replace("spacingLeft=34", "spacingLeft=10")
+            if g == "none":
+                st = st.replace("spacingLeft=34", "spacingLeft=10")
             p = e.vertex(st, 0, 0, w, h, label, amn=amn)
+            if g != "none":
+                e.glyph(g, p, 15, (0, 0.5), (20, 3))
             return e, w, h
         w, h = SZ["doc"]
         if iid == "artifact":
@@ -742,13 +745,17 @@ def ex_symbol(it):
         g.text(56, h / 2, label, valign="middle")
     elif fam == "context":
         w, h = 150, 64
-        if iid == "store":
+        if iid.startswith("store"):
             ry = 8
             g.ellipse(0, 0, w, 2 * ry)
             arc = [(0, ry)] + [(w / 2 - w / 2 * math.cos(math.pi * k / 16), h - ry + ry * math.sin(math.pi * k / 16))
                                for k in range(17)] + [(w, ry)]
             g.line(arc)
-            g.text(14, h / 2 + 4, label, valign="middle")
+            if gl != "none":
+                g.glyph(gl, 24, h / 2 + 4, 18)
+                g.text(42, h / 2 + 4, label, valign="middle")
+            else:
+                g.text(14, h / 2 + 4, label, valign="middle")
         else:
             main, fold = doc_subs(0, 0, w, h, fold=(iid == "artifact"))
             pts, _ = flatten(main[0])
@@ -880,11 +887,11 @@ def validate_excalidraw(text, expected):
 def main():
     check = "--check" in sys.argv
     items = catalogue()
-    assert len(items) == 38, len(items)
+    assert len(items) == 42, len(items)
     drawio, meta = build_drawio(items)
-    validate_drawio(drawio, 38 + len(CONNECTORS))
+    validate_drawio(drawio, 42 + len(CONNECTORS))
     exc = build_excalidraw(items)
-    validate_excalidraw(exc, 38 + len(CONNECTORS))
+    validate_excalidraw(exc, 42 + len(CONNECTORS))
     files = {os.path.join(OUT, "drawio", "amn.drawio.xml"): drawio,
              os.path.join(OUT, "excalidraw", "amn.excalidrawlib"): exc}
     stale = []

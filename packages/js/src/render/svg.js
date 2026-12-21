@@ -1,11 +1,17 @@
 // Draw a laid-out AMN model as a standalone SVG string.
 
-import { GATE_GLYPHS, gateBy } from '../catalogue.js';
+import { GATE_GLYPHS, TYPE_GLYPHS, gateBy } from '../catalogue.js';
 import {
   f, glyph, rrect, hexa, doc, cyl, diamond, octa, slab, circleEvent, esc, textWidth, hookBox, detMark,
   KIND_GLYPH, START_GLYPH, END_GLYPH, ENV_GLYPH, FAMILY_CLASS,
 } from './glyphs.js';
 import { drawLegend, legendWidth } from './legend.js';
+
+/** Glyph for a store or tool, picked by its `type` when it has one. */
+function typedGlyph(kind, el, fallback) {
+  const byType = TYPE_GLYPHS[kind] && TYPE_GLYPHS[kind][el.type];
+  return byType || KIND_GLYPH[kind] || fallback;
+}
 
 const FONT = "Inter,system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif";
 
@@ -178,7 +184,7 @@ function drawNode(n) {
     }
     case 'cap':
       if (kind === 'mcp-server') s += hexa(x + 5, y - 5, w, h, fc, 1.4, dash);
-      s += hexa(x, y, w, h, fc, 1.8, dash) + glyph(KIND_GLYPH[kind] || 'wrench', x + 30, cy, 16);
+      s += hexa(x, y, w, h, fc, 1.8, dash) + glyph(typedGlyph(kind, n.el, 'wrench'), x + 30, cy, 16);
       tx = x + m.tx;
       break;
     case 'doc':
@@ -186,7 +192,7 @@ function drawNode(n) {
       tx = x + m.tx;
       break;
     case 'cyl':
-      s += cyl(x, y, w, h, fc, 1.8, dash) + glyph(KIND_GLYPH[kind] || 'clock', x + 20, cy + 3, 15);
+      s += cyl(x, y, w, h, fc, 1.8, dash) + glyph(typedGlyph(kind, n.el, 'clock'), x + 20, cy + 3, 15);
       tx = x + m.tx;
       break;
     case 'slab':

@@ -144,6 +144,15 @@ export const HOOK_EFFECTS = ['block', 'modify', 'inject', 'allow', 'log'];
 export const SIDE_RANK = { read: 1, write: 2, irreversible: 3 };
 export const EGRESS = ['open', 'allowlist', 'none'];
 export const STORE_SCOPES = ['turn', 'session', 'user', 'project', 'shared'];
+/** What a store holds. `memory` and `knowledge` get their own glyph; the rest are a plain cylinder. */
+export const STORE_TYPES = ['memory', 'knowledge', 'database', 'files'];
+/** What a tool does, where it matters for review. Absent means an ordinary tool. */
+export const TOOL_TYPES = ['code', 'computer'];
+/** `type` → glyph for stores and tools that have one. */
+export const TYPE_GLYPHS = {
+  store: { memory: 'bookmark', knowledge: 'magnifier' },
+  tool: { code: 'terminal', computer: 'pointer' },
+};
 export const MODEL_HOSTING = ['vendor-api', 'cloud-marketplace', 'local'];
 export const STEP_STATUSES = ['ok', 'error', 'retried', 'skipped'];
 
@@ -279,7 +288,7 @@ export const ENV_GLYPHS = {
  * environments pick their glyph from `trigger`, `outcome`, `by` or `env`
  * (aliases accepted).
  *
- * @param {{ kind?: unknown, trigger?: unknown, outcome?: unknown, env?: unknown, by?: unknown, trust?: unknown }} element
+ * @param {{ kind?: unknown, trigger?: unknown, outcome?: unknown, env?: unknown, by?: unknown, trust?: unknown, type?: unknown }} element
  * @returns {string | null}
  */
 export function glyphFor(element) {
@@ -302,6 +311,10 @@ export function glyphFor(element) {
     const e = str(element.env);
     const env = /** @type {Record<string,string>} */ (ENV_ALIASES)[e] || e;
     return /** @type {Record<string,string>} */ (ENV_GLYPHS)[env] || 'lock';
+  }
+  if (kind === 'store' || kind === 'tool') {
+    const byType = /** @type {Record<string,string>} */ (TYPE_GLYPHS[kind])[str(element.type)];
+    if (byType) return byType;
   }
   const glyph = /** @type {Record<string,string|null>} */ (KIND_GLYPHS)[kind];
   return glyph === undefined ? null : glyph;

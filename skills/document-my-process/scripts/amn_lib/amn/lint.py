@@ -226,6 +226,7 @@ def lint(model: Any) -> List[Finding]:
                 bad('hook needs "attachedTo" (write: hook id "Label" at <agent>)', element=i)
         elif k == "tool":
             check_enum(el, i, "provider", cat.TOOL_PROVIDERS)
+            check_enum(el, i, "type", cat.TOOL_TYPES)
         elif k == "gate":
             check_enum(el, i, "by", cat.GATE_BY)
         elif k == "environment":
@@ -234,6 +235,7 @@ def lint(model: Any) -> List[Finding]:
             check_enum(el, i, "trust", cat.TRUST_LEVELS)
         elif k == "store":
             check_enum(el, i, "scope", cat.STORE_SCOPES)
+            check_enum(el, i, "type", cat.STORE_TYPES)
 
     for i, el in enumerate(elements):
         if not isinstance(el, dict):

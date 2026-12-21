@@ -140,6 +140,10 @@ HOOK_EVENTS: Tuple[str, ...] = ("session-start", "user-prompt", "pre-tool", "pos
 HOOK_EFFECTS: Tuple[str, ...] = ("block", "modify", "inject", "allow", "log")
 EGRESS: Tuple[str, ...] = ("open", "allowlist", "none")
 STORE_SCOPES: Tuple[str, ...] = ("turn", "session", "user", "project", "shared")
+# What a store holds; memory and knowledge get their own glyph, the rest a plain cylinder.
+STORE_TYPES: Tuple[str, ...] = ("memory", "knowledge", "database", "files")
+# What a tool does, where it matters for review; absent means an ordinary tool.
+TOOL_TYPES: Tuple[str, ...] = ("code", "computer")
 MODEL_HOSTING: Tuple[str, ...] = ("vendor-api", "cloud-marketplace", "local")
 STEP_STATUSES: Tuple[str, ...] = ("ok", "error", "retried", "skipped")
 

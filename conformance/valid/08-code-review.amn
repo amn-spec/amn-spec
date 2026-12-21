@@ -10,7 +10,7 @@ amn "Code review agent"
     gate scan "Injection + secret scan" by=code
     agent lead "Review lead" on large loop max=3
       reads prompt:sys, skill:checklist
-      readwrites store:conventions scope=project
+      readwrites store:conventions type=memory scope=project
     agent sec "Security", cor "Correctness", sty "Style + tests" on fast
     tool adv "Advisory search" side=read provider=custom
     tool run "Run tests" side=read provider=builtin

@@ -48,7 +48,7 @@ Hooks are not steps in the flow: give them no connectors. Other checks that the 
 
 ## 5. Context
 
-What shaped your answer: a `prompt` (by name only, never pasted), `store`s you read or wrote (memory, a knowledge base, files; `scope`: turn, session, user, project or shared), `skill`s you loaded. Connect them with `read`, `write` or `read-write`.
+What shaped your answer: a `prompt` (by name only, never pasted), `store`s you read or wrote (`type=memory` for your own notes and instruction files, `type=knowledge` for shared documents you search, `database`, `files`; `scope`: turn, session, user, project or shared), `skill`s you loaded. Connect them with `read`, `write` or `read-write`.
 
 ## 6. A run
 

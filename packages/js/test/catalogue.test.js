@@ -51,6 +51,9 @@ test('glyphFor', () => {
     [{ kind: 'end', outcome: 'returned' }, 'back'], [{ kind: 'end', outcome: 'artifact' }, 'page'],
     [{ kind: 'end', outcome: 'handoff' }, 'dbl'], [{ kind: 'end', outcome: 'escalated' }, 'person'],
     [{ kind: 'end', outcome: 'failed' }, 'cross'], [{ kind: 'end', outcome: 'silent' }, null],
+    [{ kind: 'store', type: 'memory' }, 'bookmark'], [{ kind: 'store', type: 'knowledge' }, 'magnifier'],
+    [{ kind: 'store', type: 'database' }, null], [{ kind: 'tool', type: 'code' }, 'terminal'],
+    [{ kind: 'tool', type: 'computer' }, 'pointer'], [{ kind: 'tool', type: 'other' }, 'wrench'],
     [{ kind: 'wizard' }, null], [{ kind: 'subagent' }, null],
   ];
   for (const [element, glyph] of cases) assert.equal(glyphFor(element), glyph, JSON.stringify(element));

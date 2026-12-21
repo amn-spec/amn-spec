@@ -9,13 +9,17 @@ import {
   f, glyph, rrect, hexa, doc, cyl, diamond, octa, slab, circleEvent, esc, textWidth, hookBox, detMark,
   KIND_GLYPH, START_GLYPH, END_GLYPH, ENV_GLYPH, FAMILY_CLASS,
 } from './glyphs.js';
-import { effectiveKind, familyOf, GATE_GLYPHS, gateBy } from '../catalogue.js';
+import { effectiveKind, familyOf, GATE_GLYPHS, TYPE_GLYPHS, gateBy } from '../catalogue.js';
 
 const KIND_NAME = {
   agent: 'Agent', human: 'Human', 'external-system': 'External system',
   tool: 'Tool', 'mcp-server': 'MCP server', 'model-call': 'Model call', prompt: 'Prompt', skill: 'Skill',
   store: 'Store: memory or data', artifact: 'Artifact', decision: 'Decision',
   hook: 'Hook: script at a lifecycle point', model: 'Model',
+};
+const TYPE_NAME = {
+  store: { memory: "Store: the agent's own memory", knowledge: 'Store: knowledge base it searches' },
+  tool: { code: 'Tool: runs code', computer: 'Tool: drives a screen (computer use)' },
 };
 const GATE_NAME = { human: 'Gate: a person approves', code: 'Gate: a code check', model: 'Gate: a model check' };
 const TRIGGER_NAME = {
@@ -65,6 +69,9 @@ export function legendItems(L) {
       add(`gate:${by}`, { group: 1 + FAMILY_ORDER.indexOf('control'), rank: 1, kind, el: { by }, family: fam, label: GATE_NAME[by] });
     } else if (kind === 'agent' && n.delegated) {
       add('agent:delegated', { group: 1 + FAMILY_ORDER.indexOf('actor'), rank: 1, kind, el: {}, delegated: true, family: fam, label: 'Agent run by a delegate' });
+    } else if ((kind === 'store' || kind === 'tool') && TYPE_GLYPHS[kind][el.type]) {
+      const rank = FAMILY_ORDER.indexOf(fam);
+      add(`${kind}:${el.type}`, { group: 1 + Math.max(rank, 0), rank: 1, kind, el: { type: el.type }, family: fam, label: TYPE_NAME[kind][el.type] });
     } else {
       const rank = FAMILY_ORDER.indexOf(fam);
       add(kind, { group: 1 + Math.max(rank, 0), rank: 0, kind, el: {}, family: fam, label: KIND_NAME[kind] || kind });
@@ -115,7 +122,7 @@ function sampleShape(item, x, y) {
   }
   const fam = item.family;
   const fc = FAMILY_CLASS[fam] || 'f-actor';
-  const g = KIND_GLYPH[kind];
+  const g = (TYPE_GLYPHS[kind] && TYPE_GLYPHS[kind][item.el.type]) || KIND_GLYPH[kind];
   switch (fam) {
     case 'actor':
       return rrect(x + 2, y + 2, w - 4, h - 4, fc + (kind === 'external-system' ? ' ext' : ''), 1.5, 7, item.delegated ? '4 2.5' : null) +
