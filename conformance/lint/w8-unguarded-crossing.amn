@@ -5,7 +5,7 @@ amn flow
     agent a "Agent" on m
   }
   boundary third-party {
-    tool pay "Pay" side=irreversible
+    tool pay "Pay" side=irreversible provider=custom
   }
   start -> a -> end returned
   a ~> pay

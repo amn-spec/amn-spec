@@ -9,7 +9,9 @@
  *   actor → rounded box (orchestrator: double-sided subroutine box)
  *   capability → hexagon            context → flag (documents) or cylinder (stores)
  *   decision / parallel / evaluator → rhombus
- *   guardrail / approval → trapezoid
+ *   guardrail / approval → trapezoid, hook → inverted trapezoid
+ *   deterministic elements (hooks, deterministic=true) → ■ before the name
+ *   tools → provider in the label (built-in, MCP, API, own code); MCP servers say local or remote
  *   start → circle, end → double circle, wait → circle
  *   model → parallelogram (the AMN "slab")
  *   environment / trust boundary / group / context window → subgraph
@@ -28,6 +30,20 @@ const DOC_KINDS = new Set(['system-prompt', 'few-shot', 'artifact']);
 const STORE_KINDS = new Set(['memory', 'knowledge-source']);
 const OCTAGON_KINDS = new Set(['guardrail', 'approval']);
 const DIAMOND_GLYPH = { parallel: '+', evaluator: '✓', decision: '' };
+
+const PROVIDER_WORD = { builtin: 'built-in', mcp: 'MCP', api: 'API', custom: 'own code' };
+const HOOK_EVENT_WORD = {
+  'session-start': 'at session start', 'user-prompt': 'on each prompt', 'pre-tool': 'before tool call',
+  'post-tool': 'after tool call', 'pre-response': 'before reply', stop: 'when it stops', 'subagent-stop': 'when a subagent stops',
+  'pre-compact': 'before compaction', notification: 'on notification',
+};
+const HOOK_EFFECT_WORD = { block: 'blocks', modify: 'changes', inject: 'adds context', allow: 'allows', log: 'logs' };
+/** @param {any} t */
+function transportWord(t) {
+  if (t == null || t === '') return '';
+  const s = String(t).toLowerCase();
+  return s === 'stdio' ? 'local stdio' : /http|sse|ws/.test(s) ? 'remote HTTP' : String(t);
+}
 
 const TRIGGER_WORD = {
   human: 'person', a2a: 'A2A', mcp: 'MCP call', parent: 'spawned', schedule: 'schedule', event: 'event', api: 'API',
@@ -49,6 +65,7 @@ const EDGE = {
   message: ['-.->', '✉', '6 4'],
   produces: ['-.->', 'produces', '2 3'],
   'runs-on': ['-.-', 'runs on', '10 5'],
+  attach: ['--o', 'hook', '2 3'],
 };
 
 const CLASS_DEFS = [
@@ -93,12 +110,18 @@ function nodeText(el, toolsByServer) {
   } else if (kind === 'mcp-server' && toolsByServer.has(el.id)) {
     const tools = toolsByServer.get(el.id) ?? [];
     const list = tools.map((t) => `${t.label ?? t.id}${t.side ? ` (${t.side})` : ''}`).join(', ');
-    label = `${label}<br/>MCP · ${list}`;
-  } else if (kind === 'tool' && el.side) {
-    label = `${label}<br/>${el.side}`;
+    label = `${label}<br/>${['MCP', transportWord(el.transport)].filter(Boolean).join(' ')} · ${list}`;
+  } else if (kind === 'mcp-server' && el.transport) {
+    label = `${label}<br/>MCP ${transportWord(el.transport)}`;
+  } else if (kind === 'tool' && (el.side || el.provider)) {
+    label = `${label}<br/>${[PROVIDER_WORD[el.provider] ?? el.provider, el.side].filter(Boolean).join(' · ')}`;
+  } else if (kind === 'hook') {
+    const parts = [HOOK_EFFECT_WORD[el.effect] ?? el.effect, HOOK_EVENT_WORD[el.event] ?? el.event, el.matcher].filter(Boolean);
+    if (parts.length) label = `${label}<br/>${parts.join(' · ')}`;
   } else if (kind in DIAMOND_GLYPH && DIAMOND_GLYPH[kind]) {
     label = `${DIAMOND_GLYPH[kind]} ${label}`;
   }
+  if (kind === 'hook' || el.deterministic === true) label = `■ ${label}`;
   return q(label);
 }
 
@@ -114,6 +137,7 @@ function shape(el, text) {
     case 'context':
       return STORE_KINDS.has(kind) ? `${id}[("${text}")]` : `${id}>"${text}"]`;
     case 'control':
+      if (kind === 'hook') return `${id}[\\"${text}"/]`;
       return OCTAGON_KINDS.has(kind) ? `${id}[/"${text}"\\]` : `${id}{"${text}"}`;
     case 'event':
       return kind === 'end' ? `${id}((("${text}")))` : `${id}(("${text}"))`;
@@ -152,7 +176,7 @@ const KEY_NAME = {
   tool: 'Tool', 'mcp-server': 'MCP server', skill: 'Skill', 'code-execution': 'Code execution', retrieval: 'Retrieval',
   'model-call': 'Model call', 'system-prompt': 'System prompt', 'few-shot': 'Few-shot examples', memory: 'Memory',
   'knowledge-source': 'Knowledge source', artifact: 'Artifact', decision: 'Decision', parallel: 'Parallel', guardrail: 'Guardrail',
-  approval: 'Human approval', evaluator: 'Evaluator', start: 'Start event', intermediate: 'Wait', end: 'End event',
+  approval: 'Human approval', hook: '■ Hook: script at a lifecycle point', evaluator: 'Evaluator', start: 'Start event', intermediate: 'Wait', end: 'End event',
   error: 'Error event', model: 'Model', 'model-router': 'Model router',
 };
 const KEY_CONNECTOR = {
@@ -160,6 +184,7 @@ const KEY_CONNECTOR = {
   return: 'dotted, returns: result comes back', invoke: 'thin arrow: calls a capability', read: 'dotted: reads context',
   write: 'dotted: writes state', 'read-write': 'dotted both ways: reads and writes', message: 'dotted ✉: asynchronous message',
   produces: 'dotted, produces: creates an artifact', 'runs-on': 'dashed, no head: runs on a model',
+  attach: 'dotted with circle, hook: hook attached to an agent',
 };
 
 /** A "Key" subgraph showing one sample of each element kind used, and what each line means. */
@@ -180,6 +205,9 @@ function keyLines(elements, usedConnectors, toolsByServer) {
   const notes = [
     ...containers.map((k) => ({ environment: 'Box with thick border: where it runs', 'trust-boundary': 'Box with 🔒 and dash-dot border: trust boundary', group: 'Dashed box: group', 'context-window': 'Box: context window' })[k]),
     ...[...usedConnectors].map((k) => KEY_CONNECTOR[k]).filter(Boolean),
+    ...(elements.some((e) => effectiveKind(e) === 'hook' || e.deterministic === true) ? ['■ before a name: deterministic, code not a model'] : []),
+    ...(elements.some((e) => effectiveKind(e) === 'tool' && !e.server) || toolsByServer.size
+      ? ['Tool labels say who provides it: built-in (agent harness), MCP (local stdio or remote HTTP), API, own code'] : []),
   ];
   if (notes.length) out.push(`    amn_key_lines["${q(notes.join('\n'))}"]`);
   // Invisible links lay the samples out in a row (they come after every real
@@ -290,6 +318,21 @@ export function toMermaid(model, options = {}) {
     usedConnectors.add(c.kind);
     if (dash) styles.push(`  linkStyle ${index} stroke-dasharray:${dash}`);
     else if (c.kind === 'invoke') styles.push(`  linkStyle ${index} stroke-width:1px`);
+    index++;
+  }
+  // Lines the model implies: hooks to what they attach to, API tools to their system.
+  for (const el of elements) {
+    const kind = effectiveKind(el);
+    let from = null, to = null, k = null;
+    if (kind === 'hook' && byId.has(el.attachedTo)) { from = alias.get(el.attachedTo) ?? el.attachedTo; to = el.id; k = 'attach'; }
+    else if (kind === 'tool' && el.provider === 'api' && byId.has(el.system)) { from = el.id; to = el.system; k = 'invoke'; }
+    if (!k || hidden.has(from) || hidden.has(to) || !visited.has(from) || !visited.has(to)) continue;
+    if (connectors.some((c) => (c.from === from && c.to === to) || (c.from === to && c.to === from))) continue;
+    const [arrow, prefix, dash] = EDGE[k];
+    lines.push(`  ${mid(from)} ${arrow}${prefix ? `|"${prefix}"|` : ''} ${mid(to)}`);
+    usedConnectors.add(k);
+    if (dash) styles.push(`  linkStyle ${index} stroke-dasharray:${dash}`);
+    else styles.push(`  linkStyle ${index} stroke-width:1px`);
     index++;
   }
   if (options.legend !== false) lines.push(...keyLines(elements.filter((e) => visited.has(e.id)), usedConnectors, toolsByServer));

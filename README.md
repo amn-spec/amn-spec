@@ -7,7 +7,7 @@
 
 <p align="center">
   <a href="spec/amn-spec-v0.1.md"><img alt="Spec: v0.1 draft" src="https://img.shields.io/badge/spec-v0.1%20draft-b8f5d0?style=flat-square&labelColor=111111"></a>
-  <a href="icons/"><img alt="Icons: 49 SVG" src="https://img.shields.io/badge/icons-49%20SVG-b8f5d0?style=flat-square&labelColor=111111"></a>
+  <a href="icons/"><img alt="Icons: 51 SVG" src="https://img.shields.io/badge/icons-51%20SVG-b8f5d0?style=flat-square&labelColor=111111"></a>
   <a href="LICENSE-CC-BY-4.0.md"><img alt="Spec and icons: CC BY 4.0" src="https://img.shields.io/badge/spec%20%2B%20icons-CC%20BY%204.0-111111?style=flat-square"></a>
   <a href="LICENSE"><img alt="Code: MIT" src="https://img.shields.io/badge/code-MIT-111111?style=flat-square"></a>
   <a href="CONTRIBUTING.md"><img alt="RFCs welcome" src="https://img.shields.io/badge/RFCs-welcome-111111?style=flat-square"></a>
@@ -332,7 +332,7 @@ AMN/
 ├── skills/
 │   └── document-my-process/   Working agent skill: draw your own setup or run as an interactive page
 ├── libraries/             draw.io, Excalidraw and Lucid symbol libraries
-├── icons/                 49 standalone SVG icons, one per element and marker
+├── icons/                 51 standalone SVG icons, one per element and marker
 ├── examples/              simple/ (the README examples) and rendered/ (every conformance fixture)
 ├── tools/                 Generators for icons, README images, libraries and skill assets
 ├── CONTRIBUTING.md        How to propose a new element or change (RFC process)
@@ -342,7 +342,7 @@ AMN/
 
 ## Roadmap
 
-- [x] **v0.1 draft**: language spec, 49 SVG icons, worked examples, generator
+- [x] **v0.1 draft**: language spec, 51 SVG icons, worked examples, generator
 - [x] **v0.1**: JSON Schema, conformance suite, draw.io, Excalidraw and Lucid libraries, eleven worked examples
 - [x] **v0.2 tooling**: text-syntax parser (JavaScript and Python), linter, renderer with auto-layout, web viewer, Mermaid export
 - [x] **v0.3 skill**: `document-my-process` as a working open skill

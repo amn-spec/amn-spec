@@ -14,12 +14,12 @@ amn flow "Code review agent"
     subagent sec "Security", cor "Correctness", sty "Style + tests" on fast
     retrieval adv "Advisory search" index=cve-feeds
     exec run "Run tests" side=read
-    tool lint "Linter" side=read
+    tool lint "Linter" side=read provider=builtin
     parallel join "Join" join=all
     evaluator judge_step "Dedupe + score" on judge criteria=severity
   }
   boundary third-party {
-    mcp gh "GitHub MCP" tools get_diff(read), post_review(write)
+    mcp gh "GitHub MCP" transport=http tools get_diff(read), post_review(write)
   }
   pr, ask -> scan -> lead
   lead ~> gh.get_diff : fetch diff

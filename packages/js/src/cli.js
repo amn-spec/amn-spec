@@ -5,7 +5,7 @@
  *
  *   amn parse <file.amn> [-o out.json]   AMN text → JSON model
  *   amn print <file.json> [-o out.amn]   JSON model → canonical AMN text
- *   amn lint <file> [--json]             check rules W1–W12 (exit 1 on errors)
+ *   amn lint <file> [--json]             check rules W1–W14 (exit 1 on errors)
  *   amn fmt <file.amn> [-o out.amn]      reformat AMN text canonically
  *
  * Commands live in a table. Optional commands (render, page) are merged in

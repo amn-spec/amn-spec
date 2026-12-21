@@ -22,7 +22,8 @@ amn flow "Insurance claim processing agent"
     decision route "Route"
   }
   boundary third-party {
-    tool pay "Payments API" side=irreversible
+    system psp "Payment provider"
+    tool pay "Payments API" side=irreversible provider=api system=psp
   }
   app, mail, broker -> pii -> orch
   orch =>[3, parallel] reader, coverage, fraud

@@ -8,7 +8,7 @@ test('every kind has a family and a keyword that maps back', () => {
     assert.ok(families.has(info.family), kind);
     assert.equal(catalogue.KEYWORD_TO_KIND[info.keyword], kind);
   }
-  assert.equal(catalogue.CORE_KINDS.length, 31);
+  assert.equal(catalogue.CORE_KINDS.length, 32);
 });
 
 test('effective kinds and families resolve profile kinds', () => {

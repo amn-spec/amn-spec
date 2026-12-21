@@ -45,7 +45,7 @@ def fmt(v):
 
 
 # =====================================================================
-# 1. Catalogue: 49 symbols + 9 connectors
+# 1. Catalogue: 51 symbols + 10 connectors
 # =====================================================================
 FAMILY_ORDER = ["actor", "capability", "context", "control", "event", "boundary", "environment", "model"]
 
@@ -94,6 +94,8 @@ CONNECTORS = [
      "endArrow=block;endFill=1;dashed=1;dashPattern=1 3;strokeWidth=1.7;", ("dotted", 2, None, "triangle")),
     ("runs-on", "Runs on", "The model this element uses; bar at the model end",
      "startArrow=none;endArrow=baseDash;endFill=0;endSize=12;dashed=1;dashPattern=8 4;strokeWidth=1.4;", ("dashed", 1, None, "bar")),
+    ("attach", "Hook attached to", "Joins a hook to the agent it guards; square at the hook end",
+     "startArrow=none;endArrow=box;endFill=1;endSize=6;dashed=1;dashPattern=2 3;strokeWidth=1.4;", ("dotted", 1, None, "bar")),
 ]
 
 
@@ -511,6 +513,19 @@ def drawio_symbol(it):
             p = e.vertex(st, 0, 0, w, h, label, amn=amn)
             e.glyph(g, p, 17, (0.5, 0.5), (0, 0), sw=1.6)
             return e, w, h
+        if iid == "hook":
+            w, h = SZ["capability"]
+            n = h * 0.2
+            sten = outline_stencil("hook", w, h, [("fill", [poly((0, 0), (w, 0), (w, h), (0, h), (0, h / 2 + n), (n, h / 2), (0, h / 2 - n))])])
+            st = NODE + LEFT + f"shape=stencil({drawio_compress(sten)});strokeWidth=1.8;spacingLeft=40;spacingRight=8;"
+            p = e.vertex(st, 0, 0, w, h, label, amn=amn)
+            e.glyph(g, p, 16, (0, 0.5), (24, 0))
+            e.vertex(f"rounded=0;fillColor={INK};strokeColor=none;movable=0;resizable=0;connectable=0;html=1;", -4.5, -4.5, 9, 9, parent=p)
+            return e, w, h
+        if iid == "deterministic":
+            w = h = 12
+            p = e.vertex(f"rounded=0;fillColor={INK};strokeColor=none;html=1;" + BELOW, 0, 0, w, h, label, amn=amn)
+            return e, w, h
         if iid in ("guardrail", "approval"):
             w, h = SZ["oct"]
             sten = outline_stencil("octagon", w, h, [("fill", [poly(*octagon_pts(0, 0, w, h))])])
@@ -819,6 +834,17 @@ def ex_symbol(it):
             w = h = 34
             g.ellipse(0, 0, w, h)
             g.glyph(gl, w / 2, h / 2, 20)
+        elif iid == "hook":
+            w, h = 170, 52
+            n = h * 0.2
+            g.line([(0, 0), (w, 0), (w, h), (0, h), (0, h / 2 + n), (n, h / 2), (0, h / 2 - n), (0, 0)], closed=True)
+            g.rect(-6, -6, 12, 12, rounded=False, bg=EX_INK, sw=1, rough=0)
+            g.glyph(gl, 28, h / 2, 20)
+            g.text(46, h / 2, label, valign="middle")
+            return g
+        elif iid == "deterministic":
+            w = h = 16
+            g.rect(0, 0, w, h, rounded=False, bg=EX_INK, sw=1, rough=0)
         elif iid in ("guardrail", "approval"):
             w = h = 64
             pts = octagon_pts(0, 0, w, h)
@@ -940,11 +966,11 @@ def validate_excalidraw(text, expected):
 def main():
     check = "--check" in sys.argv
     items = catalogue()
-    assert len(items) == 49, len(items)
+    assert len(items) == 51, len(items)
     drawio, meta = build_drawio(items)
-    validate_drawio(drawio, 49 + len(CONNECTORS))
+    validate_drawio(drawio, 51 + len(CONNECTORS))
     exc = build_excalidraw(items)
-    validate_excalidraw(exc, 49 + len(CONNECTORS))
+    validate_excalidraw(exc, 51 + len(CONNECTORS))
     files = {os.path.join(OUT, "drawio", "amn.drawio.xml"): drawio,
              os.path.join(OUT, "excalidraw", "amn.excalidrawlib"): exc}
     stale = []

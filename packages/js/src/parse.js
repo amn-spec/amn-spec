@@ -531,7 +531,7 @@ class Parser {
       break;
     }
     const els = items.map((it) => this.declare(it.tok.value, kind, it.tok, it.label));
-    const clauses = this.parseClauses();
+    const clauses = this.parseClauses({ allowAt: kind === 'hook' });
     for (const el of els) this.applyClauses(el, clauses);
     return { ids: els.map((e) => e.id), decl: true, tok: kwTok };
   }

@@ -129,7 +129,9 @@ ROWS = [
     ("Context", "document and cylinder · what an actor knows",
      [("system-prompt", "System prompt"), ("few-shot", "Few-shot"), ("memory", "Memory"), ("knowledge-source", "Knowledge"), ("artifact", "Artifact"), ("context-window", "Context window")]),
     ("Control", "diamond and octagon · order of work",
-     [("decision", "Decision"), ("parallel", "Parallel"), ("loop", "Loop"), ("guardrail", "Guardrail"), ("approval", "Approval"), ("evaluator", "Evaluator")]),
+     [("decision", "Decision"), ("parallel", "Parallel"), ("guardrail", "Guardrail"), ("approval", "Approval"), ("evaluator", "Evaluator")]),
+    ("Hooks and markers", "notched block · code at a lifecycle point",
+     [("hook", "Hook"), ("deterministic", "Deterministic"), ("loop", "Loop")]),
     ("Start events", "thin circle · marker says who invoked it",
      [("start-human", "Human"), ("start-a2a", "Agent (A2A)"), ("start-mcp", "MCP / tool"), ("start-spawn", "Parent spawn"), ("start-schedule", "Schedule"), ("start-webhook", "Webhook"), ("start-api", "API / SDK")]),
     ("Waits and errors", "double circle · flow pauses",
@@ -150,7 +152,7 @@ def sheet(theme):
     h = top + len(ROWS) * rh + 28
     b = [f'<text x="{left}" y="56" font-family="{FONT}" font-size="26" font-weight="700" fill="{t["fg"]}">The AMN symbol set</text>',
          f'<text x="{w - left}" y="56" text-anchor="end" font-family="{FONT}" font-size="15" fill="{t["muted"]}">'
-         f"49 icons · the outline names the family, the glyph names the kind</text>"]
+         f"51 icons · the outline names the family, the glyph names the kind</text>"]
     for i, (fam, sub, items) in enumerate(ROWS):
         y = top + i * rh
         if i % 2 == 0:
@@ -162,7 +164,7 @@ def sheet(theme):
             b.append(icon(name, x + (cell - s) / 2 - 20, y + 6, s, t["fg"], f"sh{theme}{name}"))
             b.append(f'<text x="{x + cell / 2 - 20}" y="{y + s + 28}" text-anchor="middle" font-family="{FONT}" '
                      f'font-size="12.5" fill="{t["fg"]}">{esc(label)}</text>')
-    return doc(w, h, "".join(b), "The AMN symbol set: 49 icons grouped by family", t)
+    return doc(w, h, "".join(b), "The AMN symbol set: 51 icons grouped by family", t)
 
 
 # ---------------------------------------------------------------- connector legend
@@ -176,6 +178,7 @@ CONNECTORS = [
     ("Message", "-->", "asynchronous message"),
     ("Produces", "", "create or update an artifact"),
     ("Runs on", "on", "the model an element uses"),
+    ("Hook attached", "at", "drawn from an agent to its hook"),
 ]
 
 
@@ -210,6 +213,9 @@ def connector(kind, x1, x2, y, c):
     elif kind == "Runs on":
         line("12 6")
         L.append(f'<line x1="{x2}" y1="{y - 7}" x2="{x2}" y2="{y + 7}" stroke="{c}" stroke-width="2.4"/>')
+    elif kind == "Hook attached":
+        line("2 3", sw=1.6, end=x2 - 8)
+        L.append(f'<rect x="{x2 - 9}" y="{y - 4.5}" width="9" height="9" fill="{c}"/>')
     return "".join(L)
 
 
@@ -221,8 +227,8 @@ def legend(theme):
     t = THEMES[theme]
     THEME_BG = t["bg"]
     w, cols, cw, rh, top = 1280, 3, 400, 92, 92
-    h = top + 3 * rh + 24
-    b = [f'<text x="48" y="56" font-family="{FONT}" font-size="26" font-weight="700" fill="{t["fg"]}">Nine connectors</text>',
+    h = top + -(-len(CONNECTORS) // cols) * rh + 24
+    b = [f'<text x="48" y="56" font-family="{FONT}" font-size="26" font-weight="700" fill="{t["fg"]}">Nine connectors and the hook line</text>',
          f'<text x="{w - 48}" y="56" text-anchor="end" font-family="{FONT}" font-size="15" fill="{t["muted"]}">'
          f"line style carries the relation, the head carries direction</text>"]
     for i, (name, tok, meaning) in enumerate(CONNECTORS):

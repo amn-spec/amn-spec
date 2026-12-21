@@ -426,8 +426,8 @@ class _Parser:
                 raise self.error("'via' is only allowed on a 'start' event", clause[2])
             el["channel"] = clause[1]
         elif ctype == "at":
-            if el["kind"] != "error":
-                raise self.error("'at' is only allowed on an 'error' event", clause[2])
+            if el["kind"] not in ("error", "hook"):
+                raise self.error("'at' is only allowed on an 'error' event or a 'hook'", clause[2])
             el["attachedTo"] = clause[1]
 
     # ------------------------------------------------------------------

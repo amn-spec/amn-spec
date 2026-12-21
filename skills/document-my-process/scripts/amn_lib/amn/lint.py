@@ -144,6 +144,8 @@ class _Linter:
         self.w10()
         self.w11()
         self.w12()
+        self.w13()
+        self.w14()
         self.findings.sort(key=lambda kf: kf[0])
         return [f for _, f in self.findings]
 
@@ -288,6 +290,13 @@ class _Linter:
             check("scope", cat.MEMORY_SCOPES)
         elif kind == "parallel":
             check("join", cat.PARALLEL_JOINS)
+        elif kind == "hook":
+            if "attachedTo" not in el:
+                out.append("has no 'attachedTo'")
+        elif kind == "tool":
+            check("provider", cat.TOOL_PROVIDERS)
+        if "deterministic" in el and not isinstance(el["deterministic"], bool):
+            out.append("has a non-boolean 'deterministic'")
         if "side" in el:
             check("side", cat.SIDES)
         if "inferred" in el and not isinstance(el["inferred"], bool):
@@ -399,6 +408,11 @@ class _Linter:
                 touching = [c for _, c in self.conns if c.get("from") == id_ or c.get("to") == id_]
                 if all(c.get("kind") == "message" for c in touching):
                     continue
+            if k == "external-system" and any(
+                    isinstance(t, dict) and self.kind(t) == "tool" and t.get("system") == id_ for t in self.els) \
+                    and not any((c.get("from") == id_ or c.get("to") == id_) and c.get("kind") in cat.FLOW_CONNECTORS
+                                for _, c in self.conns):
+                continue
             self.add("W4", f"'{id_}' is not reachable from a start event", element=id_)
 
     def w5(self) -> None:
@@ -574,6 +588,33 @@ class _Linter:
                 continue
             if self.side_of(t) == "irreversible":
                 self.add("W12", f"inferred element '{f}' invokes irreversible '{t}'", connector=i)
+
+
+    def w13(self) -> None:
+        runs = {c.get("from") for _, c in self.conns if c.get("kind") == "runs-on"}
+        for el in self.els:
+            if not isinstance(el, dict):
+                continue
+            if (self.kind(el) == "hook" or el.get("deterministic") is True) and el.get("id") in runs:
+                self.add("W13", f"'{el.get('id')}' is deterministic (a hook or deterministic=true) but runs on a model",
+                         element=el.get("id"))
+
+    def w14(self) -> None:
+        for el in self.els:
+            if not isinstance(el, dict) or self.kind(el) != "tool" or "server" in el:
+                continue
+            id_, provider = el.get("id"), el.get("provider")
+            if provider in ("builtin", "custom"):
+                continue
+            if provider == "api":
+                if not (isinstance(el.get("system"), str) and el["system"] in self.by_id):
+                    self.add("W14", f"tool '{id_}' calls an API but does not name the system it calls (system=<id>)",
+                             element=id_)
+            elif provider == "mcp":
+                self.add("W14", f"tool '{id_}' says provider=mcp but names no server", element=id_)
+            else:
+                self.add("W14", f"tool '{id_}' does not say what provides it (provider=builtin, mcp, api or custom)",
+                         element=id_)
 
 
 def lint(model: Any) -> List[Finding]:

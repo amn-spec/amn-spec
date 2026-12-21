@@ -4,7 +4,8 @@ amn flow "Ask a person before an irreversible action"
   agent support "Support agent" on main
   approval ok "Team lead approves"
   boundary third-party {
-    tool refund "Issue refund" side=irreversible
+    system pay "Payments provider"
+    tool refund "Issue refund" side=irreversible provider=api system=pay
   }
   start -> support -> ok
   ok -> support : approved

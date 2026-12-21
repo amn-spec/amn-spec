@@ -120,8 +120,11 @@ for (const { name, model } of fixtures()) {
       }
       // one group per drawn connector, with its index
       const vf = viewFilter(model, view);
-      for (const e of L.edges) assert.ok(vf.connectors.includes(e.connectorIndex));
-      for (const e of L.edges) assert.ok(svg.includes(`class="amn-conn" data-index="${e.connectorIndex}"`));
+      const real = L.edges.filter((e) => !(e.connector && e.connector.synthetic));
+      for (const e of real) assert.ok(vf.connectors.includes(e.connectorIndex));
+      for (const e of real) assert.ok(svg.includes(`class="amn-conn" data-index="${e.connectorIndex}"`));
+      // lines the model implies (hook attachments, API tools to their system) carry no index
+      for (const e of L.edges.filter((x) => !real.includes(x))) assert.ok(e.connectorIndex < 0 && svg.includes(`class="amn-implied" data-kind="${e.kind}" data-from="${e.from}"`));
     });
   }
   test(`${name} renders deterministically`, () => {
@@ -232,4 +235,16 @@ test('handles odd input without throwing', () => {
   connectors: [{ from: 'a', to: 'missing', kind: 'sequence' }, { from: 'e', to: 'a', kind: 'sequence' }, { from: 'a', to: 'a', kind: 'sequence' }] }));
   // cycles in containers do not hang
   checkXml(render({ amn: '0.1', elements: [{ id: 'g1', kind: 'group', in: 'g2' }, { id: 'g2', kind: 'group', in: 'g1' }, { id: 'a', kind: 'agent', in: 'g1' }], connectors: [] }));
+});
+
+test('hooks attach to their agent and carry the deterministic mark; API tools link to their system', () => {
+  const svg = render(parse('amn flow\n  models { model m "M" }\n  start human "Ask"\n  agent a "Agent" on m\n  hook h "No force push" at a event=pre-tool effect=block\n' +
+    '  system s "Payments"\n  tool t "Charge" side=irreversible provider=api system=s\n  guardrail g "Regex" deterministic=true\n  start -> g -> a -> end returned\n  a ~> t\n'), { view: 'flow' });
+  assert.match(svg, /class="amn-implied" data-kind="attach" data-from="a" data-to="h"/);
+  assert.match(svg, /class="amn-implied" data-kind="invoke" data-from="t" data-to="s"/);
+  assert.equal((svg.match(/class="amn-det"/g) || []).length, 4, 'hook, guardrail, and the hook and deterministic key samples');
+  assert.match(svg, /blocks · before tool call/);
+  assert.match(svg, /API · irreversible/);
+  assert.match(svg, /Hook attached to/);
+  assert.match(svg, /Deterministic: code, not a model/);
 });

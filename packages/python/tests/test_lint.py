@@ -7,8 +7,10 @@ from . import _support  # noqa: F401
 from amn import has_errors, lint, parse
 
 
-def rules(model):
-    return [(f["rule"], f.get("element", f.get("connector", f.get("step")))) for f in lint(model)]
+def rules(model, keep_w14=False):
+    # W14 (tool with no provider) is tested on its own; most tests declare bare tools.
+    return [(f["rule"], f.get("element", f.get("connector", f.get("step"))))
+            for f in lint(model) if keep_w14 or f["rule"] != "W14"]
 
 
 def doc(elements, connectors=(), views=("structure",), **extra):
@@ -127,7 +129,7 @@ class Semantic(unittest.TestCase):
         self.assertEqual(rules(unguarded), [("W8", 3), ("W8", 5)])
         guarded = parse(base + '  start -> guardrail g type=policy -> a -> end returned\n  a ~> pay.charge')
         self.assertEqual(lint(guarded), [])
-        same_side = parse('amn flow\n  models { model m }\n  start api\n  agent a on m\n  tool t side=write\n'
+        same_side = parse('amn flow\n  models { model m }\n  start api\n  agent a on m\n  tool t side=write provider=custom\n'
                           '  start -> a -> end returned\n  a ~> t')
         self.assertEqual(lint(same_side), [])
 
@@ -142,10 +144,36 @@ class Semantic(unittest.TestCase):
         self.assertEqual(rules(m), [("W12", 0)])
 
     def test_sorting(self):
-        m = parse('amn flow\n  agent a loop\n  tool t\n  a ~> t\n  a ~> nothing')
+        m = parse('amn flow\n  agent a loop\n  tool t provider=builtin\n  a ~> t\n  a ~> nothing')
         self.assertEqual([f["rule"] for f in lint(m)], ["W1", "W4", "W4", "W4", "W9", "W10", "W11"])
         self.assertTrue(has_errors(lint(m)))
 
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class HooksAndProviders(unittest.TestCase):
+    def test_hook_needs_attachment(self):
+        m = doc([{"id": "h", "kind": "hook", "event": "pre-tool"}])
+        self.assertIn(("W1", "h"), rules(m))
+
+    def test_w13_deterministic_on_model(self):
+        m = doc([{"id": "m", "kind": "model"},
+                 {"id": "g", "kind": "guardrail", "deterministic": True}],
+                [{"kind": "runs-on", "from": "g", "to": "m"}])
+        self.assertIn(("W13", "g"), rules(m))
+
+    def test_w14_providers(self):
+        m = doc([{"id": "a", "kind": "tool"},
+                 {"id": "b", "kind": "tool", "provider": "builtin"},
+                 {"id": "c", "kind": "tool", "provider": "api"},
+                 {"id": "s", "kind": "external-system"},
+                 {"id": "d", "kind": "tool", "provider": "api", "system": "s"},
+                 {"id": "e", "kind": "tool", "provider": "warp"}])
+        got = rules(m, keep_w14=True)
+        self.assertIn(("W14", "a"), got)
+        self.assertIn(("W14", "c"), got)
+        self.assertNotIn(("W14", "b"), got)
+        self.assertNotIn(("W14", "d"), got)
+        self.assertIn(("W1", "e"), got)

@@ -64,6 +64,7 @@ export const GLYPHS = {
   layers: '<path d="M-7.5 -2L0 -6L7.5 -2L0 2ZM-7.5 2L0 6L7.5 2"/>',
   branch: '<path d="M-7.5 0H-2.5M-2.5 0L4 -5.5M-2.5 0H4.5M-2.5 0L4 5.5"/><circle cx="6" cy="-5.5" r="1.6"/><circle cx="6.5" cy="0" r="1.6"/><circle cx="6" cy="5.5" r="1.6"/>',
   bolt: '<path d="M2 -8L-4.5 1H0L-2 8L4.5 -1H0Z"/>',
+  hook: '<circle cx="2.5" cy="-6" r="2"/><path d="M2.5 -4V2.5A4.5 4.5 0 0 1 -6.5 2.5V-1.5M-6.5 -1.5L-4 1"/>',
   none: '',
 };
 
@@ -83,7 +84,7 @@ export const KIND_GLYPH = {
   'model-call': 'chip', 'system-prompt': 'slash', 'few-shot': 'list', memory: 'clock', 'knowledge-source': 'book',
   artifact: 'lines', 'context-window': 'frame', decision: 'none', parallel: 'plus', guardrail: 'shield',
   approval: 'person', evaluator: 'check', 'trust-boundary': 'lock', group: 'none', model: 'layers',
-  'model-router': 'branch',
+  'model-router': 'branch', hook: 'hook',
 };
 export const START_GLYPH = { human: 'person', a2a: 'a2a', mcp: 'plug', parent: 'spawn', spawn: 'spawn', schedule: 'clock',
   event: 'envelope', webhook: 'envelope', api: 'braces', timer: 'clock' };
@@ -142,6 +143,17 @@ export function diamond(x, y, w, h, cls, sw = 2, dash = null) {
 export function octa(x, y, w, h, cls, sw = 2, dash = null) {
   const c = Math.min(w, h) * 0.29;
   return `<polygon points="${pts([x + c, y], [x + w - c, y], [x + w, y + c], [x + w, y + h - c], [x + w - c, y + h], [x + c, y + h], [x, y + h - c], [x, y + c])}" ${attrs(cls, sw, dash)}/>`;
+}
+
+/** Hook: a square-cornered block with a notch on the left, where it attaches. */
+export function hookBox(x, y, w, h, cls, sw = 2, dash = null) {
+  const n = Math.min(9, h * 0.2), my = y + h / 2;
+  return `<polygon points="${pts([x, y], [x + w, y], [x + w, y + h], [x, y + h], [x, my + n], [x + n, my], [x, my - n])}" ${attrs(cls, sw, dash)}/>`;
+}
+
+/** Deterministic mark: a solid square on the top-left corner (code, not a model). */
+export function detMark(x, y, s = 9) {
+  return `<rect class="amn-det" x="${f(x - s / 2)}" y="${f(y - s / 2)}" width="${f(s)}" height="${f(s)}" fill="currentColor"/>`;
 }
 
 export function slab(x, y, w, h, cls, sw = 2, dash = null) {

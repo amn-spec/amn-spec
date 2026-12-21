@@ -4,7 +4,7 @@ amn flow "Agent called by another organisation over A2A"
   env self-hosted svc "Bookings service" {
     guardrail check "Injection and policy check" type=injection
     agent booker "Booking agent" on main
-    tool book "create_booking" side=irreversible
+    tool book "create_booking" side=irreversible provider=custom
   }
   start -> check -> booker
   booker ~> book

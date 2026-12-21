@@ -1,0 +1,232 @@
+{
+  "amn": "0.1",
+  "meta": {
+    "title": "Coding agent with hooks and tool providers"
+  },
+  "views": [
+    {
+      "type": "flow"
+    }
+  ],
+  "elements": [
+    {
+      "id": "main",
+      "kind": "model",
+      "label": "Coding model",
+      "hosting": "vendor-api"
+    },
+    {
+      "id": "start",
+      "kind": "start",
+      "label": "Developer prompt",
+      "trigger": "human",
+      "channel": "cli"
+    },
+    {
+      "id": "laptop",
+      "kind": "environment",
+      "label": "Developer laptop",
+      "env": "developer-machine"
+    },
+    {
+      "id": "inject",
+      "kind": "guardrail",
+      "label": "Prompt injection filter",
+      "in": "laptop",
+      "type": "injection"
+    },
+    {
+      "id": "coder",
+      "kind": "agent",
+      "label": "Coding agent",
+      "in": "laptop"
+    },
+    {
+      "id": "read",
+      "kind": "tool",
+      "label": "Read",
+      "in": "laptop",
+      "side": "read",
+      "provider": "builtin"
+    },
+    {
+      "id": "bash",
+      "kind": "tool",
+      "label": "Bash",
+      "in": "laptop",
+      "side": "write",
+      "provider": "builtin"
+    },
+    {
+      "id": "git",
+      "kind": "mcp-server",
+      "label": "Git server",
+      "in": "laptop",
+      "transport": "stdio"
+    },
+    {
+      "id": "git.status",
+      "kind": "tool",
+      "label": "status",
+      "in": "laptop",
+      "side": "read",
+      "server": "git"
+    },
+    {
+      "id": "git.commit",
+      "kind": "tool",
+      "label": "commit",
+      "in": "laptop",
+      "side": "write",
+      "server": "git"
+    },
+    {
+      "id": "nopush",
+      "kind": "hook",
+      "label": "Block force push",
+      "in": "laptop",
+      "attachedTo": "coder",
+      "event": "pre-tool",
+      "matcher": "Bash(git push --force*)",
+      "effect": "block"
+    },
+    {
+      "id": "fmt",
+      "kind": "hook",
+      "label": "Run formatter",
+      "in": "laptop",
+      "attachedTo": "coder",
+      "event": "post-tool",
+      "matcher": "Write|Edit",
+      "effect": "modify"
+    },
+    {
+      "id": "ctx",
+      "kind": "hook",
+      "label": "Load team rules",
+      "in": "laptop",
+      "attachedTo": "coder",
+      "event": "session-start",
+      "effect": "inject"
+    },
+    {
+      "id": "secrets",
+      "kind": "guardrail",
+      "label": "Secret scanner",
+      "in": "laptop",
+      "type": "pii",
+      "deterministic": true
+    },
+    {
+      "id": "third-party",
+      "kind": "trust-boundary",
+      "level": "third-party"
+    },
+    {
+      "id": "tracker",
+      "kind": "mcp-server",
+      "label": "Issue tracker",
+      "in": "third-party",
+      "transport": "http"
+    },
+    {
+      "id": "tracker.create_issue",
+      "kind": "tool",
+      "label": "create_issue",
+      "in": "third-party",
+      "side": "write",
+      "server": "tracker"
+    },
+    {
+      "id": "ci",
+      "kind": "external-system",
+      "label": "CI service",
+      "in": "third-party"
+    },
+    {
+      "id": "deploy",
+      "kind": "tool",
+      "label": "Trigger deploy",
+      "in": "third-party",
+      "side": "irreversible",
+      "provider": "api",
+      "system": "ci"
+    },
+    {
+      "id": "end-escalated",
+      "kind": "end",
+      "label": "Developer review",
+      "outcome": "escalated"
+    },
+    {
+      "id": "end-returned",
+      "kind": "end",
+      "label": "Deployed",
+      "outcome": "returned"
+    }
+  ],
+  "connectors": [
+    {
+      "from": "coder",
+      "to": "main",
+      "kind": "runs-on"
+    },
+    {
+      "from": "start",
+      "to": "inject",
+      "kind": "sequence"
+    },
+    {
+      "from": "inject",
+      "to": "coder",
+      "kind": "sequence"
+    },
+    {
+      "from": "coder",
+      "to": "read",
+      "kind": "invoke"
+    },
+    {
+      "from": "coder",
+      "to": "bash",
+      "kind": "invoke"
+    },
+    {
+      "from": "coder",
+      "to": "git.status",
+      "kind": "invoke"
+    },
+    {
+      "from": "coder",
+      "to": "git.commit",
+      "kind": "invoke"
+    },
+    {
+      "from": "coder",
+      "to": "tracker.create_issue",
+      "kind": "invoke"
+    },
+    {
+      "from": "coder",
+      "to": "secrets",
+      "kind": "sequence"
+    },
+    {
+      "from": "secrets",
+      "to": "deploy",
+      "kind": "sequence",
+      "label": "clean"
+    },
+    {
+      "from": "secrets",
+      "to": "end-escalated",
+      "kind": "sequence",
+      "label": "secret found"
+    },
+    {
+      "from": "deploy",
+      "to": "end-returned",
+      "kind": "sequence"
+    }
+  ]
+}
