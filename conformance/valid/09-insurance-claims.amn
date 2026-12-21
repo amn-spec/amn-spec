@@ -10,7 +10,9 @@ amn "Insurance claim processing agent"
     start a2a broker "Broker agent" protocol=a2a caller=broker untrusted=true
     gate pii "PII redaction" by=code
     agent orch "Claims orchestrator" on large loop max=5
+    tool wording "Search policy wording" side=read provider=custom
       reads store:policy type=knowledge
+    tool record "Claim record" side=write provider=custom
       readwrites store:history scope=project
     agent reader "Document reader" on vision
     agent coverage "Coverage check", fraud "Fraud screen" on large
@@ -27,6 +29,8 @@ amn "Insurance claim processing agent"
     tool pay "Payments API" side=irreversible provider=api system=psp
   }
   app, mail, broker -> pii -> orch
+  orch ~> wording
+  orch ~> record
   orch =>[context=brief] reader, coverage, fraud
   reader ~> extract
   coverage ~> classify

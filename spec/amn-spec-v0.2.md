@@ -13,7 +13,7 @@ The six facts are the things a reviewer needs and an ordinary flowchart leaves o
 5. **What each tool does and who provides it**: read, write or irreversible; built into the harness, an MCP server, an outside API or your own code.
 6. **Where something must say yes, and what is plain code**: gates (a person, a check or a model approves) and hooks (code the harness runs).
 
-> **What changed from v0.1.** An adversarial review found v0.1 too heavy. v0.2 keeps the six facts and cuts everything else: 36 element kinds became 17, nine connectors became four, five views became one diagram (plus a run mode), and fourteen numbered rules became one error and eight named warnings. The [model reference](../docs/model.md#removed-kinds) lists every removed kind and what to write instead; the parsers say the same in their error messages.
+> **What changed from v0.1.** An adversarial review found v0.1 too heavy. v0.2 keeps the six facts and cuts everything else: 36 element kinds became 17, nine connectors became four, five views became one diagram (plus a run mode), and fourteen numbered rules became one error and nine named warnings. The [model reference](../docs/model.md#removed-kinds) lists every removed kind and what to write instead; the parsers say the same in their error messages.
 
 ## Why AMN
 
@@ -104,6 +104,20 @@ Every tool says what it does (`side=read`, `write` or `irreversible`) and what p
 | `tool refund "Refund" side=irreversible provider=api system=pay` | An outside API, the external system `pay` |
 | `tool score "Score" side=read provider=custom` | Your own code |
 
+### What a tool reaches
+
+**An agent acts on the outside world only through tools. A direct line to an agent means context it was given.** This holds whether the tool is built into the harness, on an MCP server or in your own code, and it shows which tool can touch your data.
+
+| Situation | Written |
+| --- | --- |
+| The agent looks something up or saves it | `tool notes "Notes" side=write provider=builtin readwrites store:history`, then `agent ~> notes` |
+| The tool reaches another system | `tool orders "Order lookup" side=read provider=builtin system=crm` |
+| An MCP server fronts a store or a system | `mcp kb "Docs" tools search(read) reads store:handbook`, or `system=crm` |
+| The content is loaded before the model runs, with no tool call: a system prompt, a memory file read at startup, documents added by your code | `agent a "Agent" on m reads prompt:policy, store:memory` |
+| The tool reaches nothing, such as a calculator | Name no target |
+
+An agent may still write an `artifact` directly: that is what it produces, not a place it reaches into.
+
 ### Typed stores and tools
 
 Four kinds of store and tool matter enough in agent systems to get their own glyph. They are still a `store` or a `tool`, so the kind count does not change; `type` picks the glyph, and the key lists only the ones a diagram uses.
@@ -147,13 +161,13 @@ Four lines. The line style carries the relation; the head carries direction.
 | | `a =>[3] b`, `a =>[*, async] b` | Fan out to several copies, or don't wait |
 | | `a =>[context=brief] b`, `a =>[context=full] b` | What the agent starts with: only the task it is given, or everything the caller has seen. Drawn as *brief only* or *full context* on the arrow |
 | **Invoke** | `a ~> t` | Call a tool, an MCP tool (`a ~> server.tool`) or a model call |
-| **Read / write** | `a reads store:x`, `a writes artifact:y`, `a readwrites store:z`, or `a ..> y` | Load context or persist state; the arrow points the way data moves |
+| **Read / write** | `t reads store:x`, `t writes artifact:y`, `t readwrites store:z`, or `t ..> y` | From a tool or MCP server: the data it reaches. Into an agent: context it was given. The arrow points the way data moves |
 
 A sequence label goes after a colon: `review -> end failed : rejected`.
 
 ## The linter
 
-One error and eight warnings, each with a name you can search for. The exact checks are in [`docs/model.md`](../docs/model.md#6-linter-rules-precisely).
+One error and nine warnings, each with a name you can search for. The exact checks are in [`docs/model.md`](../docs/model.md#6-linter-rules-precisely).
 
 | Rule | Says |
 | --- | --- |
@@ -161,6 +175,7 @@ One error and eight warnings, each with a name you can search for. The exact che
 | `flow-complete` | There is no start or end, or a step cannot be reached from a start |
 | `gate-reject-path` | A person's gate has no rejected (or timed-out) branch |
 | `unguarded-write` | A write or irreversible call crosses into another environment with no gate before it and no blocking hook |
+| `direct-store-write` | An agent or model call writes straight to a store instead of calling a tool |
 | `tool-side-effect` | A tool does not say whether it reads, writes or is irreversible |
 | `tool-provider` | A tool does not say what provides it |
 | `model-stated` | An agent, model call or model gate does not name its model |
@@ -278,18 +293,19 @@ amn "A coding agent with a hook, and where its tools come from"
 
 ### A team working from one shared list
 
-The lead writes tasks to a shared store and starts three workers. Each worker gets only a brief, then takes tasks from the store and marks them done until none are left. Nobody passes work along by message; the store is the one place to look.
+The lead writes tasks to a shared store and starts three workers. Each worker gets only a brief, then takes tasks from the store and marks them done until none are left. Lead and workers all reach the store through the same built-in tool. Nobody passes work along by message; the store is the one place to look.
 
 ```amn
 amn "A team working from one shared task list"
   models { model big "Large model"; model fast "Fast model" }
   start human "User sets a goal" via chat
-  store tasks "Task list" type=database scope=shared
-  agent lead "Team lead" on big writes tasks
+  agent lead "Team lead" on big
   agent worker "Worker" on fast loop until="no open tasks" max=30 budget=$5
-    readwrites tasks
+  store tasks "Task list" type=database scope=shared
+  tool list "Task tools" side=write provider=builtin readwrites tasks
   start -> lead
   lead =>[3, async, context=brief] worker
+  lead, worker ~> list
   lead -> end artifact "Finished work"
 ```
 
@@ -301,12 +317,13 @@ Some jobs outlast one context window. A setup session writes a plan to a store a
 amn "A long job, one session at a time"
   models { model main "Coding model" }
   start human "Project brief" via cli
-  store notes "Plan and progress" type=files scope=project
-  agent setup "Setup session" on main writes notes
+  agent setup "Setup session" on main
   agent work "Work session" on main loop until="every task done" max=20 budget=$50
-    readwrites notes
+  store notes "Plan and progress" type=files scope=project
+  tool files "Read, Write" side=write provider=builtin readwrites notes
   start -> setup
   setup =>>[context=brief] work
+  setup, work ~> files
   work -> end artifact "Finished project"
 ```
 
@@ -402,6 +419,6 @@ Spec and icons under CC BY 4.0, code under MIT. Semantic versions: v0.x may brea
 | Hook | Code the agent harness runs at a fixed point in an agent's life |
 | Key | The legend every AMN diagram carries, listing only the symbols it uses |
 | Side effect | Whether a tool only reads, writes, or does something that cannot be undone |
-| Store | Anything an agent reads from or writes to that outlives one call: memory, a knowledge base, a database, files |
+| Store | Data that outlives one call: memory, a knowledge base, a database, files. An agent is given it, or reaches it through a tool |
 | Tool provider | What a tool belongs to: the harness, an MCP server, an outside API, or your own code |
 | Untrusted | Text written by outsiders gets in here, so it may carry instructions meant to mislead the agent |

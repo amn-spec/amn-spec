@@ -1,0 +1,15 @@
+amn "Writing to a store"
+  models { model m "Model" }
+  start human "Ask" via chat
+  store given "Loaded at startup" type=memory
+  store notes "Notes" type=files
+  agent a "Writes directly" on m reads given
+    readwrites notes
+  agent b "Uses a tool" on m writes artifact:report
+  modelcall c "Summary" on m writes notes
+  tool save "Save notes" side=write provider=builtin readwrites notes
+  system crm "CRM"
+  tool find "Find customer" side=read provider=builtin system=crm
+  start -> a -> b -> c -> end returned
+  b ~> save
+  b ~> find

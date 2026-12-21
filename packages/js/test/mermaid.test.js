@@ -58,3 +58,9 @@ test('untrusted input, loop limits and context show in labels and the key', () =
   assert.match(out, /"brief only"/);
   assert.match(out, /⚠ before a name/);
 });
+
+test('any tool or MCP server that names a system is linked to it', () => {
+  const out = toMermaid(parse('amn\n  agent a "A"\n  system s "CRM"\n  tool t "Look up" side=read provider=builtin system=s\n  mcp x "X" system=s tools find(read)\n  a ~> t\n  a ~> x.find\n'));
+  assert.match(out, /^ {2}t --> s$/m);
+  assert.match(out, /^ {2}x --> s$/m);
+});

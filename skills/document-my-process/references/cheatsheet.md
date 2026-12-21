@@ -19,7 +19,7 @@ Every element: `id` (unique; letters, digits, `-`, `_`), `kind`, optional `label
 | Family | kind (text keyword) | Useful fields |
 | --- | --- | --- |
 | Actor | `agent`, `human` (role), `external-system` (`system`) | An agent you delegated to is just an `agent`; the delegate connector says who leads |
-| Capability | `tool` (**side**: read, write, irreversible; **provider**: builtin, mcp, api, custom; `server`; `system` for api; **type**: `code` for a shell or code interpreter, `computer` for browser or desktop control), `mcp-server` (`mcp`; transport: stdio for local, http for remote), `model-call` (`modelcall`) | MCP tools are `tool` elements with id `server.tool` and `server: "server"`. Every other tool needs a `provider`: `builtin` for your harness's own tools (Read, Write, Bash), `api` plus `system` naming an `external-system`, or `custom` |
+| Capability | `tool` (**side**: read, write, irreversible; **provider**: builtin, mcp, api, custom; `server`; `system`: the outside system it reaches, required for api; **type**: `code` for a shell or code interpreter, `computer` for browser or desktop control), `mcp-server` (`mcp`; transport: stdio for local, http for remote), `model-call` (`modelcall`) | MCP tools are `tool` elements with id `server.tool` and `server: "server"`. Every other tool needs a `provider`: `builtin` for your harness's own tools (Read, Write, Bash), `api` plus `system` naming an `external-system`, or `custom` |
 | Context | `prompt`, `skill`, `store` (scope: turn, session, user, project, shared; **type**: `memory` for your own notes and instruction files kept across sessions, `knowledge` for shared documents you search, `database`, `files`), `artifact` | Set `type` when you know it: memory, knowledge base, code-running and computer-use tools each get their own glyph |
 | Control | `decision`, `gate` (by: human (default), code, model; timeout), `hook` (**attachedTo**, event: session-start, user-prompt, pre-tool, post-tool, pre-response, stop, subagent-stop, pre-compact, notification; matcher; effect: block, modify, inject, allow, log) | Hooks are your harness's configured hook scripts; they are not in the flow, so give them no connectors |
 | Environment | `environment` (`env`: developer-machine, sandbox, vendor-hosted, self-hosted, client-device; trust: internal, third-party, untrusted; isolation, egress) | Text `env third-party { … }` for a place you do not control |
@@ -35,8 +35,10 @@ Every element: `id` (unique; letters, digits, `-`, `_`), `kind`, optional `label
 | `sequence` | `->` | flow node → flow node |
 | `delegate` | `=>`, `=>>` (no return), `=>[3]`, `=>[*, async, context=brief]` | agent or person → agent |
 | `invoke` | `~>` | actor, model call or gate → tool, MCP server or model call |
-| `read` | `..>` / `reads` | prompt, skill, store or artifact → actor |
-| `write`, `read-write` | `..>` / `writes`, `readwrites` | actor → store or artifact |
+| `read` | `..>` / `reads` | store or artifact → tool or MCP server; prompt, skill, store or artifact → actor (context it was given) |
+| `write`, `read-write` | `..>` / `writes`, `readwrites` | tool or MCP server → store or artifact; actor → artifact |
+
+An agent acts on the outside world only through tools; a direct line into an agent means context it was given.
 
 ## Run steps
 
@@ -51,14 +53,14 @@ amn "Title"
   env sandbox box "Sandbox" egress=allowlist {
     agent me "Agent" on main reads prompt:policy
     agent a "Helper A", b "Helper B" on main
-    tool read "Read" side=read provider=builtin
+    tool files "Read, Write" side=write provider=builtin readwrites store:notes
     hook fmt "Format on save" at me event=post-tool matcher=Write effect=modify
   }
   env third-party {
     mcp gh "Git host" transport=http tools open_pr(write)
   }
   start -> me
-  me ~> read
+  me ~> files
   me => a, b
   me -> gate ok "Person approves" -> me
   ok -> end failed "Stopped" : rejected
@@ -69,5 +71,5 @@ amn "Title"
 ## Lint rules
 
 Error: **invalid**: the document is malformed (unknown kind, missing reference, a connector between the wrong kinds).
-Warnings: **flow-complete** a start, an end, everything reachable · **gate-reject-path** a person's gate draws its rejected branch · **unguarded-write** a write or irreversible call into another environment has a gate or a blocking hook before it · **tool-side-effect** every tool states its side · **tool-provider** every tool says what provides it · **model-stated** everything that uses a model names it · **deterministic-no-model** hooks and code do not name a model · **loop-limit** loops have a stop condition or a limit.
+Warnings: **flow-complete** a start, an end, everything reachable · **gate-reject-path** a person's gate draws its rejected branch · **unguarded-write** a write or irreversible call into another environment has a gate or a blocking hook before it · **direct-store-write** an agent writes a store only through a tool · **tool-side-effect** every tool states its side · **tool-provider** every tool says what provides it · **model-stated** everything that uses a model names it · **deterministic-no-model** hooks and code do not name a model · **loop-limit** loops have a stop condition or a limit.
 Skill checks: **secret** secret-like strings (error) · **page-title** missing title · **inferred-irreversible** an inferred element makes an irreversible call · **run-size** over 200 steps · **step-summary** steps without a summary.

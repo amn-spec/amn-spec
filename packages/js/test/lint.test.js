@@ -77,6 +77,30 @@ describe('lint', () => {
     assert.deepEqual(unguardedWrites(model).map((x) => [x.from, x.to, x.side]), [['a', 'srv.send', 'write']]);
   });
 
+  test('tools and MCP servers reach stores, artifacts and systems', () => {
+    const head = `amn\n${M}\nstart api\nagent a "A" on m\nstart -> a -> end returned`;
+    assert.deepEqual(rules(`${head}\ntool t "T" side=read provider=builtin reads store:s\na ~> t`, true), []);
+    assert.deepEqual(rules(`${head}\ntool t "T" side=write provider=custom writes artifact:f readwrites store:s\na ~> t`, true), []);
+    assert.deepEqual(rules(`${head}\nmcp x "X" tools find(read), save(write) readwrites store:s\na ~> x`, true), []);
+    assert.deepEqual(rules(`${head}\nmcp x "X" tools find(read)\nstore s "S"\ns ..> x.find\na ~> x.find`, true), []);
+    assert.deepEqual(rules(`${head}\nsystem crm "CRM"\ntool t "T" side=read provider=builtin system=crm\na ~> t`, true), []);
+    assert.deepEqual(rules(`${head}\ntool t "T" side=read provider=builtin reads prompt:p\na ~> t`, true), ['invalid'], 'a prompt is given to an agent, not to a tool');
+    assert.deepEqual(rules(`${head}\ntool t "T" side=read provider=builtin reads skill:k\na ~> t`, true), ['invalid']);
+  });
+
+  test('direct-store-write: agents and model calls change a store only through a tool', () => {
+    const head = `amn\n${M}\nstart api\nagent a "A" on m\nstart -> a -> end returned`;
+    assert.deepEqual(rules(`${head}\na ..> store s "S"`), ['direct-store-write']);
+    assert.deepEqual(rules(`${head}\nagent b "B" on m readwrites store:s\na => b`), ['direct-store-write']);
+    assert.deepEqual(rules(`amn\n${M}\nstart api\nmodelcall c "C" on m writes store:s\nstart -> c -> end returned`), ['direct-store-write']);
+    assert.deepEqual(rules(`${head}\nstore s "S"\ns ..> a`), [], 'a direct read is context the agent was given');
+    assert.deepEqual(rules(`${head}\na ..> artifact f "F"`), [], 'an artifact is what the agent produces');
+    assert.deepEqual(rules(`${head}\nhuman h "Clerk" writes store:s`), [], 'a person needs no tool');
+    const f = lint(parse(`${head}\na ..> store s "S"`))[0];
+    assert.equal(f.severity, 'warning');
+    assert.equal(f.connector, 2);
+  });
+
   test('tool-side-effect and tool-provider', () => {
     assert.deepEqual(rules(`amn\n${M}\nstart api\nagent a "A" on m\nstart -> a -> end returned\ntool t "T" provider=builtin\na ~> t`), ['tool-side-effect']);
     const r = rules(`amn\n${M}\nstart api\nagent a "A" on m\nstart -> a -> end returned\ntool t "T" side=read\ntool b "B" side=read provider=builtin\ntool c "C" side=read provider=api\nsystem s "S"\ntool d "D" side=read provider=api system=s\nmcp x "X" tools y(read)\na ~> t\na ~> b\na ~> c\na ~> d\na ~> x.y`, true);
@@ -103,4 +127,4 @@ describe('lint', () => {
   });
 });
 
-const RULE_ORDER = ['invalid', 'flow-complete', 'gate-reject-path', 'unguarded-write', 'tool-side-effect', 'tool-provider', 'model-stated', 'deterministic-no-model', 'loop-limit'];
+const RULE_ORDER = ['invalid', 'flow-complete', 'gate-reject-path', 'unguarded-write', 'direct-store-write', 'tool-side-effect', 'tool-provider', 'model-stated', 'deterministic-no-model', 'loop-limit'];

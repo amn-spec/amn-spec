@@ -114,11 +114,11 @@ amn "Ask a person before an irreversible action"
 
 **6. Template: a team working from one shared list.** The lead writes tasks to a store. Three workers take tasks from it until none are left, and never message each other. ([text](examples/simple/6-team-on-a-shared-list.amn))
 
-<p align="center"><img alt="A team lead that writes tasks to a shared list and starts three workers that read and update it, drawn in AMN, with its key" src="examples/simple/6-team-on-a-shared-list.svg" width="80%"></p>
+<p align="center"><img alt="A team lead that writes tasks to a shared list and starts three workers that read and update it, all through one built-in tool, drawn in AMN, with its key" src="examples/simple/6-team-on-a-shared-list.svg" width="80%"></p>
 
 **7. Template: a long job, one session at a time.** For jobs that outlast one context window. A setup session writes a plan and hands over for good (`=>>`). Each work session starts fresh, reads the plan, does one piece and records its progress. ([text](examples/simple/7-long-job-across-sessions.amn))
 
-<p align="center"><img alt="A setup session that writes a plan to a store and hands over to repeated work sessions that read and update it, drawn in AMN, with its key" src="examples/simple/7-long-job-across-sessions.svg" width="80%"></p>
+<p align="center"><img alt="A setup session that writes a plan to a store and hands over to repeated work sessions that read and update it, both through a file tool, drawn in AMN, with its key" src="examples/simple/7-long-job-across-sessions.svg" width="80%"></p>
 
 </details>
 
@@ -156,6 +156,8 @@ Line style carries the relation and the arrowhead carries direction.
   </picture>
 </p>
 
+**Tool or direct line?** An agent acts on the outside world only through tools, built in or not. A direct line into an agent means context it was given, such as a prompt.
+
 **Delegate or handoff?** `=>` means the caller gets a result back. `=>>` means control leaves for good.
 
 ## Text syntax
@@ -169,19 +171,20 @@ Line style carries the relation and the arrowhead carries direction.
 | `..>` | read / write | | `end <outcome>` | returned, artifact, handoff, escalated, failed, silent |
 | `=>[3]` | fan out to three | | `gate … by=` | human (default), code, model |
 | `=>[context=brief]` | pass on only the task (or `full`) | | `untrusted=true` | outsiders' text gets in here |
-| `loop max=30 budget=$5` | repeat, up to these limits | | `reads`, `writes` | the stores and documents it uses |
+| `loop max=30 budget=$5` | repeat, up to these limits | | `reads`, `writes` | on a tool, the stores it reaches; on an agent, `reads` is context it was given |
 
 The text maps one-to-one onto a **JSON model**, the source of truth. Layout is optional: the renderer does it for you. Add `amn run` and `step` lines to record one execution, and the viewer replays it step by step. See the [grammar](spec/amn-spec-v0.2.md#text-syntax), the [JSON model](docs/model.md), and one example as [text](conformance/valid/01-support-agent.amn) and [JSON](conformance/valid/01-support-agent.json).
 
 ## The linter
 
-A malformed document is an error (`invalid`). Eight warnings flag diagrams that are valid but likely to mislead ([exact checks](docs/model.md#6-linter-rules-precisely)):
+A malformed document is an error (`invalid`). Nine warnings flag diagrams that are valid but likely to mislead ([exact checks](docs/model.md#6-linter-rules-precisely)):
 
 | Rule | Checks that |
 | --- | --- |
 | `flow-complete` | there is a start and an end, and every step can be reached |
 | `gate-reject-path` | a person's approval gate shows what happens on "no" |
 | `unguarded-write` | a write or irreversible call into another environment has a gate or blocking hook before it |
+| `direct-store-write` | an agent changes a store only by calling a tool |
 | `tool-side-effect` | every tool says whether it reads, writes or is irreversible |
 | `tool-provider` | every tool says what provides it: the harness, an MCP server, an API or your own code |
 | `model-stated` | everything that uses a model says which one |

@@ -41,12 +41,6 @@
       "in": "cloud"
     },
     {
-      "id": "spec",
-      "kind": "store",
-      "label": "spec",
-      "in": "cloud"
-    },
-    {
       "id": "pr",
       "kind": "artifact",
       "label": "pr",
@@ -87,6 +81,12 @@
       "in": "cloud",
       "side": "write",
       "provider": "builtin"
+    },
+    {
+      "id": "spec",
+      "kind": "store",
+      "label": "spec",
+      "in": "cloud"
     },
     {
       "id": "tests",
@@ -148,14 +148,14 @@
       "kind": "read"
     },
     {
-      "from": "spec",
-      "to": "lead",
-      "kind": "read"
-    },
-    {
       "from": "lead",
       "to": "pr",
       "kind": "write"
+    },
+    {
+      "from": "spec",
+      "to": "shell",
+      "kind": "read"
     },
     {
       "from": "start",

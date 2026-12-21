@@ -400,7 +400,7 @@ function buildGraph(model, vf) {
     edges.push({ idx, c, kind: k, from: a, to: b, label, context: c.kind === 'delegate' ? CONTEXT_WORD[c.context] || '' : '', card: c.count, risky: risky.has(idx) });
   }
   // Drawn-only lines that the model implies: a hook to the agent it is attached
-  // to, and an API tool to the system it calls. They carry no connector index.
+  // to, and a tool or MCP server to the system it reaches. They carry no connector index.
   let synth = 0;
   const linked = (a, b) => edges.some((e) => (e.from === a && e.to === b) || (e.from === b && e.to === a));
   for (const [id, n] of nodes) {
@@ -408,7 +408,7 @@ function buildGraph(model, vf) {
     let from = null, to = null, k = null;
     if (n.kind === 'hook' && typeof e.attachedTo === 'string' && shown.has(e.attachedTo)) {
       from = draw(e.attachedTo); to = id; k = 'attach';
-    } else if (n.kind === 'tool' && e.provider === 'api' && typeof e.system === 'string' && shown.has(e.system)) {
+    } else if ((n.kind === 'tool' || n.kind === 'mcp-server') && typeof e.system === 'string' && shown.has(e.system)) {
       from = id; to = draw(e.system); k = 'invoke';
     }
     if (!k || from === to || !nodes.has(from) || !nodes.has(to) || linked(from, to)) continue;
@@ -609,6 +609,7 @@ export function layout(model, opts = {}) {
     }
     // satellites
     const sat = new Map(); // item -> {main, side}
+    const tail = new Map(); // tool -> the one store, artifact or system only it reaches, stacked under it
     if (!contextView) {
       const flowTouch = new Set();
       for (const e of edges) {
@@ -623,9 +624,27 @@ export function layout(model, opts = {}) {
           external.set(it, (external.get(it) || 0) + 1);
         }
       }
+      // a tool that reaches exactly one thing nobody else touches carries it along as its tail
+      const linksOf = (id) => lev.filter((l) => l.a === id || l.b === id);
+      const isTool = (id) => nodes.has(id) && !flowTouch.has(id) && !external.get(id)
+        && (nodes.get(id).kind === 'tool' || nodes.get(id).kind === 'mcp-server');
+      const reached = new Map(); // tool -> its private targets
       for (const X of items) {
-        if (external.get(X)) continue;
-        const mine = lev.filter((l) => l.a === X || l.b === X);
+        if (!nodes.has(X) || flowTouch.has(X) || external.get(X)) continue;
+        if (!['store', 'artifact', 'external-system'].includes(nodes.get(X).kind)) continue;
+        const partners = new Set(linksOf(X).map((l) => (l.a === X ? l.b : l.a)));
+        const T = [...partners][0];
+        if (partners.size !== 1 || !isTool(T)) continue;
+        reached.set(T, [...(reached.get(T) || []), X]);
+      }
+      for (const [T, xs] of reached) {
+        const callers = new Set(linksOf(T).map((l) => (l.a === T ? l.b : l.a)).filter((id) => !xs.includes(id)));
+        if (xs.length === 1 && callers.size === 1 && linksOf(T).every((l) => l.a === xs[0] || l.b === xs[0] || (l.e.kind === 'invoke' && l.b === T))) tail.set(T, xs[0]);
+      }
+      const tails = new Set(tail.values());
+      for (const X of items) {
+        if (external.get(X) || tails.has(X)) continue;
+        const mine = linksOf(X).filter((l) => !tails.has(l.a) && !tails.has(l.b));
         if (!mine.length) continue;
         const partners = new Set(mine.map((l) => (l.a === X ? l.b : l.a)));
         if (partners.size !== 1) continue;
@@ -654,7 +673,18 @@ export function layout(model, opts = {}) {
         }
       }
       for (const [X, s] of [...sat]) if (sat.has(s.main)) sat.delete(X);
+      for (const [T, X] of [...tail]) {
+        if (sat.has(T) && sat.get(T).side === 'below') sat.set(X, { main: sat.get(T).main, side: 'tail' });
+        else { tail.delete(T); sat.delete(T); sat.set(X, { main: T, side: 'above' }); }
+      }
     }
+    /** Footprint of a satellite with its tail. */
+    const stack = (id) => {
+      const s = size.get(id);
+      if (!tail.has(id)) return s;
+      const t = size.get(tail.get(id));
+      return { w: Math.max(s.w, t.w), h: s.h + SAT_GAP_Y + t.h };
+    };
 
     // blocks
     const blocks = items.filter((id) => !sat.has(id));
@@ -667,7 +697,7 @@ export function layout(model, opts = {}) {
       // horizontal: main centre at 0
       const rowPlace = (row) => {
         if (!row.length) return { xs: [], w: 0, h: 0 };
-        const ws = row.map((id) => size.get(id).w);
+        const ws = row.map((id) => stack(id).w);
         // desired centre: mean x of partner anchors relative to main centre
         const desired = row.map((id, i) => {
           const xs = [];
@@ -695,25 +725,36 @@ export function layout(model, opts = {}) {
           let x = -total / 2;
           for (const i of idx) { xsRow[i] = x; x += ws[i] + SAT_GAP_X; }
         }
-        return { xs: xsRow, w: total, h: Math.max(...row.map((id) => size.get(id).h)) };
+        return { xs: xsRow, w: total, h: Math.max(...row.map((id) => stack(id).h)) };
       };
       const A = rowPlace(above), Bw = rowPlace(below);
       const gapA = above.length ? (containers.has(B) ? 30 : SAT_GAP_Y) : 0;
       const gapB = below.length ? SAT_GAP_Y : 0;
       const mainY = A.h + gapA;
       const lefts = [-ms.w / 2, ...A.xs, ...Bw.xs];
-      const rights = [ms.w / 2, ...A.xs.map((x, i) => x + size.get(above[i]).w), ...Bw.xs.map((x, i) => x + size.get(below[i]).w)];
+      const rights = [ms.w / 2, ...A.xs.map((x, i) => x + size.get(above[i]).w), ...Bw.xs.map((x, i) => x + stack(below[i]).w)];
       const minX = Math.min(...lefts), maxX = Math.max(...rights);
       const rel = new Map();
       rel.set(B, { x: -ms.w / 2 - minX, y: mainY });
       above.forEach((id, i) => rel.set(id, { x: A.xs[i] - minX, y: A.h - size.get(id).h }));
-      below.forEach((id, i) => rel.set(id, { x: Bw.xs[i] - minX, y: mainY + ms.h + gapB }));
+      below.forEach((id, i) => {
+        const x = Bw.xs[i] - minX, y = mainY + ms.h + gapB, w = stack(id).w;
+        rel.set(id, { x: x + (w - size.get(id).w) / 2, y });
+        const t = tail.get(id);
+        if (t !== undefined) rel.set(t, { x: x + (w - size.get(t).w) / 2, y: y + size.get(id).h + SAT_GAP_Y });
+      });
       const h = mainY + ms.h + (below.length ? gapB + Bw.h : 0);
       blk.set(B, { id: B, w: maxX - minX, h, rel, above, below, mainY });
     }
     // satellite edges are routed inside the block
     for (const l of lev) {
       if (blockOf.get(l.a) === blockOf.get(l.b)) {
+        const T = [l.a, l.b].find((id) => tail.has(id) && (tail.get(id) === l.a || tail.get(id) === l.b));
+        if (T !== undefined) {
+          satEdges.add(l.e);
+          satInfo.set(l.e, { side: 'below', main: T, sat: tail.get(T), slot: 0, of: 1 });
+          continue;
+        }
         const X = sat.has(l.a) ? l.a : l.b;
         const M = sat.has(l.a) ? l.b : l.a;
         if (nodes.has(X) && nodes.has(M) && nodes.has(l.e.from) && nodes.has(l.e.to) && !G.errorHost.has(l.e.from) && !G.errorHost.has(l.e.to)) {

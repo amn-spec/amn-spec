@@ -10,8 +10,9 @@ amn "Code review agent"
     gate scan "Injection + secret scan" by=code
     agent lead "Review lead" on large loop max=3 budget=$2
       reads prompt:sys, skill:checklist
-      readwrites store:conventions type=memory scope=project
     agent sec "Security", cor "Correctness", sty "Style + tests" on fast
+    tool remember "Memory tool" side=write provider=builtin
+      readwrites store:conventions type=memory scope=project
     tool adv "Advisory search" side=read provider=custom
     tool run "Run tests" side=read provider=builtin
     tool lint "Linter" side=read provider=builtin
@@ -22,6 +23,7 @@ amn "Code review agent"
   }
   pr, ask -> scan -> lead
   lead ~> gh.get_diff : fetch diff
+  lead ~> remember
   lead =>[context=brief] sec, cor, sty
   sec ~> adv
   cor ~> run

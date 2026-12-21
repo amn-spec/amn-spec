@@ -1,4 +1,4 @@
-"""Linter tests: the structural rule ``invalid`` and the eight named warnings."""
+"""Linter tests: the structural rule ``invalid`` and the nine named warnings."""
 
 import unittest
 
@@ -97,6 +97,27 @@ class Lint(unittest.TestCase):
                                "start -> a -> end returned\na ~> t"), [])
         model = parse(head + "\nstart -> a -> end returned\na ~> srv.send")
         self.assertEqual([(x["from"], x["to"], x["side"]) for x in unguarded_writes(model)], [("a", "srv.send", "write")])
+
+    def test_tools_reach_stores_artifacts_and_systems(self):
+        head = f'amn\n{M}\nstart api\nagent a "A" on m\nstart -> a -> end returned\n'
+        for ok in ('tool t "T" side=read provider=builtin reads store:s\na ~> t',
+                   'tool t "T" side=write provider=custom writes artifact:f readwrites store:s\na ~> t',
+                   'mcp x "X" tools find(read), save(write) readwrites store:s\na ~> x',
+                   'mcp x "X" tools find(read)\nstore s "S"\ns ..> x.find\na ~> x.find',
+                   'system crm "CRM"\ntool t "T" side=read provider=builtin system=crm\na ~> t'):
+            self.assertEqual(rules(head + ok, keep_provider=True), [], ok)
+        for given in ("prompt:p", "skill:k"):
+            self.assertEqual(rules(head + f'tool t "T" side=read provider=builtin reads {given}\na ~> t'), ["invalid"])
+
+    def test_direct_store_write(self):
+        head = f'amn\n{M}\nstart api\nagent a "A" on m\nstart -> a -> end returned\n'
+        self.assertEqual(rules(head + 'a ..> store s "S"'), ["direct-store-write"])
+        self.assertEqual(rules(head + 'agent b "B" on m readwrites store:s\na => b'), ["direct-store-write"])
+        self.assertEqual(rules(f'amn\n{M}\nstart api\nmodelcall c "C" on m writes store:s\nstart -> c -> end returned'),
+                         ["direct-store-write"])
+        self.assertEqual(rules(head + 'store s "S"\ns ..> a'), [])
+        self.assertEqual(rules(head + 'a ..> artifact f "F"'), [])
+        self.assertEqual(rules(head + 'human h "Clerk" writes store:s'), [])
 
     def test_tool_rules(self):
         self.assertEqual(rules(f'amn\n{M}\nstart api\nagent a "A" on m\nstart -> a -> end returned\n'

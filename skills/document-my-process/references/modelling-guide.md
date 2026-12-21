@@ -52,7 +52,12 @@ Hooks are not steps in the flow: give them no connectors. Other checks that the 
 
 ## 5. Context
 
-What shaped your answer: a `prompt` (by name only, never pasted), `store`s you read or wrote (`type=memory` for your own notes and instruction files, `type=knowledge` for shared documents you search, `database`, `files`; `scope`: turn, session, user, project or shared), `skill`s you loaded. Connect them with `read`, `write` or `read-write`.
+What shaped your answer: a `prompt` (by name only, never pasted), `store`s you read or wrote (`type=memory` for your own notes and instruction files, `type=knowledge` for shared documents you search, `database`, `files`; `scope`: turn, session, user, project or shared), `skill`s you loaded.
+
+- **Given to you** before you acted (system prompt, instruction files, memory loaded at startup): a `read` connector from it to you.
+- **Reached by you** during the work: call the tool (`invoke`), then connect the tool to the store with `read`, `write` or `read-write`. This includes your harness's own file and memory tools. For an outside system, set the tool's `system`.
+
+Never connect yourself to a store with `write`; the linter warns (`direct-store-write`).
 
 ## 6. A run
 

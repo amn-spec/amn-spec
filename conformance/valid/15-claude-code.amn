@@ -6,13 +6,12 @@ amn "Claude Code fixes a GitHub issue"
   start human "/fix-issue 1234" via cli
   env developer-machine laptop "Developer laptop" {
     agent claude "Claude Code" on opus loop until="issue fixed, tests pass"
-      readwrites store:memory type=memory scope=project
-      reads prompt:claudemd, skill:fixissue
+      reads prompt:claudemd, skill:fixissue, store:memory type=memory scope=project
     gate plan "Developer approves plan"
     agent explore "Explore subagent" on opus
     agent reviewer "Code reviewer subagent" on sonnet
     tool search "Read, Grep, Glob" side=read provider=builtin
-    tool edit "Edit, Write" side=write provider=builtin
+    tool edit "Edit, Write" side=write provider=builtin writes memory
     tool bash "Bash: tests, git" type=code side=write provider=builtin
     hook protect "Protect .env files" at claude event=pre-tool matcher="Edit|Write" effect=block
     hook format "Run formatter" at claude event=post-tool matcher="Edit|Write" effect=modify

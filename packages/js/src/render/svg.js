@@ -136,7 +136,7 @@ function drawEdgeText(e) {
   const first = e.points[0], next = e.points[1] || first;
   if (e.card != null && e.card !== '') {
     const hor = Math.abs(next[1] - first[1]) < 0.5;
-    const tx = hor ? first[0] + 14 * Math.sign(next[0] - first[0] || 1) : first[0] + 8;
+    const tx = hor ? first[0] + 8 * Math.sign(next[0] - first[0] || 1) : first[0] + 8;
     const ty = hor ? first[1] - 7 : first[1] + 18 * Math.sign(next[1] - first[1] || 1);
     s += `<text x="${f(tx)}" y="${f(ty)}" text-anchor="${hor && next[0] < first[0] ? 'end' : 'start'}" class="card">${esc(e.card === '*' ? '× each' : '×' + e.card)}</text>`;
   }

@@ -1,6 +1,6 @@
 // @ts-check
 /**
- * The AMN linter: one structural rule, `invalid` (an error), and eight named
+ * The AMN linter: one structural rule, `invalid` (an error), and nine named
  * warnings, exactly as docs/model.md section 5 defines them.
  *
  * @module lint
@@ -15,7 +15,7 @@ import {
 
 /**
  * @typedef {object} Finding
- * @property {string} rule  `invalid` or one of the eight warning names
+ * @property {string} rule  `invalid` or one of the nine warning names
  * @property {'error'|'warning'} severity
  * @property {string} message
  * @property {string} [element]  id of the element the finding is about
@@ -240,6 +240,10 @@ export function lint(model) {
 
   // -- invalid: connector endpoints -----------------------------------------------
   const isGate = (/** @type {string} */ id) => kind(id) === 'gate';
+  /** Tools and MCP servers reach stores and artifacts for the actor that calls them. @param {string} id */
+  const isTool = (id) => kind(id) === 'tool' || kind(id) === 'mcp-server';
+  /** @param {string} id */
+  const isData = (id) => kind(id) === 'store' || kind(id) === 'artifact';
   for (const { c, index } of conns) {
     const { from, to } = c;
     let ok = true;
@@ -254,12 +258,13 @@ export function lint(model) {
         expect = 'from an actor, model call or gate to a tool, MCP server or model call';
         break;
       case 'read':
-        ok = kindIn(from, CONTEXT_KINDS) && (kindIn(to, ACTOR_KINDS) || kindIn(to, REASONING_KINDS) || isGate(to));
-        expect = 'from a prompt, skill, store or artifact to an actor, model call or gate';
+        ok = (kindIn(from, CONTEXT_KINDS) && (kindIn(to, ACTOR_KINDS) || kindIn(to, REASONING_KINDS) || isGate(to)))
+          || (isData(from) && isTool(to));
+        expect = 'from a prompt, skill, store or artifact to an actor, model call or gate, or from a store or artifact to a tool or MCP server';
         break;
       case 'write': case 'read-write':
-        ok = (kindIn(from, ACTOR_KINDS) || kindIn(from, REASONING_KINDS)) && kindIn(to, CONTEXT_KINDS) && kind(to) !== 'prompt' && kind(to) !== 'skill';
-        expect = 'from an actor or model call to a store or artifact';
+        ok = (kindIn(from, ACTOR_KINDS) || kindIn(from, REASONING_KINDS) || isTool(from)) && isData(to);
+        expect = 'from an actor, model call, tool or MCP server to a store or artifact';
         break;
       default: break;
     }
@@ -325,6 +330,13 @@ export function lint(model) {
   for (const f of unguardedWrites(model)) {
     report('unguarded-write', `${f.side} call into ${label(f.to)} crosses into another environment with no gate before "${f.from}" and no blocking hook on it`,
       { connector: f.connector });
+  }
+
+  // -- direct-store-write -----------------------------------------------------------------
+  for (const { c, index } of conns) {
+    if ((c.kind !== 'write' && c.kind !== 'read-write') || !kindIn(c.from, REASONING_KINDS) || kind(c.to) !== 'store') continue;
+    report('direct-store-write', `${label(c.from)} writes straight to ${label(c.to)}; call a tool that writes it (tool <id> side=write … writes ${c.to})`,
+      { connector: index });
   }
 
   // -- tool-side-effect, tool-provider -------------------------------------------------

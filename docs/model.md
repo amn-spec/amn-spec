@@ -54,8 +54,8 @@ Any other attribute is kept as a plain field (`"isolation": "microVM"`).
 | Actor | `agent` | `agent` | `maxTurns` |
 | Actor | `human` | `human` | `role` |
 | Actor | `external-system` | `system` | `owner` |
-| Capability | `tool` | `tool` | `side`, `provider` (`builtin`, `mcp`, `api`, `custom`), `type` (`code`: runs code the model wrote; `computer`: drives a screen or browser; absent for any other tool), `server` (id of the MCP server that exposes it), `system` (id of the `external-system` an `api` tool calls) |
-| Capability | `mcp-server` | `mcp` | `transport` (`stdio` for a local process; `http`, `sse` or `streamable-http` for a remote server), `host` |
+| Capability | `tool` | `tool` | `side`, `provider` (`builtin`, `mcp`, `api`, `custom`), `type` (`code`: runs code the model wrote; `computer`: drives a screen or browser; absent for any other tool), `server` (id of the MCP server that exposes it), `system` (id of the `external-system` the tool reaches; required for `api`) |
+| Capability | `mcp-server` | `mcp` | `transport` (`stdio` for a local process; `http`, `sse` or `streamable-http` for a remote server), `host`, `system` (id of the `external-system` the server fronts) |
 | Capability | `model-call` | `modelcall` | `purpose` |
 | Context | `prompt` | `prompt` | `version`, `source` |
 | Context | `skill` | `skill` | `trigger` |
@@ -84,6 +84,8 @@ Hook `effect` values: `block`, `modify`, `inject`, `allow`, `log`.
 | `provider: "api"`, `system: "<id>"` | Calls an outside API, the `external-system` named by `system` | sub-label `API`, plus a line from the tool to the system |
 | `provider: "custom"` | A function in the team's own code | sub-label `own code` |
 
+**What a tool reaches.** An agent acts on the outside world only through tools; a direct line to an agent is context it was given. A tool or MCP server of any provider names the store or artifact it uses with a `read`, `write` or `read-write` connector, and the outside system it uses with `system`, which renderers draw as a line. A tool that reaches nothing names nothing.
+
 **Hooks.** A hook is deterministic code that the harness runs at a fixed point in an agent's lifecycle, for example a script that blocks `git push --force` before any Bash call. It is not a step in the flow: renderers hang it under the agent named by `attachedTo`. Its `effect` says what it can do to the run: `block` it, `modify` the input or output, `inject` context, `allow` without asking, or `log`.
 
 **Gates.** A gate stops the flow until something says yes. `by` says who decides: a person (an approval), plain code (a policy or secret check, so the gate is deterministic) or a model (a model check, which names its model with `on`).
@@ -103,9 +105,9 @@ Hook `effect` values: `block`, `modify`, `inject`, `allow`, `log`.
 | `sequence` | `->` | flow node → flow node |
 | `delegate` | `=>` (returns), `=>>` (does not return) | agent or person → agent |
 | `invoke` | `~>` | actor, model call or gate → tool, MCP server or model call |
-| `read` | `..>` from a context element, or `reads` | prompt, skill, store or artifact → actor, model call or gate |
-| `write` | `..>` into a context element, or `writes` | actor or model call → store or artifact |
-| `read-write` | `readwrites` | actor or model call → store or artifact, both ways |
+| `read` | `..>` from a context element, or `reads` | prompt, skill, store or artifact → actor, model call or gate (context it was given); store or artifact → tool or MCP server (data it reads) |
+| `write` | `..>` into a context element, or `writes` | tool, MCP server, actor or model call → store or artifact (an agent or model call writing to a store gets a `direct-store-write` warning) |
+| `read-write` | `readwrites` | the same, both ways |
 
 Optional connector fields: `id`, `label`, `inferred`. On `delegate` only: `returns` (`false` when the caller hands the work over for good, a handoff; absent means it waits for the result), `count` (a whole number from 1, or `"*"` for "as many as needed"), `async` (`true` when the caller does not wait), `context` (`full` when the agent starts with everything the caller has seen, `brief` when it starts fresh with only the task it is given; absent means not stated).
 
@@ -204,7 +206,7 @@ Printers produce canonical text that parses back to an equal model (except key o
 
 ## 6. Linter rules, precisely
 
-There is one error rule, `invalid`, and eight named warnings. A finding is `{ "rule": "unguarded-write", "severity": "warning", "message": "…", "connector": 3 }`, with `"element": "id"` for an element finding, `"connector": index` for a connector, `"step": index` for a run step, and none of these for the whole document. Indexes count from 0.
+There is one error rule, `invalid`, and nine named warnings. A finding is `{ "rule": "unguarded-write", "severity": "warning", "message": "…", "connector": 3 }`, with `"element": "id"` for an element finding, `"connector": index` for a connector, `"step": index` for a run step, and none of these for the whole document. Indexes count from 0.
 
 Terms used below:
 
@@ -222,6 +224,7 @@ Terms used below:
 | `flow-complete` | warning | There is at least one `start` and one `end`, and every flow node is reachable from a start along flow connectors. A human or external system with no flow connectors is exempt (it is called, not stepped through). |
 | `gate-reject-path` | warning | A gate decided by a person (`by` absent or `human`) has an approved branch and a rejected branch among its outgoing `sequence` connectors, and a timed-out branch when it has `timeout`. Labels match case-insensitively: containing `approv` → approved; `reject`, `declin` or `deny` → rejected; `time` → timed out. If exactly one outgoing connector has no label, it counts as approved. |
 | `unguarded-write` | warning | An `invoke` whose target side is `write` or `irreversible` and that crosses an environment edge, where no gate reaches the caller along flow connectors (walking backwards any distance; a caller that is itself a gate counts) and no hook with `effect` `block` or `modify` is attached to the caller. |
+| `direct-store-write` | warning | A `write` or `read-write` connector goes from an `agent` or `model-call` to a `store`. Call a tool that writes the store instead. |
 | `tool-side-effect` | warning | A `tool` has no `side`. |
 | `tool-provider` | warning | A `tool` without `server` does not say what provides it: `provider` `builtin` or `custom` passes; `api` needs `system` naming an existing element; `mcp` without `server` warns; no `provider` warns. |
 | `model-stated` | warning | A reasoning element that is not deterministic has no `model` and no `badge`. |

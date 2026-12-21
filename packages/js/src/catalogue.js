@@ -168,8 +168,8 @@ export const STEP_STATUSES = ['ok', 'error', 'retried', 'skipped'];
 
 /** The lint rules, in report order. `invalid` is the only error. */
 export const RULES = [
-  'invalid', 'flow-complete', 'gate-reject-path', 'unguarded-write', 'tool-side-effect',
-  'tool-provider', 'model-stated', 'deterministic-no-model', 'loop-limit',
+  'invalid', 'flow-complete', 'gate-reject-path', 'unguarded-write', 'direct-store-write',
+  'tool-side-effect', 'tool-provider', 'model-stated', 'deterministic-no-model', 'loop-limit',
 ];
 
 // ---------------------------------------------------------------------------

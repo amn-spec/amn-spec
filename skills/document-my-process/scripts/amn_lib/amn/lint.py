@@ -1,4 +1,4 @@
-"""Linter: one structural rule, ``invalid`` (an error), and eight named warnings,
+"""Linter: one structural rule, ``invalid`` (an error), and nine named warnings,
 exactly as ``docs/model.md`` defines them. Mirrors ``packages/js/src/lint.js``.
 
 ``lint(model)`` returns findings::
@@ -362,6 +362,13 @@ def lint(model: Any) -> List[Finding]:
     def is_gate(id_: str) -> bool:
         return kind(id_) == "gate"
 
+    def is_tool(id_: str) -> bool:
+        """Tools and MCP servers reach stores and artifacts for the actor that calls them."""
+        return kind(id_) in ("tool", "mcp-server")
+
+    def is_data(id_: str) -> bool:
+        return kind(id_) in ("store", "artifact")
+
     for index, c in conns:
         frm, to, ck = c["from"], c["to"], c["kind"]
         ok, expect = True, ""
@@ -373,13 +380,14 @@ def lint(model: Any) -> List[Finding]:
                 and kind_in(to, cat.CAPABILITY_KINDS)
             expect = "from an actor, model call or gate to a tool, MCP server or model call"
         elif ck == "read":
-            ok = kind_in(frm, cat.CONTEXT_KINDS) and (
-                kind_in(to, cat.ACTOR_KINDS) or kind_in(to, cat.REASONING_KINDS) or is_gate(to))
-            expect = "from a prompt, skill, store or artifact to an actor, model call or gate"
+            ok = (kind_in(frm, cat.CONTEXT_KINDS) and (
+                kind_in(to, cat.ACTOR_KINDS) or kind_in(to, cat.REASONING_KINDS) or is_gate(to))) \
+                or (is_data(frm) and is_tool(to))
+            expect = ("from a prompt, skill, store or artifact to an actor, model call or gate, "
+                      "or from a store or artifact to a tool or MCP server")
         elif ck in ("write", "read-write"):
-            ok = (kind_in(frm, cat.ACTOR_KINDS) or kind_in(frm, cat.REASONING_KINDS)) \
-                and kind_in(to, cat.CONTEXT_KINDS) and kind(to) not in ("prompt", "skill")
-            expect = "from an actor or model call to a store or artifact"
+            ok = (kind_in(frm, cat.ACTOR_KINDS) or kind_in(frm, cat.REASONING_KINDS) or is_tool(frm)) and is_data(to)
+            expect = "from an actor, model call, tool or MCP server to a store or artifact"
         if not ok:
             bad(f"{ck} connector goes from {label(frm)} to {label(to)}; it must go {expect}", connector=index)
 
@@ -447,6 +455,15 @@ def lint(model: Any) -> List[Finding]:
         report("unguarded-write",
                f'{f["side"]} call into {label(f["to"])} crosses into another environment with no gate before '
                f'"{f["from"]}" and no blocking hook on it', connector=f["connector"])
+
+    # -- direct-store-write -------------------------------------------------------------
+    for index, c in conns:
+        if c["kind"] not in ("write", "read-write") or not kind_in(c["from"], cat.REASONING_KINDS) \
+                or kind(c["to"]) != "store":
+            continue
+        report("direct-store-write",
+               f'{label(c["from"])} writes straight to {label(c["to"])}; call a tool that writes it '
+               f'(tool <id> side=write … writes {c["to"]})', connector=index)
 
     # -- tool-side-effect, tool-provider ------------------------------------------------
     for id_ in ids:

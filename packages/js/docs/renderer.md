@@ -28,7 +28,8 @@ inside are dropped.
 3. **Satellites.** Within a level, a context element (prompt, skill,
    store or artifact) linked to exactly one sibling by read/write connectors is
    placed above it; a
-   capability invoked by exactly one sibling actor is placed below it. A child
+   capability invoked by exactly one sibling actor is placed below it. A store,
+   artifact or system that only that tool reaches is stacked under the tool. A child
    container whose only links are non-flow links to one sibling is placed
    above that sibling. The main item and its satellites form one block.
 4. **Ranking.** Blocks are ranked by longest path over flow connectors

@@ -1,0 +1,12 @@
+[
+  {
+    "rule": "direct-store-write",
+    "severity": "warning",
+    "connector": 1
+  },
+  {
+    "rule": "direct-store-write",
+    "severity": "warning",
+    "connector": 3
+  }
+]

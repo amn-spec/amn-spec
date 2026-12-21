@@ -46,10 +46,12 @@ The support agent from [`conformance/valid/01-support-agent.amn`](../conformance
 title: Support agent
 ---
 flowchart LR
+  %% Made with AMN (Agent Modelling Notation): https://amn-three.vercel.app
   start(("⚠ Customer writes<br/>person"))
   subgraph host["Support platform · vendor-hosted"]
     support("Support agent<br/>on General")
     support_policy>"support-policy"]
+    history{{"Look up, add notes<br/>own code · writes"}}
     customer_history[("customer-history")]
   end
   subgraph third_party["🔒 third-party"]
@@ -63,8 +65,9 @@ flowchart LR
     main[/"General model"/]
   end
   support_policy -.-> support
-  support <-.-> customer_history
+  history <-.-> customer_history
   start --> support
+  support --> history
   support -->|"lookup_order"| orders
   support --> refund_ok
   refund_ok --> support
@@ -78,26 +81,29 @@ flowchart LR
     amn_key_1(("Start event"))
     amn_key_2("Agent")
     amn_key_3>"Prompt"]
-    amn_key_4[("Store")]
-    amn_key_5{{"MCP server"}}
-    amn_key_6[/"Gate: must pass to go on"\]
-    amn_key_7((("End event")))
+    amn_key_4{{"Tool"}}
+    amn_key_5[("Store")]
+    amn_key_6{{"MCP server"}}
+    amn_key_7[/"Gate: must pass to go on"\]
+    amn_key_8((("End event")))
     amn_key_lines["Box with thick border: where it runs<br/>Box with 🔒 and dash-dot border: someone else's system<br/>dotted: reads<br/>dotted both ways: reads and writes<br/>solid arrow: then<br/>thin arrow: calls<br/>⚠ before a name: untrusted text gets in here<br/>Tool labels say who provides it: built-in (agent harness), MCP (local or remote), API, own code"]
-    amn_key_0 ~~~ amn_key_1 ~~~ amn_key_2 ~~~ amn_key_3 ~~~ amn_key_4 ~~~ amn_key_5 ~~~ amn_key_6 ~~~ amn_key_7 ~~~ amn_key_lines
+    amn_key_0 ~~~ amn_key_1 ~~~ amn_key_2 ~~~ amn_key_3 ~~~ amn_key_4 ~~~ amn_key_5 ~~~ amn_key_6 ~~~ amn_key_7 ~~~ amn_key_8 ~~~ amn_key_lines
   end
   class amn_key_0 model
   class amn_key_1 start
   class amn_key_2 actor
   class amn_key_3 context
-  class amn_key_4 context
-  class amn_key_5 capability
-  class amn_key_6 control
-  class amn_key_7 finish
+  class amn_key_4 capability
+  class amn_key_5 context
+  class amn_key_6 capability
+  class amn_key_7 control
+  class amn_key_8 finish
   style amn_key_lines fill:none,stroke:none,text-align:left
   linkStyle 0 stroke-dasharray:2 3
   linkStyle 1 stroke-dasharray:2 3
   linkStyle 3 stroke-width:1px
-  linkStyle 6 stroke-width:1px
+  linkStyle 4 stroke-width:1px
+  linkStyle 7 stroke-width:1px
   style host fill:none,stroke:#111,stroke-width:3px
   style third_party fill:none,stroke:#111,stroke-dasharray:8 3 2 3
   style amn_model_layer fill:#f4f4f4,stroke:#bbb,stroke-dasharray:2 3
@@ -116,7 +122,7 @@ flowchart LR
   class start start
   class support actor
   class support_policy,customer_history context
-  class orders capability
+  class history,orders capability
   class refund_ok control
   class end_escalated,end_returned,end_escalated_2 finish
 ```

@@ -324,12 +324,12 @@ export function toMermaid(model, options = {}) {
     else if (c.kind === 'invoke') styles.push(`  linkStyle ${index} stroke-width:1px`);
     index++;
   }
-  // Lines the model implies: hooks to what they attach to, API tools to their system.
+  // Lines the model implies: hooks to what they attach to, tools and MCP servers to their system.
   for (const el of elements) {
     const kind = effectiveKind(el);
     let from = null, to = null, k = null;
     if (kind === 'hook' && byId.has(el.attachedTo)) { from = alias.get(el.attachedTo) ?? el.attachedTo; to = el.id; k = 'attach'; }
-    else if (kind === 'tool' && el.provider === 'api' && byId.has(el.system)) { from = el.id; to = el.system; k = 'invoke'; }
+    else if ((kind === 'tool' || kind === 'mcp-server') && byId.has(el.system)) { from = el.id; to = el.system; k = 'invoke'; }
     if (!k || hidden.has(from) || hidden.has(to) || !visited.has(from) || !visited.has(to)) continue;
     if (connectors.some((c) => (c.from === from && c.to === to) || (c.from === to && c.to === from))) continue;
     const [arrow, prefix, dash] = EDGE[k];

@@ -18,7 +18,8 @@ const REALISTIC = [
     slug: 'learn-instructions-and-memory', h: 'Give it instructions and a memory',
     p: [
       '<code>reads prompt:support-policy</code> adds the written instructions the agent follows, drawn as a page.',
-      '<code>readwrites store:customer-history</code> adds a <strong>store</strong>, drawn as a cylinder: data the agent can look up and add to. <code>scope=user</code> gives each customer their own.',
+      '<code>readwrites store:customer-history</code> adds a <strong>store</strong>, drawn as a cylinder: data that is kept. <code>scope=user</code> gives each customer their own.',
+      'The agent reaches the store through a tool, <code>history</code>. A direct line into an agent, like the one from the policy, means something it was given.',
     ],
   },
   {
@@ -44,8 +45,8 @@ const TOUR = [
     ['start human "/fix-issue 1234" via cli']],
   ['See where things run', 'Almost everything runs on the developer\'s laptop. GitHub is outside, with a warning triangle because anyone can write an issue.',
     ['env developer-machine laptop "Developer laptop" {', 'mcp github "GitHub MCP" transport=http untrusted=true tools issue_read(read), create_pull_request(write)']],
-  ['Find the main agent', 'Claude Code reads its instructions (<code>CLAUDE.md</code>) and keeps a memory. A <strong>skill</strong> is a packaged set of instructions for one kind of job. The round arrow is a <strong>loop</strong>: it keeps going until the issue is fixed and the tests pass.',
-    ['agent claude "Claude Code" on opus loop until="issue fixed, tests pass"', 'reads prompt:claudemd, skill:fixissue']],
+  ['Find the main agent', 'Claude Code reads its instructions (<code>CLAUDE.md</code>) and its memory when it starts, and saves to that memory with its Edit and Write tools. A <strong>skill</strong> is a packaged set of instructions for one kind of job. The round arrow is a <strong>loop</strong>: it keeps going until the issue is fixed and the tests pass.',
+    ['agent claude "Claude Code" on opus loop until="issue fixed, tests pass"', 'reads prompt:claudemd, skill:fixissue, store:memory type=memory scope=project']],
   ['Follow the work it hands out', '<code>=&gt;</code> means <strong>delegates</strong>: it gives a task to another agent and waits for the result. Those agents have dashed borders. <code>context=brief</code> means they see only their task, not the whole conversation.',
     ['claude =>[context=brief] explore : find the cause', 'claude =>[context=brief] reviewer : review the diff']],
   ['Spot the automatic checks', 'A <strong>hook</strong> is a script that always runs at a set moment, such as just before a file is edited. The black square means plain code, not a model, so it does the same thing every time.',
@@ -83,14 +84,14 @@ const NOTES = {
     h: 'Template: a team on one shared list',
     p: [
       'The lead writes tasks to a shared <strong>store</strong> and starts three workers with <code>=&gt;[3, async, context=brief]</code>. Each worker takes tasks from the store until none are left.',
-      'Workers never message each other, so the store is the one place to look.',
+      'Workers never message each other, so the store is the one place to look. Everyone reaches it through the same built-in tool.',
     ],
   },
   'long-job-across-sessions': {
     h: 'Template: a long job across sessions',
     p: [
       'For jobs that outlast one context window. A setup session writes a plan and hands over for good with <code>=&gt;&gt;</code>.',
-      'Each work session starts fresh, reads the plan, does one piece and records its progress.',
+      'Each work session starts fresh, reads the plan, does one piece and records its progress, using its file tools.',
     ],
   },
   'evaluator-loop': {
