@@ -141,6 +141,15 @@
             }
           }
         },
+        "maxTurns": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "On an agent: the most turns it may take. On an environment: the most for everything inside, added together"
+        },
+        "budget": {
+          "type": "string",
+          "description": "On an agent or environment: a spend cap with its unit, such as \"$5\" or \"200k tokens\""
+        },
         "deterministic": {
           "type": "boolean",
           "description": "Plain code, not a model. On an environment: plain code runs the steps inside, in arrow order"

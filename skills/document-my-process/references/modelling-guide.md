@@ -37,7 +37,7 @@ Give every tool a `side`: `read`, `write` or `irreversible` (cannot be undone: p
 
 Mark every place outsiders' text reached you with `untrusted: true`: web search and fetch, a browser, an inbox, public issues, uploaded files. Leave it off your user's own messages and your team's own files.
 
-If you worked under limits you can see, put them on your `loop`: `max` for rounds or turns, `budget` for a spend cap with its unit (`"$5"`).
+If you worked under limits you can see, state them. On a `loop`, use `max` for rounds and `budget` for a spend cap with its unit (`"$5"`). On any other agent, use `maxTurns` and `budget` (`"200k tokens"`). For a cap on the whole run, put them on the `environment` around it. Do not guess a cap.
 
 ## 4. Hooks and deterministic checks
 

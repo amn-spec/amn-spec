@@ -300,3 +300,20 @@ test('a box marked deterministic carries the square and its own key line', () =>
   assert.match(marked, /Code runs the steps inside/);
   assert.doesNotMatch(box(''), /amn-det"|Code runs the steps inside/);
 });
+
+test('turn and spend caps are written on any agent, loop or not', () => {
+  const sub = (attrs) => layout(parse(`amn\n  agent a "A" ${attrs}\n`)).nodes.a.m.sub.join(' ');
+  assert.equal(sub('max-turns=20 budget="200k tokens"'), 'max 20 turns · 200k tokens');
+  assert.equal(sub('max-turns=1'), 'max 1 turn');
+  assert.equal(sub('budget=$5'), 'max $5');
+  assert.equal(sub(''), '');
+  const both = render(parse('amn\n  agent a "A" max-turns=20 loop max=3 budget=$2\n'));
+  assert.match(both, />max 20 turns</);
+  assert.match(both, />max 3 · \$2</);
+});
+
+test('a cap on a box covers everything that runs inside it', () => {
+  const svg = render(parse('amn\n  env self-hosted d "Driver" isolation=container max-turns=120 budget=$10 {\n    agent a "A"\n  }\n'));
+  checkXml(svg);
+  assert.match(svg, />container · max 120 turns · \$10 in total</);
+});

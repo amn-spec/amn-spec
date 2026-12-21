@@ -20,7 +20,7 @@
  * dotted, and invoke is thin.
  */
 
-import { AMN_NAME, SITE_URL, effectiveKind, familyOf, CONTAINER_KINDS, modelsOf, isDeterministic, gateBy } from './catalogue.js';
+import { AMN_NAME, SITE_URL, effectiveKind, familyOf, CONTAINER_KINDS, modelsOf, isDeterministic, gateBy, capText } from './catalogue.js';
 
 /** @typedef {{ direction?: 'LR'|'TB', modelLayer?: boolean, legend?: boolean }} MermaidOptions */
 
@@ -121,6 +121,7 @@ function nodeText(el, toolsByServer, byId) {
   } else if (kind === 'gate') {
     label = `${label}<br/>${GATE_WORD[gateBy(el)]}`;
   }
+  if (kind === 'agent' && capText(el)) label = `${label}<br/>${capText(el)}`;
   if (el.loop && typeof el.loop === 'object') {
     const l = el.loop;
     const limits = [l.max !== undefined ? `max ${l.max}` : '', l.budget !== undefined ? l.budget : ''].filter(Boolean);
@@ -175,7 +176,8 @@ const outside = (el) => el.trust === 'third-party' || el.trust === 'untrusted';
 function containerTitle(el) {
   const name = el.label ?? el.id;
   const kind = el.env ?? (outside(el) ? '' : 'environment');
-  return `${isDeterministic(el) ? '■ ' : ''}${outside(el) ? '🔒 ' : ''}${name}${kind && kind !== name ? ` · ${kind}` : ''}`;
+  const cap = capText(el);
+  return `${isDeterministic(el) ? '■ ' : ''}${outside(el) ? '🔒 ' : ''}${name}${kind && kind !== name ? ` · ${kind}` : ''}${cap ? ` · ${cap}` : ''}`;
 }
 
 const KEY_NAME = {

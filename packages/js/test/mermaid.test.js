@@ -77,3 +77,9 @@ test('a box marked deterministic shows the square on its title and in the key', 
   assert.match(out, /■ on a box: plain code runs the steps inside/);
   assert.doesNotMatch(out, /■ before a name/);
 });
+
+test('turn and spend caps show on an agent and on a box title', () => {
+  const out = toMermaid(parse('amn\n  env self-hosted d "Driver" budget=$10 {\n    agent a "A" max-turns=20 budget="200k tokens"\n  }\n'));
+  assert.match(out, /A<br\/>max 20 turns · 200k tokens/);
+  assert.match(out, /Driver · self-hosted · max \$10 in total/);
+});

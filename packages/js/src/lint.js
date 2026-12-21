@@ -10,7 +10,7 @@ import {
   TOOL_PROVIDERS, AMN_VERSION, CORE_KINDS, CONNECTOR_KINDS, ACTOR_KINDS, REASONING_KINDS,
   CAPABILITY_KINDS, CONTEXT_KINDS, CONTAINER_KINDS, FLOW_KINDS, FLOW_CONNECTORS,
   START_TRIGGERS, END_OUTCOMES, ENV_KINDS, EGRESS, TRUST_LEVELS, STORE_SCOPES, STORE_TYPES, TOOL_TYPES, GATE_BY,
-  CONTEXT_MODES, UNTRUSTED_KINDS, SIDES, SIDE_RANK, STEP_STATUSES, KIND_TO_ARROW, RULES, modelsOf, isDeterministic, gateBy,
+  CONTEXT_MODES, UNTRUSTED_KINDS, CAP_KINDS, SIDES, SIDE_RANK, STEP_STATUSES, KIND_TO_ARROW, RULES, modelsOf, isDeterministic, gateBy,
 } from './catalogue.js';
 
 /**
@@ -147,6 +147,13 @@ export function lint(model) {
       else {
         if (el.loop.max !== undefined && typeof el.loop.max !== 'number') bad('"loop.max" must be a number', { element: i });
         if (el.loop.budget !== undefined && typeof el.loop.budget !== 'string') bad('"loop.budget" must be text with its unit, such as "$5"', { element: i });
+      }
+    }
+    if (el.maxTurns !== undefined || el.budget !== undefined) {
+      if (CORE_KINDS.includes(el.kind) && !CAP_KINDS.has(el.kind)) bad('"maxTurns" and "budget" belong on an agent or an environment', { element: i });
+      else {
+        if (el.maxTurns !== undefined && !(Number.isInteger(el.maxTurns) && el.maxTurns >= 1)) bad('"maxTurns" must be a whole number from 1', { element: i });
+        if (el.budget !== undefined && typeof el.budget !== 'string') bad('"budget" must be text with its unit, such as "$5" or "200k tokens"', { element: i });
       }
     }
     if (el.side !== undefined) checkEnum(el, i, 'side', SIDES);

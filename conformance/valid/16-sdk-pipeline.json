@@ -26,42 +26,53 @@
       "kind": "environment",
       "label": "Python driver: run_pipeline.py",
       "env": "self-hosted",
-      "deterministic": true
+      "deterministic": true,
+      "budget": "$10"
     },
     {
       "id": "plan",
       "kind": "agent",
       "label": "1 Plan",
       "in": "driver",
-      "model": "opus"
+      "model": "opus",
+      "maxTurns": 5,
+      "budget": "50k tokens"
     },
     {
       "id": "research",
       "kind": "agent",
       "label": "2 Research",
       "in": "driver",
-      "model": "sonnet"
+      "model": "sonnet",
+      "maxTurns": 40,
+      "budget": "400k tokens"
     },
     {
       "id": "analyse",
       "kind": "agent",
       "label": "3 Analyse",
       "in": "driver",
-      "model": "opus"
+      "model": "opus",
+      "maxTurns": 15,
+      "budget": "200k tokens"
     },
     {
       "id": "draft",
       "kind": "agent",
       "label": "4 Draft",
       "in": "driver",
-      "model": "opus"
+      "model": "opus",
+      "maxTurns": 10,
+      "budget": "150k tokens"
     },
     {
       "id": "check",
       "kind": "agent",
       "label": "5 Fact-check",
       "in": "driver",
-      "model": "sonnet"
+      "model": "sonnet",
+      "maxTurns": 30,
+      "budget": "300k tokens"
     },
     {
       "id": "ok",
@@ -75,7 +86,9 @@
       "kind": "agent",
       "label": "6 Edit",
       "in": "driver",
-      "model": "opus"
+      "model": "opus",
+      "maxTurns": 10,
+      "budget": "100k tokens"
     },
     {
       "id": "web",

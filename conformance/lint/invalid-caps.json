@@ -1,0 +1,21 @@
+{
+  "amn": "0.2",
+  "meta": { "title": "Turn and spend caps of the wrong type or in the wrong place" },
+  "elements": [
+    { "id": "m", "kind": "model", "label": "Model" },
+    { "id": "start", "kind": "start", "trigger": "api" },
+    { "id": "box", "kind": "environment", "env": "sandbox", "maxTurns": 2.5 },
+    { "id": "ok", "kind": "agent", "label": "Good caps", "model": "m", "in": "box", "maxTurns": 20, "budget": "200k tokens" },
+    { "id": "turns", "kind": "agent", "label": "No turns", "model": "m", "in": "box", "maxTurns": 0 },
+    { "id": "spend", "kind": "agent", "label": "Budget has no unit", "model": "m", "in": "box", "budget": 5 },
+    { "id": "t", "kind": "tool", "label": "Tool", "side": "read", "provider": "builtin", "budget": "$1" },
+    { "id": "end-returned", "kind": "end", "outcome": "returned" }
+  ],
+  "connectors": [
+    { "from": "start", "to": "ok", "kind": "sequence" },
+    { "from": "ok", "to": "turns", "kind": "sequence" },
+    { "from": "turns", "to": "spend", "kind": "sequence" },
+    { "from": "ok", "to": "t", "kind": "invoke" },
+    { "from": "spend", "to": "end-returned", "kind": "sequence" }
+  ]
+}

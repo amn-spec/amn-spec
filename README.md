@@ -172,6 +172,7 @@ Line style carries the relation and the arrowhead carries direction.
 | `=>[3]` | fan out to three | | `gate … by=` | human (default), code, model |
 | `=>[context=brief]` | pass on only the task (or `full`) | | `untrusted=true` | outsiders' text gets in here |
 | `loop max=30 budget=$5` | repeat, up to these limits | | `reads`, `writes` | on a tool, the stores it reaches; on an agent, `reads` is context it was given |
+| `max-turns=20 budget="200k tokens"` | caps on an agent, or on a box for all inside | | | |
 
 The text maps one-to-one onto a **JSON model**, the source of truth. Layout is optional: the renderer does it for you. Add `amn run` and `step` lines to record one execution, and the viewer replays it step by step. See the [grammar](spec/amn-spec-v0.2.md#text-syntax), the [JSON model](docs/model.md), and one example as [text](conformance/valid/01-support-agent.amn) and [JSON](conformance/valid/01-support-agent.json).
 

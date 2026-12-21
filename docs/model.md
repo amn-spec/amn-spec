@@ -39,6 +39,7 @@ Every element has `id` (unique; a letter, then letters, digits, `-` or `_`, with
 | `model` | The model the element uses: one model id, or a list (first is the main one, the rest are fallbacks). Text: `on m1, m2` |
 | `badge` | Short text for the top-right badge (by default the name of the model in `model`) |
 | `loop` | `{ "until": "…", "max": n, "budget": "$5" }`: the element repeats. `max` is a number of rounds; `budget` is text with its unit (`"$5"`, `"200k tokens"`). Renderers write `max` and `budget` on the loop badge |
+| `maxTurns`, `budget` | Caps, only on `agent` and `environment`. `maxTurns` is a whole number of turns; `budget` is text with its unit (`"$5"`, `"200k tokens"`). On an agent they cap one run of it, drawn under its name ("max 20 turns · 200k tokens"). On an environment they cap everything that runs inside, added together ("max $10 in total"). Separate from `loop.max` and `loop.budget`, which cap the repeats |
 | `side` | `read`, `write` or `irreversible`: what a call does to the world |
 | `deterministic` | `true` when the element is plain code, not a model: the same input always gives the same result. Drawn as a solid square on the top-left corner. Implied for `hook` and for a gate with `by: "code"`. On an `environment`, plain code such as a script runs the steps inside it, in the order of the arrows; the agents inside still use their models |
 | `untrusted` | `true` where text written by outsiders gets in: an inbound email, a web page, a file someone uploaded. Only on `start`, `tool`, `mcp-server`, `store` and `external-system`. Drawn as a warning triangle. An MCP server also carries the mark when one of its tools has it. This is not the same as an environment's `trust`, which says who owns a place |
@@ -51,7 +52,7 @@ Any other attribute is kept as a plain field (`"isolation": "microVM"`).
 
 | Family | `kind` | Text keyword | Kind-specific fields |
 | --- | --- | --- | --- |
-| Actor | `agent` | `agent` | `maxTurns` |
+| Actor | `agent` | `agent` | `maxTurns`, `budget` |
 | Actor | `human` | `human` | `role` |
 | Actor | `external-system` | `system` | `owner` |
 | Capability | `tool` | `tool` | `side`, `provider` (`builtin`, `mcp`, `api`, `custom`), `type` (`code`: runs code the model wrote; `computer`: drives a screen or browser; absent for any other tool), `server` (id of the MCP server that exposes it), `system` (id of the `external-system` the tool reaches; required for `api`) |
@@ -66,7 +67,7 @@ Any other attribute is kept as a plain field (`"isolation": "microVM"`).
 | Control | `hook` | `hook` | `attachedTo` (required: the agent it runs for; text `at <id>`), `event`, `matcher`, `effect` |
 | Event | `start` | `start` | `trigger` (required), `channel`, `protocol`, `caller` |
 | Event | `end` | `end` | `outcome` (required) |
-| Environment | `environment` | `env` (container) | `env`, `trust` (`internal`, the default; `third-party`; `untrusted`), `isolation`, `egress` (`open`, `allowlist`, `none`), `lifetime`, `persistence`, `vendor`, `region` |
+| Environment | `environment` | `env` (container) | `env`, `trust` (`internal`, the default; `third-party`; `untrusted`), `isolation`, `egress` (`open`, `allowlist`, `none`), `lifetime`, `persistence`, `vendor`, `region`, `maxTurns`, `budget` |
 | Model | `gateway` | `gateway` | `vendor` |
 | Model | `model` | `model` (inside `models { }`) | `provider`, `modelId`, `hosting` (`vendor-api`, `cloud-marketplace`, `local`), `gateway` (id of the `gateway` it is reached through) |
 
@@ -139,6 +140,7 @@ Each step names its acting element (`from`) and, optionally, its target (`to`) a
 - Strings are in double quotes; `\"` and `\\` escape inside them.
 - `ident` is a letter followed by letters, digits, `-` or `_`.
 - Values in `key=value` are a number (becomes a JSON number), `true`/`false`, a string, or a bare word. A bare word with commas, `a,b`, stays a string.
+- Attributes after the word `loop` belong to the loop, so an element's own `max-turns` and `budget` go before it.
 - Attribute keys written in kebab-case become camelCase in JSON (`max-turns=5` → `"maxTurns": 5`).
 
 ### Header
@@ -223,7 +225,7 @@ Terms used below:
 
 | Rule | Severity | Check |
 | --- | --- | --- |
-| `invalid` | error | `amn` is `"0.2"`; `elements` and `connectors` are arrays; `mode`, when present, is `"run"`. Every element has a valid unique `id` and a core `kind`; enum fields hold allowed values (`side`, `trigger`, `outcome`, `provider`, `by`, `env`, `trust`, `egress`, `scope`); `start` has `trigger`, `end` has `outcome`, `hook` has `attachedTo` naming an agent. `gateway` appears only on a `model` and names a `gateway`. `in`, `server`, `system`, `attachedTo` and every id in `model` name existing elements (`model` ids name models, `server` an MCP server, `in` an environment, and the `in` chain does not loop). Every connector has a core kind and existing ends; `returns`, `count`, `async` and `context` appear only on `delegate`, and `context` is `full` or `brief`. `untrusted` is a boolean and appears only on the kinds listed in section 2; `loop.max` is a number and `loop.budget` a string. Connector ends match the table in section 3. Every run step's `from` and `to` exist. |
+| `invalid` | error | `amn` is `"0.2"`; `elements` and `connectors` are arrays; `mode`, when present, is `"run"`. Every element has a valid unique `id` and a core `kind`; enum fields hold allowed values (`side`, `trigger`, `outcome`, `provider`, `by`, `env`, `trust`, `egress`, `scope`); `start` has `trigger`, `end` has `outcome`, `hook` has `attachedTo` naming an agent. `gateway` appears only on a `model` and names a `gateway`. `in`, `server`, `system`, `attachedTo` and every id in `model` name existing elements (`model` ids name models, `server` an MCP server, `in` an environment, and the `in` chain does not loop). Every connector has a core kind and existing ends; `returns`, `count`, `async` and `context` appear only on `delegate`, and `context` is `full` or `brief`. `untrusted` is a boolean and appears only on the kinds listed in section 2; `loop.max` is a number and `loop.budget` a string. `maxTurns` (a whole number from 1) and `budget` (a string) appear only on an `agent` or `environment`. Connector ends match the table in section 3. Every run step's `from` and `to` exist. |
 | `flow-complete` | warning | There is at least one `start` and one `end`, and every flow node is reachable from a start along flow connectors. A human or external system with no flow connectors is exempt (it is called, not stepped through). |
 | `gate-reject-path` | warning | A gate decided by a person (`by` absent or `human`) has an approved branch and a rejected branch among its outgoing `sequence` connectors, and a timed-out branch when it has `timeout`. Labels match case-insensitively: containing `approv` → approved; `reject`, `declin` or `deny` → rejected; `time` → timed out. If exactly one outgoing connector has no label, it counts as approved. |
 | `unguarded-write` | warning | An `invoke` whose target side is `write` or `irreversible` and that crosses an environment edge, where no gate reaches the caller along flow connectors (walking backwards any distance; a caller that is itself a gate counts) and no hook with `effect` `block` or `modify` is attached to the caller. |

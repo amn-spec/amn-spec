@@ -14,7 +14,7 @@ There is one diagram. Add `"mode": "run"` (text: `amn run`) and `run.steps` for 
 
 ## Elements
 
-Every element: `id` (unique; letters, digits, `-`, `_`), `kind`, optional `label`, `description`, `in` (id of its environment), `model` (a model id, or a list: main one first), `inferred: true`, `badge`, `loop: { until, max, budget }` (`budget` is text such as `"$5"`), `deterministic: true` (plain code, not a model; on an environment, a script runs the steps inside in arrow order), `untrusted: true` (only on a start, tool, MCP server, store or external system: text written by outsiders gets in here).
+Every element: `id` (unique; letters, digits, `-`, `_`), `kind`, optional `label`, `description`, `in` (id of its environment), `model` (a model id, or a list: main one first), `inferred: true`, `badge`, `loop: { until, max, budget }` (`budget` is text such as `"$5"`), `maxTurns` and `budget` (caps, only on an agent or, for everything inside it, an environment), `deterministic: true` (plain code, not a model; on an environment, a script runs the steps inside in arrow order), `untrusted: true` (only on a start, tool, MCP server, store or external system: text written by outsiders gets in here).
 
 | Family | kind (text keyword) | Useful fields |
 | --- | --- | --- |

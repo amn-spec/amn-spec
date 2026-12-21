@@ -152,6 +152,9 @@ STORE_TYPES: Tuple[str, ...] = ("memory", "knowledge", "database", "files")
 TOOL_TYPES: Tuple[str, ...] = ("code", "computer")
 # Kinds that can carry ``untrusted: true``: the places text written by outsiders gets in.
 UNTRUSTED_KINDS: FrozenSet[str] = frozenset({"start", "tool", "mcp-server", "store", "external-system"})
+
+#: Kinds that can carry a cap on turns (``maxTurns``) and on spend (``budget``).
+CAP_KINDS: FrozenSet[str] = frozenset({"agent", "environment"})
 # How much of its own context a caller passes to the agent it delegates to.
 CONTEXT_MODES: Tuple[str, ...] = ("full", "brief")
 MODEL_HOSTING: Tuple[str, ...] = ("vendor-api", "cloud-marketplace", "local")

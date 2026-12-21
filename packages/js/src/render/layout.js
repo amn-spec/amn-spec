@@ -6,7 +6,7 @@ import {
   FAMILY, CONTAINER_KINDS, CONTEXT_KINDS, CAPABILITY_KINDS,
   FLOW_CONNECTORS, coreKind,
 } from './kinds.js';
-import { modelsOf, gateBy } from '../catalogue.js';
+import { modelsOf, gateBy, capText } from '../catalogue.js';
 import { unguardedWrites } from '../lint.js';
 import { textWidth, wrapText } from './glyphs.js';
 import { astar, occupy, simplify, pathHits } from './route.js';
@@ -160,6 +160,7 @@ export function displayLabel(el) {
 
 function subLabel(el, kind, tools) {
   switch (kind) {
+    case 'agent': return capText(el);
     case 'mcp-server':
     {
       const tw = transportWord(el.transport);
@@ -206,6 +207,8 @@ export function containerSub(el, kind) {
     if (el.vendor) parts.push(String(el.vendor));
     if (el.region) parts.push(`region ${el.region}`);
     if (el.os) parts.push(String(el.os));
+    const cap = capText(el);
+    if (cap) parts.push(cap);
     return parts.join(' · ');
   }
   return '';
