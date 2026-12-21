@@ -3,34 +3,34 @@
 const FAMILIES = [
   ['actors', 'Actors', 'Rounded rectangle: things that reason and decide.', [
     ['agent', 'Agent', 'agent', 'Reasons with a model and calls tools.'],
-    ['agent-delegated', 'Agent run by a delegate', 'agent … (after =>)', 'An agent that runs because another agent delegated to it. Drawn with a dashed border.'],
+    ['agent-delegated', 'Agent run by a delegate', 'agent … (after =>)', 'Runs because another agent delegated to it. Dashed border.'],
     ['human', 'Human', 'human', 'A person who takes part in the flow.'],
-    ['external-system', 'External system', 'system', 'A system outside the agent, such as a payments provider. Grey fill.'],
+    ['external-system', 'External system', 'system', 'A system outside the agent, such as a payments provider.'],
   ]],
   ['capabilities', 'Capabilities', 'Hexagon: things an actor calls.', [
-    ['tool', 'Tool', 'tool … side= provider=', 'One callable action. Says what it does (read, write, irreversible) and what provides it.'],
-    ['tool-code', 'Tool: runs code', 'tool … type=code', 'A tool that runs code the model wrote, such as a shell or a code interpreter.'],
-    ['tool-computer', 'Tool: computer use', 'tool … type=computer', 'A tool that drives a screen: a browser, a desktop or a phone.'],
-    ['mcp-server', 'MCP server', 'mcp … transport= tools …', 'A server exposing tools over the Model Context Protocol. stdio is local, http is remote.'],
-    ['model-call', 'Model call', 'modelcall … on <model>', 'One call to a model that is not an agent, such as a classifier or a judge.'],
+    ['tool', 'Tool', 'tool … side= provider=', 'One callable action: what it does (read, write, irreversible) and what provides it.'],
+    ['tool-code', 'Tool: runs code', 'tool … type=code', 'Runs code the model wrote, such as a shell.'],
+    ['tool-computer', 'Tool: computer use', 'tool … type=computer', 'Drives a screen: a browser, a desktop or a phone.'],
+    ['mcp-server', 'MCP server', 'mcp … transport= tools …', 'Offers tools over the Model Context Protocol. stdio is local, http is remote.'],
+    ['model-call', 'Model call', 'modelcall … on <model>', 'A single call to a model, such as a classifier or a judge.'],
   ]],
   ['context', 'Context', 'Document or cylinder: what an actor knows.', [
     ['prompt', 'Prompt', 'prompt', 'Instructions or examples given to a model.'],
-    ['skill', 'Skill', 'skill', 'A packaged set of instructions and files an agent loads on demand.'],
-    ['store', 'Store', 'store … scope=', 'Anything read or written that outlives one call: memory, a knowledge base, a database, files.'],
-    ['store-memory', 'Store: agent memory', 'store … type=memory', 'The agent\'s own notes and instruction files, kept and reloaded across runs.'],
+    ['skill', 'Skill', 'skill', 'Instructions and files an agent loads on demand.'],
+    ['store', 'Store', 'store … scope=', 'Data that outlives one call, such as a database or files.'],
+    ['store-memory', 'Store: agent memory', 'store … type=memory', 'The agent\'s own notes, kept across runs.'],
     ['store-knowledge', 'Store: knowledge base', 'store … type=knowledge', 'Shared documents the agent searches for answers.'],
-    ['artifact', 'Artifact', 'artifact', 'Something the run produces: a file, a report, a pull request.'],
+    ['artifact', 'Artifact', 'artifact', 'Something the run produces, such as a report.'],
   ]],
   ['control', 'Control', 'Diamond, octagon, notched block: the order of work.', [
     ['decision', 'Decision', 'decision', 'The flow takes one branch. Label each outgoing line.'],
-    ['gate', 'Gate: a person approves', 'gate', 'The flow stops until a person says yes. Must draw its rejected branch.'],
-    ['gate-code', 'Gate: a code check', 'gate … by=code', 'A plain-code check, such as a secret scan. Deterministic.'],
+    ['gate', 'Gate: a person approves', 'gate', 'Stops until a person says yes. Must draw its rejected branch.'],
+    ['gate-code', 'Gate: a code check', 'gate … by=code', 'A plain-code check, such as a secret scan.'],
     ['gate-model', 'Gate: a model check', 'gate … by=model on <model>', 'A model judges whether the flow may go on.'],
-    ['hook', 'Hook', 'hook … at <agent> event= effect=', 'Code the harness runs at a fixed point in an agent\'s life. It can block, change, add context, allow or log.'],
-    ['deterministic', 'Deterministic mark', 'deterministic=true', 'A solid square on the corner: plain code, not a model.'],
-    ['loop', 'Loop', 'loop until= max= budget=', 'The element repeats until a condition or a limit. The badge shows the maximum number of rounds and the budget.'],
-    ['untrusted', 'Untrusted input mark', 'untrusted=true', 'A warning triangle: text written by outsiders gets in here, such as an inbound email or a web page.'],
+    ['hook', 'Hook', 'hook … at <agent> event= effect=', 'Code the harness runs at a fixed point. It can block, change, add context, allow or log.'],
+    ['deterministic', 'Deterministic mark', 'deterministic=true', 'Plain code, not a model.'],
+    ['loop', 'Loop', 'loop until= max= budget=', 'Repeats until a condition or a limit. The badge shows the most rounds and the budget.'],
+    ['untrusted', 'Untrusted input mark', 'untrusted=true', 'Outsiders\' text gets in here, such as an email or a web page.'],
   ]],
   ['environments', 'Environments', 'Box with a thick top edge: where it runs.', [
     ['env-developer-machine', 'Developer machine', 'env developer-machine', 'A developer\'s own computer.'],
@@ -38,10 +38,10 @@ const FAMILIES = [
     ['env-vendor-hosted', 'Vendor-hosted', 'env vendor-hosted', 'A vendor\'s platform runs it.'],
     ['env-self-hosted', 'Self-hosted', 'env self-hosted', 'Your own servers or cloud account.'],
     ['env-client-device', 'Client device', 'env client-device', 'A user\'s browser, phone or desktop app.'],
-    ['env-third-party', 'Someone else\'s system', 'env third-party', 'A place you do not run and cannot see into. Dashed, with a lock.'],
+    ['env-third-party', 'Someone else\'s system', 'env third-party', 'A place you do not run and cannot see into.'],
   ]],
   ['models', 'Models', 'Slab: the model an element uses.', [
-    ['model', 'Model', 'models { model … }', 'Declared once; each element names its model with on, shown as a badge.'],
+    ['model', 'Model', 'models { model … }', 'Declared once. Elements name it with on, shown as a badge.'],
   ]],
 ];
 
@@ -87,7 +87,7 @@ export function pages(ctx) {
 <section class="wrap hero" style="padding-bottom:4px">
   <span class="eyebrow">Reference</span>
   <h1>Symbols</h1>
-  <div class="prose" style="max-width:760px"><p>AMN has ${Object.keys(catalogue.ELEMENT_KINDS).length} kinds of element in seven families. The outline names the family and the glyph inside names the kind, so every symbol reads in greyscale. Every rendered diagram carries a key that lists the symbols it uses.</p></div>
+  <div class="prose" style="max-width:760px"><p>AMN has ${Object.keys(catalogue.ELEMENT_KINDS).length} kinds of element in seven families. The outline names the family and the glyph inside names the kind. Every diagram has a key to the symbols it uses.</p></div>
   <div class="toc-pills">${pills.map(([id, t]) => `<a href="#${esc(id)}">${esc(t)}</a>`).join('')}</div>
 </section>
 <div class="wrap">
@@ -109,12 +109,12 @@ ${families.map(([id, title, sub, items]) => `<section class="family" id="${esc(i
 <section class="family prose" id="rules" style="max-width:none">
   <h2>Lint rules</h2>
   <div class="table-wrap"><table><thead><tr><th>Rule</th><th>Says</th></tr></thead><tbody>${ruleRows}</tbody></table></div>
-  <p>The <a href="/reference#6-linter-rules-precisely">model reference</a> pins down exactly what each rule checks. The <a href="/play">playground</a> runs them as you type.</p>
+  <p>The <a href="/reference#6-linter-rules-precisely">model reference</a> has the exact checks. The <a href="/play">playground</a> runs them as you type.</p>
 </section>
 
 <section class="family" id="icons">
   <h2>Download the icons</h2>
-  <p>All ${ICONS.length} icons as standalone SVGs that use <code>currentColor</code>, so they take the colour of whatever surrounds them. Free to use under CC BY 4.0. Libraries for draw.io, Excalidraw and Lucid are <a href="${REPO_URL}/tree/${BRANCH}/libraries">in the repository</a>.</p>
+  <p>${ICONS.length} standalone SVGs in <code>currentColor</code>, free under CC BY 4.0. Also as <a href="${REPO_URL}/tree/${BRANCH}/libraries">draw.io, Excalidraw and Lucid libraries</a>.</p>
   <div class="icon-grid">${ICONS.map((i) => `<a href="/icons/amn-${esc(i)}.svg" download title="amn-${esc(i)}.svg"><img src="/icons/amn-${esc(i)}.svg" alt="" loading="lazy">${esc(i)}</a>`).join('')}</div>
 </section>
 <p class="muted" style="margin-top:32px">Connectors and lint rules come from <a href="/spec">${esc(specFile())}</a>.</p>

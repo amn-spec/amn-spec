@@ -25,12 +25,12 @@ export function pages(ctx) {
 <section class="wrap hero" style="padding-bottom:4px">
   <span class="eyebrow">Gallery</span>
   <h1>Examples</h1>
-  <p class="lead">Common agent patterns drawn in AMN. Open one to explore it interactively, or edit it in the playground and make it yours.</p>
+  <p class="lead">Common agent patterns drawn in AMN. Explore one, or edit it in the playground.</p>
 </section>
 <div class="wrap">
   <div class="filters" role="group" aria-label="Filter examples">${FILTERS.filter(([k]) => k === 'all' || used.has(k)).map(([k, l]) => `<button class="chip" data-filter="${k}" aria-pressed="${k === 'all'}">${l}</button>`).join('')}</div>
   <div class="grid cols-3">${cards.join('\n')}</div>
-  <p class="muted" style="margin-top:28px">Every example here is a file in the <a href="${REPO_URL}">repository</a> and is parsed, linted and rendered when the site is built. Have a pattern worth adding? <a href="${REPO_URL}/blob/${BRANCH}/CONTRIBUTING.md">Send it in.</a></p>
+  <p class="muted" style="margin-top:28px">Have a pattern worth adding? <a href="${REPO_URL}/blob/${BRANCH}/CONTRIBUTING.md">Send it in.</a></p>
 </div>`,
   };
 
