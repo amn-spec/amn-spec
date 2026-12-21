@@ -132,7 +132,7 @@ Three hooks protect `.env` files, format edits and stop it finishing while tests
   <img alt="Claude Code on a developer laptop, drawn in AMN: a slash command starts it, it reads CLAUDE.md, a skill and its memory, delegates to an Explore subagent and a code reviewer subagent, has three hooks, and needs the developer's approval for its plan and for opening a pull request through the GitHub MCP server" src="examples/rendered/15-claude-code.svg" width="100%">
 </p>
 
-More full-size systems: [code review agent](examples/rendered/08-code-review.svg), [insurance claims agent](examples/rendered/09-insurance-claims.svg), [Agentforce missing-order agent](examples/rendered/16-agentforce-support.svg), and the [full gallery](https://amn-three.vercel.app/examples/).
+More full-size systems: [code review agent](examples/rendered/08-code-review.svg), [insurance claims agent](examples/rendered/09-insurance-claims.svg), [Agentforce missing-order agent](examples/rendered/17-agentforce-support.svg), and the [full gallery](https://amn-three.vercel.app/examples/).
 
 ## The symbols
 

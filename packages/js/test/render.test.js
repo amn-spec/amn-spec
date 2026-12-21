@@ -283,7 +283,7 @@ test('an MCP server carries the untrusted mark of a tool inside it', () => {
 test('a gateway sits between the users of a model and the model', () => {
   const text = (gw) => `amn\n  models { model m "GPT"${gw}; model n "Direct" }\n  env vendor-hosted org "Org" {\n    agent a "A" on m\n    agent b "B" on n\n    gateway g "Trust layer"\n  }\n  start human "Ask"\n  start -> a -> b -> end returned\n`;
   const L = layout(parse(text(' gateway=g')));
-  const links = L.edges.filter((e) => e.kind === 'runs-on').map((e) => `${e.from}>${e.to}`);
+  const links = L.edges.filter((e) => e.kind === 'runs-on').map((e) => `${e.from}>${e.to}`).sort();
   assert.deepEqual(links, ['a>g', 'g>m'], 'only the model behind the gateway gets lines');
   assert.ok(L.nodes.g.y > L.nodes.a.y && L.nodes.m.y > L.nodes.g.y);
   assert.equal(L.nodes.a.m.badge, 'GPT', 'the agent still shows its model');
