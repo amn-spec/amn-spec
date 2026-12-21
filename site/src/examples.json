@@ -15,6 +15,7 @@
   "code-review": "A full code review agent: delegated reviewers in a sandbox, a code gate, MCP tools and several models.",
   "insurance-claims": "An insurance claim agent with a code gate, a person's approval with a timeout, and an escalation path.",
   "deployment": "A local coding agent calling a reviewer hosted by a vendor, with models running in different places.",
+  "claude-code": "Claude Code fixing a GitHub issue on a developer's laptop: subagents, hooks, a plan the developer approves, and a pull request that needs a yes.",
   "untrusted-context-limits": "Where outsiders' text gets in, what context each helper is given, and the limits on every loop.",
   "build-session": "An agent drew this itself with the document-my-process skill, as a record of one working session.",
   "hooks-and-tool-providers": "A hook that blocks force pushes, and the three places a tool can come from.",
