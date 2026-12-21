@@ -6,7 +6,7 @@ from prims import *
 from diagram import Diagram, esc
 from examples import code_review, claims
 
-OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "site")
+OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "build", "reference")
 os.makedirs(f"{OUT}/icons", exist_ok=True)
 os.makedirs(f"{OUT}/examples", exist_ok=True)
 

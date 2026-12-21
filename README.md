@@ -342,8 +342,8 @@ amn page support.json -o support.html
 **Rebuild the icons, examples and README images.** The original generator is plain Python 3:
 
 ```bash
-python3 tools/generator/build.py site          # icons, example diagrams and the visual reference page
-python3 tools/generator/readme_assets.py       # banner, symbol sheet and connector legend
+python3 tools/generator/build.py build/reference  # icons, example diagrams and the visual reference page
+python3 tools/generator/readme_assets.py            # banner, symbol sheet and connector legend
 ```
 
 ## Repository layout
