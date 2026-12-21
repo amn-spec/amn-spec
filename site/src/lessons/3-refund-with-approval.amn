@@ -3,10 +3,12 @@ amn "A support agent that can give refunds"
   start human "Customer writes" via chat
   agent support "Support agent" on main
     reads prompt:support-policy
+  tool history "Look up, add notes" side=write provider=custom
     readwrites store:customer-history scope=user
   tool lookup "Look up order" side=read provider=custom
   tool refund "Issue refund" side=irreversible provider=custom
   start -> support
+  support ~> history
   support ~> lookup
   support -> gate refund_ok "Agent lead approves" -> support ~> refund
   refund_ok -> end escalated "Lead takes over" : rejected

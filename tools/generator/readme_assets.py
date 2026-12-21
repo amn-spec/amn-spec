@@ -169,7 +169,7 @@ CONNECTORS = [
     ("Delegate", "=>", "hand a task down, wait for it"),
     ("Delegate, no return", "=>>", "give control away for good"),
     ("Invoke", "~>", "call a tool, server or skill"),
-    ("Read / write", "..>", "load context, persist state"),
+    ("Read / write", "..>", "tool's data, or context given"),
 ]
 
 

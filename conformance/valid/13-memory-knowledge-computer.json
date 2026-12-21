@@ -30,12 +30,28 @@
       "model": "main"
     },
     {
+      "id": "remember",
+      "kind": "tool",
+      "label": "Memory tool",
+      "in": "box",
+      "side": "write",
+      "provider": "builtin"
+    },
+    {
       "id": "notes",
       "kind": "store",
       "label": "notes",
       "in": "box",
       "type": "memory",
       "scope": "user"
+    },
+    {
+      "id": "search",
+      "kind": "tool",
+      "label": "Search docs",
+      "in": "box",
+      "side": "read",
+      "provider": "custom"
     },
     {
       "id": "docs",
@@ -73,19 +89,29 @@
   ],
   "connectors": [
     {
-      "from": "helper",
+      "from": "remember",
       "to": "notes",
       "kind": "read-write"
     },
     {
       "from": "docs",
-      "to": "helper",
+      "to": "search",
       "kind": "read"
     },
     {
       "from": "start",
       "to": "helper",
       "kind": "sequence"
+    },
+    {
+      "from": "helper",
+      "to": "remember",
+      "kind": "invoke"
+    },
+    {
+      "from": "helper",
+      "to": "search",
+      "kind": "invoke"
     },
     {
       "from": "helper",

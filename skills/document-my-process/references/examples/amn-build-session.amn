@@ -3,10 +3,11 @@ amn run "Building the AMN reference implementation"
   start human "Maintainer asks for the full build" via chat
   env sandbox cloud "Cloud coding sandbox" isolation=container egress=allowlist lifetime=ephemeral {
     agent lead "Lead agent" on large
-      reads prompt:brief, store:spec
+      reads prompt:brief
       writes artifact:pr
     agent js "JS core", py "Python core", rend "Renderer and viewer", libs "Editor libraries" on large
     tool shell "Shell and test runners" side=write provider=builtin
+      reads store:spec
     gate tests "All tests pass" by=code
   }
   env third-party {

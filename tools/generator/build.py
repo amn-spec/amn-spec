@@ -38,7 +38,7 @@ CONN = [("seq", "Sequence", "Solid, filled arrow", "Any flow node → any flow n
         ("delegate", "Delegate", "Solid, open arrow, circle at source", "Agent or person → agent", "Hands a task down and waits for the result", "=>"),
         ("handoff", "Delegate, no return", "Solid, double open arrow", "Agent → agent", "Hands control over; the caller does not get it back", "=>>"),
         ("invoke", "Invoke", "Thin solid, open arrow", "Actor → tool, MCP server or model call", "Calls a capability", "~>"),
-        ("rw", "Read / write", "Dotted, arrow points the way data moves", "Actor ↔ prompt, skill, store or artifact", "Loads context or saves state", "..>")]
+        ("rw", "Read / write", "Dotted, arrow points the way data moves", "Tool ↔ store or artifact; context → actor", "Data a tool reaches, or context an actor was given", "..>")]
 
 
 def conn_svg(t, i):
@@ -121,12 +121,12 @@ CR_SYNTAX = open(os.path.join(ROOT, "conformance", "valid", "08-code-review.amn"
 IC_SYNTAX = open(os.path.join(ROOT, "conformance", "valid", "09-insurance-claims.amn"), encoding="utf-8").read().rstrip()
 
 CR_STEPS = [("Two ways in", "A GitHub event or a maintainer typing /review. Both pass a code gate (the octagon with the solid square) that scans for injection and secrets."),
-            ("One lead, three reviewers", "The review lead reads its prompt and checklist skill, keeps repo conventions in a project store, fetches the diff through the third-party GitHub MCP server, then delegates to three agents. They are dashed because something delegates to them."),
+            ("One lead, three reviewers", "The review lead reads its prompt and checklist skill, keeps repo conventions in a project store through its memory tool, fetches the diff through the third-party GitHub MCP server, then delegates to three agents. They are dashed because something delegates to them."),
             ("Each reviewer has one tool", "Security searches advisories, correctness runs the tests, style runs a linter. Every tool says what it does (reads) and what provides it."),
             ("An independent judge", "A model call on a different vendor's model dedupes and scores the findings. The decision ends one of three ways: request changes, approve, or hand to a maintainer."),
             ("Models without the lines", "Each element names its model in a green badge, and the model band lists them. There are no lines to the models.")]
 IC_STEPS = [("Three channels, one intake", "A policyholder in the app, an inbound email and a broker's agent over A2A all start the same flow. A code gate redacts PII before anything reaches the orchestrator."),
-            ("Context the orchestrator carries", "It reads the policy store and reads and writes the claim history."),
+            ("Data goes through tools", "The orchestrator searches the policy store and updates the claim history by calling two tools."),
             ("Three specialists", "A document reader extracts fields with a vision model call, a coverage check looks up the policy admin API, and a fraud screen calls a local classifier."),
             ("A model call scores, a decision routes", "Fraud signals hand off to the investigations agent. High-confidence small claims pay automatically. Everything else goes to a claims handler."),
             ("A person approves, with a timeout", "The gate pauses the flow. Approved pays, rejected sends a decline letter, and timed out escalates after 48 hours."),

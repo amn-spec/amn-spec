@@ -1,7 +1,7 @@
 # amn-notation (Python)
 
 The reference Python implementation of **AMN (Agent Modelling Notation)**: a parser for the text
-syntax, a printer back to canonical text, the linter (one error rule, `invalid`, and eight named warnings), and a builder for the self-contained
+syntax, a printer back to canonical text, the linter (one error rule, `invalid`, and nine named warnings), and a builder for the self-contained
 HTML report page used by the `document-my-process` skill.
 
 It follows the normative [model reference](../../docs/model.md) and passes the shared

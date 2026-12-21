@@ -82,14 +82,6 @@
       "in": "ci"
     },
     {
-      "id": "conventions",
-      "kind": "store",
-      "label": "conventions",
-      "in": "ci",
-      "type": "memory",
-      "scope": "project"
-    },
-    {
       "id": "sec",
       "kind": "agent",
       "label": "Security",
@@ -109,6 +101,22 @@
       "label": "Style + tests",
       "in": "ci",
       "model": "fast"
+    },
+    {
+      "id": "remember",
+      "kind": "tool",
+      "label": "Memory tool",
+      "in": "ci",
+      "side": "write",
+      "provider": "builtin"
+    },
+    {
+      "id": "conventions",
+      "kind": "store",
+      "label": "conventions",
+      "in": "ci",
+      "type": "memory",
+      "scope": "project"
     },
     {
       "id": "adv",
@@ -206,7 +214,7 @@
       "kind": "read"
     },
     {
-      "from": "lead",
+      "from": "remember",
       "to": "conventions",
       "kind": "read-write"
     },
@@ -230,6 +238,11 @@
       "to": "gh.get_diff",
       "kind": "invoke",
       "label": "fetch diff"
+    },
+    {
+      "from": "lead",
+      "to": "remember",
+      "kind": "invoke"
     },
     {
       "from": "lead",

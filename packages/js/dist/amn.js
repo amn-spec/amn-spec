@@ -173,8 +173,8 @@ const STEP_STATUSES = ['ok', 'error', 'retried', 'skipped'];
 
 /** The lint rules, in report order. `invalid` is the only error. */
 const RULES = [
-  'invalid', 'flow-complete', 'gate-reject-path', 'unguarded-write', 'tool-side-effect',
-  'tool-provider', 'model-stated', 'deterministic-no-model', 'loop-limit',
+  'invalid', 'flow-complete', 'gate-reject-path', 'unguarded-write', 'direct-store-write',
+  'tool-side-effect', 'tool-provider', 'model-stated', 'deterministic-no-model', 'loop-limit',
 ];
 
 // ---------------------------------------------------------------------------
@@ -375,7 +375,7 @@ return { FAMILY: FAMILY, CONTAINER_KINDS: CONTAINER_KINDS, ACTOR_KINDS: ACTOR_KI
 const __m6 = (function () {
 // @ts-check
 /**
- * The AMN linter: one structural rule, `invalid` (an error), and eight named
+ * The AMN linter: one structural rule, `invalid` (an error), and nine named
  * warnings, exactly as docs/model.md section 5 defines them.
  *
  * @module lint
@@ -385,7 +385,7 @@ const TOOL_PROVIDERS = __m5.TOOL_PROVIDERS; const AMN_VERSION = __m5.AMN_VERSION
 
 /**
  * @typedef {object} Finding
- * @property {string} rule  `invalid` or one of the eight warning names
+ * @property {string} rule  `invalid` or one of the nine warning names
  * @property {'error'|'warning'} severity
  * @property {string} message
  * @property {string} [element]  id of the element the finding is about
@@ -610,6 +610,10 @@ function lint(model) {
 
   // -- invalid: connector endpoints -----------------------------------------------
   const isGate = (/** @type {string} */ id) => kind(id) === 'gate';
+  /** Tools and MCP servers reach stores and artifacts for the actor that calls them. @param {string} id */
+  const isTool = (id) => kind(id) === 'tool' || kind(id) === 'mcp-server';
+  /** @param {string} id */
+  const isData = (id) => kind(id) === 'store' || kind(id) === 'artifact';
   for (const { c, index } of conns) {
     const { from, to } = c;
     let ok = true;
@@ -624,12 +628,13 @@ function lint(model) {
         expect = 'from an actor, model call or gate to a tool, MCP server or model call';
         break;
       case 'read':
-        ok = kindIn(from, CONTEXT_KINDS) && (kindIn(to, ACTOR_KINDS) || kindIn(to, REASONING_KINDS) || isGate(to));
-        expect = 'from a prompt, skill, store or artifact to an actor, model call or gate';
+        ok = (kindIn(from, CONTEXT_KINDS) && (kindIn(to, ACTOR_KINDS) || kindIn(to, REASONING_KINDS) || isGate(to)))
+          || (isData(from) && isTool(to));
+        expect = 'from a prompt, skill, store or artifact to an actor, model call or gate, or from a store or artifact to a tool or MCP server';
         break;
       case 'write': case 'read-write':
-        ok = (kindIn(from, ACTOR_KINDS) || kindIn(from, REASONING_KINDS)) && kindIn(to, CONTEXT_KINDS) && kind(to) !== 'prompt' && kind(to) !== 'skill';
-        expect = 'from an actor or model call to a store or artifact';
+        ok = (kindIn(from, ACTOR_KINDS) || kindIn(from, REASONING_KINDS) || isTool(from)) && isData(to);
+        expect = 'from an actor, model call, tool or MCP server to a store or artifact';
         break;
       default: break;
     }
@@ -695,6 +700,13 @@ function lint(model) {
   for (const f of unguardedWrites(model)) {
     report('unguarded-write', `${f.side} call into ${label(f.to)} crosses into another environment with no gate before "${f.from}" and no blocking hook on it`,
       { connector: f.connector });
+  }
+
+  // -- direct-store-write -----------------------------------------------------------------
+  for (const { c, index } of conns) {
+    if ((c.kind !== 'write' && c.kind !== 'read-write') || !kindIn(c.from, REASONING_KINDS) || kind(c.to) !== 'store') continue;
+    report('direct-store-write', `${label(c.from)} writes straight to ${label(c.to)}; call a tool that writes it (tool <id> side=write … writes ${c.to})`,
+      { connector: index });
   }
 
   // -- tool-side-effect, tool-provider -------------------------------------------------
@@ -1700,7 +1712,7 @@ function buildGraph(model, vf) {
     edges.push({ idx, c, kind: k, from: a, to: b, label, context: c.kind === 'delegate' ? CONTEXT_WORD[c.context] || '' : '', card: c.count, risky: risky.has(idx) });
   }
   // Drawn-only lines that the model implies: a hook to the agent it is attached
-  // to, and an API tool to the system it calls. They carry no connector index.
+  // to, and a tool or MCP server to the system it reaches. They carry no connector index.
   let synth = 0;
   const linked = (a, b) => edges.some((e) => (e.from === a && e.to === b) || (e.from === b && e.to === a));
   for (const [id, n] of nodes) {
@@ -1708,7 +1720,7 @@ function buildGraph(model, vf) {
     let from = null, to = null, k = null;
     if (n.kind === 'hook' && typeof e.attachedTo === 'string' && shown.has(e.attachedTo)) {
       from = draw(e.attachedTo); to = id; k = 'attach';
-    } else if (n.kind === 'tool' && e.provider === 'api' && typeof e.system === 'string' && shown.has(e.system)) {
+    } else if ((n.kind === 'tool' || n.kind === 'mcp-server') && typeof e.system === 'string' && shown.has(e.system)) {
       from = id; to = draw(e.system); k = 'invoke';
     }
     if (!k || from === to || !nodes.has(from) || !nodes.has(to) || linked(from, to)) continue;
@@ -1909,6 +1921,7 @@ function layout(model, opts = {}) {
     }
     // satellites
     const sat = new Map(); // item -> {main, side}
+    const tail = new Map(); // tool -> the one store, artifact or system only it reaches, stacked under it
     if (!contextView) {
       const flowTouch = new Set();
       for (const e of edges) {
@@ -1923,9 +1936,27 @@ function layout(model, opts = {}) {
           external.set(it, (external.get(it) || 0) + 1);
         }
       }
+      // a tool that reaches exactly one thing nobody else touches carries it along as its tail
+      const linksOf = (id) => lev.filter((l) => l.a === id || l.b === id);
+      const isTool = (id) => nodes.has(id) && !flowTouch.has(id) && !external.get(id)
+        && (nodes.get(id).kind === 'tool' || nodes.get(id).kind === 'mcp-server');
+      const reached = new Map(); // tool -> its private targets
       for (const X of items) {
-        if (external.get(X)) continue;
-        const mine = lev.filter((l) => l.a === X || l.b === X);
+        if (!nodes.has(X) || flowTouch.has(X) || external.get(X)) continue;
+        if (!['store', 'artifact', 'external-system'].includes(nodes.get(X).kind)) continue;
+        const partners = new Set(linksOf(X).map((l) => (l.a === X ? l.b : l.a)));
+        const T = [...partners][0];
+        if (partners.size !== 1 || !isTool(T)) continue;
+        reached.set(T, [...(reached.get(T) || []), X]);
+      }
+      for (const [T, xs] of reached) {
+        const callers = new Set(linksOf(T).map((l) => (l.a === T ? l.b : l.a)).filter((id) => !xs.includes(id)));
+        if (xs.length === 1 && callers.size === 1 && linksOf(T).every((l) => l.a === xs[0] || l.b === xs[0] || (l.e.kind === 'invoke' && l.b === T))) tail.set(T, xs[0]);
+      }
+      const tails = new Set(tail.values());
+      for (const X of items) {
+        if (external.get(X) || tails.has(X)) continue;
+        const mine = linksOf(X).filter((l) => !tails.has(l.a) && !tails.has(l.b));
         if (!mine.length) continue;
         const partners = new Set(mine.map((l) => (l.a === X ? l.b : l.a)));
         if (partners.size !== 1) continue;
@@ -1954,7 +1985,18 @@ function layout(model, opts = {}) {
         }
       }
       for (const [X, s] of [...sat]) if (sat.has(s.main)) sat.delete(X);
+      for (const [T, X] of [...tail]) {
+        if (sat.has(T) && sat.get(T).side === 'below') sat.set(X, { main: sat.get(T).main, side: 'tail' });
+        else { tail.delete(T); sat.delete(T); sat.set(X, { main: T, side: 'above' }); }
+      }
     }
+    /** Footprint of a satellite with its tail. */
+    const stack = (id) => {
+      const s = size.get(id);
+      if (!tail.has(id)) return s;
+      const t = size.get(tail.get(id));
+      return { w: Math.max(s.w, t.w), h: s.h + SAT_GAP_Y + t.h };
+    };
 
     // blocks
     const blocks = items.filter((id) => !sat.has(id));
@@ -1967,7 +2009,7 @@ function layout(model, opts = {}) {
       // horizontal: main centre at 0
       const rowPlace = (row) => {
         if (!row.length) return { xs: [], w: 0, h: 0 };
-        const ws = row.map((id) => size.get(id).w);
+        const ws = row.map((id) => stack(id).w);
         // desired centre: mean x of partner anchors relative to main centre
         const desired = row.map((id, i) => {
           const xs = [];
@@ -1995,25 +2037,36 @@ function layout(model, opts = {}) {
           let x = -total / 2;
           for (const i of idx) { xsRow[i] = x; x += ws[i] + SAT_GAP_X; }
         }
-        return { xs: xsRow, w: total, h: Math.max(...row.map((id) => size.get(id).h)) };
+        return { xs: xsRow, w: total, h: Math.max(...row.map((id) => stack(id).h)) };
       };
       const A = rowPlace(above), Bw = rowPlace(below);
       const gapA = above.length ? (containers.has(B) ? 30 : SAT_GAP_Y) : 0;
       const gapB = below.length ? SAT_GAP_Y : 0;
       const mainY = A.h + gapA;
       const lefts = [-ms.w / 2, ...A.xs, ...Bw.xs];
-      const rights = [ms.w / 2, ...A.xs.map((x, i) => x + size.get(above[i]).w), ...Bw.xs.map((x, i) => x + size.get(below[i]).w)];
+      const rights = [ms.w / 2, ...A.xs.map((x, i) => x + size.get(above[i]).w), ...Bw.xs.map((x, i) => x + stack(below[i]).w)];
       const minX = Math.min(...lefts), maxX = Math.max(...rights);
       const rel = new Map();
       rel.set(B, { x: -ms.w / 2 - minX, y: mainY });
       above.forEach((id, i) => rel.set(id, { x: A.xs[i] - minX, y: A.h - size.get(id).h }));
-      below.forEach((id, i) => rel.set(id, { x: Bw.xs[i] - minX, y: mainY + ms.h + gapB }));
+      below.forEach((id, i) => {
+        const x = Bw.xs[i] - minX, y = mainY + ms.h + gapB, w = stack(id).w;
+        rel.set(id, { x: x + (w - size.get(id).w) / 2, y });
+        const t = tail.get(id);
+        if (t !== undefined) rel.set(t, { x: x + (w - size.get(t).w) / 2, y: y + size.get(id).h + SAT_GAP_Y });
+      });
       const h = mainY + ms.h + (below.length ? gapB + Bw.h : 0);
       blk.set(B, { id: B, w: maxX - minX, h, rel, above, below, mainY });
     }
     // satellite edges are routed inside the block
     for (const l of lev) {
       if (blockOf.get(l.a) === blockOf.get(l.b)) {
+        const T = [l.a, l.b].find((id) => tail.has(id) && (tail.get(id) === l.a || tail.get(id) === l.b));
+        if (T !== undefined) {
+          satEdges.add(l.e);
+          satInfo.set(l.e, { side: 'below', main: T, sat: tail.get(T), slot: 0, of: 1 });
+          continue;
+        }
         const X = sat.has(l.a) ? l.a : l.b;
         const M = sat.has(l.a) ? l.b : l.a;
         if (nodes.has(X) && nodes.has(M) && nodes.has(l.e.from) && nodes.has(l.e.to) && !G.errorHost.has(l.e.from) && !G.errorHost.has(l.e.to)) {
@@ -3165,7 +3218,7 @@ function drawEdgeText(e) {
   const first = e.points[0], next = e.points[1] || first;
   if (e.card != null && e.card !== '') {
     const hor = Math.abs(next[1] - first[1]) < 0.5;
-    const tx = hor ? first[0] + 14 * Math.sign(next[0] - first[0] || 1) : first[0] + 8;
+    const tx = hor ? first[0] + 8 * Math.sign(next[0] - first[0] || 1) : first[0] + 8;
     const ty = hor ? first[1] - 7 : first[1] + 18 * Math.sign(next[1] - first[1] || 1);
     s += `<text x="${f(tx)}" y="${f(ty)}" text-anchor="${hor && next[0] < first[0] ? 'end' : 'start'}" class="card">${esc(e.card === '*' ? '× each' : '×' + e.card)}</text>`;
   }
@@ -5824,12 +5877,12 @@ function toMermaid(model, options = {}) {
     else if (c.kind === 'invoke') styles.push(`  linkStyle ${index} stroke-width:1px`);
     index++;
   }
-  // Lines the model implies: hooks to what they attach to, API tools to their system.
+  // Lines the model implies: hooks to what they attach to, tools and MCP servers to their system.
   for (const el of elements) {
     const kind = effectiveKind(el);
     let from = null, to = null, k = null;
     if (kind === 'hook' && byId.has(el.attachedTo)) { from = alias.get(el.attachedTo) ?? el.attachedTo; to = el.id; k = 'attach'; }
-    else if (kind === 'tool' && el.provider === 'api' && byId.has(el.system)) { from = el.id; to = el.system; k = 'invoke'; }
+    else if ((kind === 'tool' || kind === 'mcp-server') && byId.has(el.system)) { from = el.id; to = el.system; k = 'invoke'; }
     if (!k || hidden.has(from) || hidden.has(to) || !visited.has(from) || !visited.has(to)) continue;
     if (connectors.some((c) => (c.from === from && c.to === to) || (c.from === to && c.to === from))) continue;
     const [arrow, prefix, dash] = EDGE[k];

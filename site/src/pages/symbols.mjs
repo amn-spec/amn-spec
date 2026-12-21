@@ -17,7 +17,7 @@ const FAMILIES = [
   ['context', 'Context', 'Document or cylinder: what an actor knows.', [
     ['prompt', 'Prompt', 'prompt', 'Instructions or examples given to a model.'],
     ['skill', 'Skill', 'skill', 'Instructions and files an agent loads on demand.'],
-    ['store', 'Store', 'store … scope=', 'Data that outlives one call, such as a database or files.'],
+    ['store', 'Store', 'store … scope=', 'Data that outlives one call. An agent reaches it through a tool.'],
     ['store-memory', 'Store: agent memory', 'store … type=memory', 'The agent\'s own notes, kept across runs.'],
     ['store-knowledge', 'Store: knowledge base', 'store … type=knowledge', 'Shared documents the agent searches for answers.'],
     ['artifact', 'Artifact', 'artifact', 'Something the run produces, such as a report.'],

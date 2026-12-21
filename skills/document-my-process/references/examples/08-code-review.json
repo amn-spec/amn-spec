@@ -40,7 +40,8 @@
       "label": "PR opened",
       "in": "ci",
       "trigger": "event",
-      "source": "github"
+      "source": "github",
+      "untrusted": true
     },
     {
       "id": "ask",
@@ -64,7 +65,8 @@
       "in": "ci",
       "model": "large",
       "loop": {
-        "max": 3
+        "max": 3,
+        "budget": "$2"
       }
     },
     {
@@ -78,13 +80,6 @@
       "kind": "skill",
       "label": "checklist",
       "in": "ci"
-    },
-    {
-      "id": "conventions",
-      "kind": "store",
-      "label": "conventions",
-      "in": "ci",
-      "scope": "project"
     },
     {
       "id": "sec",
@@ -106,6 +101,22 @@
       "label": "Style + tests",
       "in": "ci",
       "model": "fast"
+    },
+    {
+      "id": "remember",
+      "kind": "tool",
+      "label": "Memory tool",
+      "in": "ci",
+      "side": "write",
+      "provider": "builtin"
+    },
+    {
+      "id": "conventions",
+      "kind": "store",
+      "label": "conventions",
+      "in": "ci",
+      "type": "memory",
+      "scope": "project"
     },
     {
       "id": "adv",
@@ -148,7 +159,8 @@
       "kind": "mcp-server",
       "label": "GitHub MCP",
       "in": "third-party",
-      "transport": "http"
+      "transport": "http",
+      "untrusted": true
     },
     {
       "id": "gh.get_diff",
@@ -202,7 +214,7 @@
       "kind": "read"
     },
     {
-      "from": "lead",
+      "from": "remember",
       "to": "conventions",
       "kind": "read-write"
     },
@@ -229,18 +241,26 @@
     },
     {
       "from": "lead",
+      "to": "remember",
+      "kind": "invoke"
+    },
+    {
+      "from": "lead",
       "to": "sec",
-      "kind": "delegate"
+      "kind": "delegate",
+      "context": "brief"
     },
     {
       "from": "lead",
       "to": "cor",
-      "kind": "delegate"
+      "kind": "delegate",
+      "context": "brief"
     },
     {
       "from": "lead",
       "to": "sty",
-      "kind": "delegate"
+      "kind": "delegate",
+      "context": "brief"
     },
     {
       "from": "sec",

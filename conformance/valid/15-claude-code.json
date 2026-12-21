@@ -42,24 +42,28 @@
       }
     },
     {
+      "id": "claudemd",
+      "kind": "prompt",
+      "label": "CLAUDE.md",
+      "in": "laptop",
+      "type": "memory",
+      "scope": "project"
+    },
+    {
+      "id": "fixissue",
+      "kind": "skill",
+      "label": "fix-issue skill",
+      "in": "laptop",
+      "type": "memory",
+      "scope": "project"
+    },
+    {
       "id": "memory",
       "kind": "store",
       "label": "Auto memory",
       "in": "laptop",
       "type": "memory",
       "scope": "project"
-    },
-    {
-      "id": "claudemd",
-      "kind": "prompt",
-      "label": "CLAUDE.md",
-      "in": "laptop"
-    },
-    {
-      "id": "fixissue",
-      "kind": "skill",
-      "label": "fix-issue skill",
-      "in": "laptop"
     },
     {
       "id": "plan",
@@ -179,11 +183,6 @@
   ],
   "connectors": [
     {
-      "from": "claude",
-      "to": "memory",
-      "kind": "read-write"
-    },
-    {
       "from": "claudemd",
       "to": "claude",
       "kind": "read"
@@ -192,6 +191,16 @@
       "from": "fixissue",
       "to": "claude",
       "kind": "read"
+    },
+    {
+      "from": "memory",
+      "to": "claude",
+      "kind": "read"
+    },
+    {
+      "from": "edit",
+      "to": "memory",
+      "kind": "write"
     },
     {
       "from": "start",

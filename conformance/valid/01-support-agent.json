@@ -37,6 +37,14 @@
       "in": "host"
     },
     {
+      "id": "history",
+      "kind": "tool",
+      "label": "Look up, add notes",
+      "in": "host",
+      "side": "write",
+      "provider": "custom"
+    },
+    {
       "id": "customer-history",
       "kind": "store",
       "label": "customer-history",
@@ -99,7 +107,7 @@
       "kind": "read"
     },
     {
-      "from": "support",
+      "from": "history",
       "to": "customer-history",
       "kind": "read-write"
     },
@@ -107,6 +115,11 @@
       "from": "start",
       "to": "support",
       "kind": "sequence"
+    },
+    {
+      "from": "support",
+      "to": "history",
+      "kind": "invoke"
     },
     {
       "from": "support",

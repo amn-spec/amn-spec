@@ -4,12 +4,14 @@ amn "Support agent"
   env vendor-hosted host "Support platform" {
     agent support "Support agent" on main
       reads prompt:support-policy
+    tool history "Look up, add notes" side=write provider=custom
       readwrites store:customer-history scope=user
   }
   env third-party {
     mcp orders "Orders" tools lookup_order(read), issue_refund(irreversible)
   }
   start -> support
+  support ~> history
   support ~> orders.lookup_order
   support -> gate refund_ok "Agent lead approves" -> support ~> orders.issue_refund
   refund_ok -> end escalated "Lead takes over" : rejected

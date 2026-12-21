@@ -158,10 +158,18 @@ test('MCP tools collapse into their server, and connectors take the tool name', 
 test('satellites: context above its actor, capabilities below', () => {
   const L = layout(byName['08'], {});
   const lead = L.nodes.lead;
-  for (const id of ['sys', 'checklist', 'conventions']) assert.ok(L.nodes[id].y + L.nodes[id].h <= lead.y, `${id} above lead`);
+  for (const id of ['sys', 'checklist']) assert.ok(L.nodes[id].y + L.nodes[id].h <= lead.y, `${id} above lead`);
   for (const [a, cap] of [['sec', 'adv'], ['cor', 'run'], ['sty', 'lint']]) {
     assert.ok(L.nodes[cap].y >= L.nodes[a].y + L.nodes[a].h, `${cap} below ${a}`);
   }
+});
+
+test('satellites: what a tool reaches is stacked under it, when only that tool uses it', () => {
+  const L = layout(parse('amn\n  start api\n  agent a "A"\n  tool t "Notes" side=write provider=custom readwrites store:s\n  tool u "Look up" side=read provider=builtin system=crm\n  system crm "CRM"\n  start -> a -> end returned\n  a ~> t\n  a ~> u\n'));
+  const below = (x, y) => assert.ok(L.nodes[x].y >= L.nodes[y].y + L.nodes[y].h, `${x} below ${y}`);
+  below('t', 'a'); below('s', 't'); below('u', 'a'); below('crm', 'u');
+  const two = layout(parse('amn\n  start api\n  agent a "A" reads store:s\n  tool t "Notes" side=write provider=custom writes s\n  start -> a -> end returned\n  a ~> t\n'));
+  assert.ok(two.nodes.s, 'a store with two users is still drawn');
 });
 
 test('control flow runs left to right', () => {
@@ -249,6 +257,12 @@ test('hooks attach to their agent and carry the deterministic mark; API tools li
   assert.match(svg, /API · can.t undo/);
   assert.match(svg, /Hook attached to/);
   assert.match(svg, /Deterministic: code, not a model/);
+});
+
+test('any tool or MCP server that names a system is linked to it', () => {
+  const svg = render(parse('amn\n  agent a "A"\n  system s "CRM"\n  tool t "Look up" side=read provider=builtin system=s\n  mcp x "X" system=s tools find(read)\n  a ~> t\n  a ~> x.find\n'));
+  assert.match(svg, /class="amn-implied" data-kind="invoke" data-from="t" data-to="s"/);
+  assert.match(svg, /class="amn-implied" data-kind="invoke" data-from="x" data-to="s"/);
 });
 
 test('untrusted input, delegate context and loop limits are drawn and explained in the key', () => {

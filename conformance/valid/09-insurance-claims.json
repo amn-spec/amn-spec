@@ -78,11 +78,27 @@
       }
     },
     {
+      "id": "wording",
+      "kind": "tool",
+      "label": "Search policy wording",
+      "in": "insurer",
+      "side": "read",
+      "provider": "custom"
+    },
+    {
       "id": "policy",
       "kind": "store",
       "label": "policy",
       "in": "insurer",
       "type": "knowledge"
+    },
+    {
+      "id": "record",
+      "kind": "tool",
+      "label": "Claim record",
+      "in": "insurer",
+      "side": "write",
+      "provider": "custom"
     },
     {
       "id": "history",
@@ -211,11 +227,11 @@
   "connectors": [
     {
       "from": "policy",
-      "to": "orch",
+      "to": "wording",
       "kind": "read"
     },
     {
-      "from": "orch",
+      "from": "record",
       "to": "history",
       "kind": "read-write"
     },
@@ -238,6 +254,16 @@
       "from": "pii",
       "to": "orch",
       "kind": "sequence"
+    },
+    {
+      "from": "orch",
+      "to": "wording",
+      "kind": "invoke"
+    },
+    {
+      "from": "orch",
+      "to": "record",
+      "kind": "invoke"
     },
     {
       "from": "orch",
