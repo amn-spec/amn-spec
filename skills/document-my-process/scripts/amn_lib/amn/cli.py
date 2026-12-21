@@ -123,6 +123,16 @@ def cmd_page(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_import(args: argparse.Namespace) -> int:
+    from .oas import from_open_agent_spec, OasImportError
+    try:
+        model = from_open_agent_spec(_read(args.file))
+    except (OasImportError, ValueError) as e:
+        raise _CliError(f"cannot import {args.file}: {e}") from e
+    _write(args.output, _dump(model))
+    return 0
+
+
 def build_arg_parser() -> argparse.ArgumentParser:
     p = argparse.ArgumentParser(prog="amn", description="AMN (Agent Modelling Notation) tools")
     sub = p.add_subparsers(dest="command", metavar="COMMAND")
@@ -156,6 +166,12 @@ def build_arg_parser() -> argparse.ArgumentParser:
     sp.add_argument("--title", help="page title (default meta.title)")
     sp.add_argument("--summary", help="one-paragraph summary shown under the title")
     sp.set_defaults(func=cmd_page)
+
+    sp = sub.add_parser("import", help="convert another format into an AMN JSON model")
+    sp.add_argument("format", choices=["oas"], help="oas: Open Agent Spec (Agent Spec) JSON")
+    sp.add_argument("file", help="input file ('-' for stdin)")
+    sp.add_argument("-o", "--output", help="write the JSON here instead of stdout")
+    sp.set_defaults(func=cmd_import)
     return p
 
 

@@ -273,7 +273,7 @@ AMN/
 - [x] **v0.1**: JSON Schema, conformance suite, draw.io, Excalidraw and Lucid libraries, eleven worked examples
 - [x] **v0.2 tooling**: text-syntax parser (JavaScript and Python), linter, renderer with auto-layout, web viewer, Mermaid export
 - [x] **v0.3 skill**: `document-my-process` as a working open skill
-- [ ] **v0.3 importers**: OpenTelemetry GenAI traces and Open Agent Spec
+- [x] **v0.3 importer**: Open Agent Spec (`amn import oas`)
 - [ ] **v0.5 community**: a Mermaid plugin so `amn` code blocks render natively, framework profiles, a gallery of real systems
 - [ ] **v1.0**: frozen core after feedback from at least three teams using AMN on real systems
 

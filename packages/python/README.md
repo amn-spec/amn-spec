@@ -85,3 +85,21 @@ The conformance tests compare against `conformance/valid/*.json`, `*.lint.json` 
 ## Licence
 
 MIT, like the rest of the code in this repository.
+
+## Importing Open Agent Spec
+
+`amn import oas FILE.json [-o model.json]` (or `amn.from_open_agent_spec(doc)`) converts an [Open Agent Spec](https://github.com/oracle/agent-spec) component, serialised as JSON by `pyagentspec`'s `AgentSpecSerializer`, into an AMN model. It resolves `$component_ref` and `$referenced_components` and maps:
+
+| Agent Spec | AMN |
+| --- | --- |
+| `Agent` (`llm_config`, `system_prompt`, `tools`, `toolboxes`, `human_in_the_loop`) | agent, model + runs-on, system prompt (named only), tools + invoke, human + message |
+| `ManagerWorkers` | orchestrator delegating to subagents |
+| `Swarm` | agents with handoffs |
+| `A2AAgent`, `RemoteAgent`, `OciAgent` | agent with a `remote` badge |
+| `ServerTool`, `ClientTool`, `BuiltinTool`, `RemoteTool` (GET is `read`, other methods `write`) | tool |
+| `MCPTool` | tool under an MCP server named after its client transport |
+| `OpenAiConfig`, `OciGenAiConfig`, `GeminiConfig` / `VllmConfig`, `OllamaConfig` | model hosted by a vendor / locally |
+| `Flow` with `StartNode`, `EndNode`, `LlmNode`, `AgentNode`, `ToolNode`, `ApiNode`, `BranchingNode`, `InputMessageNode`, `OutputMessageNode`, `MapNode`, `ParallelMapNode`, `ParallelFlowNode`, `FlowNode`, `CatchExceptionNode`, `ControlFlowEdge` | flow view: start, end, model call, agent, tool, decision (branch names as labels), wait, parallel, group |
+| anything else | external system marked `inferred`, with its original `oasType` |
+
+Prompt text, prompt templates, URLs, headers and keys are never copied into the model. Data-flow edges are not drawn. Agent Spec does not say whether a server or client tool writes, so those tools get lint warning W9 until you set `side`.

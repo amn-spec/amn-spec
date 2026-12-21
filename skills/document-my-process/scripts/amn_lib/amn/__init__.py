@@ -11,6 +11,7 @@ from .parser import parse
 from .printer import print_text
 from .lint import lint, has_errors
 from .page import build_page, find_secrets, SecretFoundError
+from .oas import from_open_agent_spec, OasImportError
 
 __version__ = "0.1.0"
 
@@ -23,5 +24,7 @@ __all__ = [
     "build_page",
     "find_secrets",
     "SecretFoundError",
+    "from_open_agent_spec",
+    "OasImportError",
     "__version__",
 ]
