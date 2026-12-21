@@ -33,9 +33,12 @@ const exists = (p) => fs.existsSync(path.join(ROOT, p));
 /** Where the gallery takes its examples from, in display order. */
 const EXAMPLE_SOURCES = [
   { dir: 'examples/simple', group: 'start', groupLabel: 'Start here' },
-  { dir: 'conformance/valid', group: 'patterns', groupLabel: 'Patterns and systems' },
+  { dir: 'conformance/valid', group: 'patterns', groupLabel: 'Patterns' },
   { file: 'skills/document-my-process/references/examples/amn-build-session.amn', group: 'self', groupLabel: 'Self-documented' },
 ];
+
+/** Fixtures big enough to be whole systems, in display order; the rest are patterns. */
+const SYSTEMS = ['claude-code', 'code-review', 'insurance-claims'];
 
 const BLURBS = JSON.parse(fs.readFileSync(path.join(SRC, 'examples.json'), 'utf8'));
 
@@ -95,7 +98,20 @@ export function loadExamples() {
       });
     }
   }
-  return out;
+  // whole systems come after the patterns, so the gallery runs from small to large
+  for (const ex of out) if (SYSTEMS.includes(ex.slug)) { ex.group = 'systems'; ex.groupLabel = 'Full systems'; ex.tags[0] = 'systems'; }
+  const rank = (e) => ['start', 'patterns', 'systems', 'self'].indexOf(e.group);
+  return out.sort((a, b) => rank(a) - rank(b) || SYSTEMS.indexOf(a.slug) - SYSTEMS.indexOf(b.slug));
+}
+
+/** The Learn page's own small diagrams, in teaching order. Not in the gallery. */
+export function loadLessons() {
+  const dir = path.join(SRC, 'lessons');
+  return fs.readdirSync(dir).filter((f) => f.endsWith('.amn')).sort().map((f) => {
+    const text = fs.readFileSync(path.join(dir, f), 'utf8');
+    const model = parse(text);
+    return { slug: 'learn-' + exampleSlug(f), file: `site/src/lessons/${f}`, text, model, title: model.meta.title, groupLabel: 'Learn, step by step', findings: lint(model) };
+  });
 }
 
 // ------------------------------------------------------------------ links in Markdown
@@ -297,6 +313,17 @@ export function viewer(id, opts = {}) {
   return `<amn-viewer ${attrs.join(' ')}></amn-viewer>`;
 }
 
+/**
+ * A diagram that also works on a phone: the interactive viewer on wide
+ * screens, and a readable picture you scroll sideways on narrow ones.
+ */
+export function diagram(id, ex) {
+  const width = Math.round(Number(ex.svg.match(/width="([\d.]+)"/)[1]) * 0.8);
+  return `${amnScript(id, ex.text)}<div class="fig-wide">${viewer(id)}</div>
+<div class="fig-phone" tabindex="0" role="region" aria-label="Diagram, scrolls sideways: ${esc(ex.title)}"><img src="${esc(ex.svgUrl)}" alt="AMN diagram: ${esc(ex.title)}" loading="lazy" style="width:${width}px"></div>
+<p class="fig-hint muted">Swipe the diagram sideways to see all of it.</p>`;
+}
+
 // ------------------------------------------------------------------ build
 
 export async function build(outDir = path.join(here, 'dist')) {
@@ -326,11 +353,19 @@ export async function build(outDir = path.join(here, 'dist')) {
 
   // 3. examples
   const examples = loadExamples();
-  const ctx = { examples, REPO_URL, BRANCH, catalogue, esc, inline, markdown, amnScript, viewer, render, read, exists, specFile, ICONS };
+  const lessons = loadLessons();
+  for (const l of lessons) {
+    l.svg = render(l.model, { idPrefix: 'amn-' + l.slug });
+    l.svgUrl = `/lessons/${l.slug}.svg`;
+    write(l.svgUrl.slice(1), l.svg + '\n');
+  }
+  const ctx = { examples, lessons, diagram, REPO_URL, BRANCH, catalogue, esc, inline, markdown, amnScript, viewer, render, read, exists, specFile, ICONS };
   for (const ex of examples) {
     write(`examples/${ex.slug}.amn`, ex.text);
     write(`examples/${ex.slug}.json`, JSON.stringify(ex.model, null, 2) + '\n');
-    write(`examples/${ex.slug}.svg`, render(ex.model, { idPrefix: 'amn-' + ex.slug }) + '\n');
+    ex.svg = render(ex.model, { idPrefix: 'amn-' + ex.slug });
+    ex.svgUrl = `/examples/${ex.slug}.svg`;
+    write(`examples/${ex.slug}.svg`, ex.svg + '\n');
   }
   write('examples/index.json', JSON.stringify(examples.map((e) => ({ slug: e.slug, title: e.title, group: e.groupLabel, view: e.view, file: e.file })), null, 2) + '\n');
 
@@ -373,7 +408,7 @@ ${renderBlocks(blocks.filter((b) => b !== h1), opts).replace(/^/, `<h1>${inline(
     const mod = await import(pathToFileURL(path.join(pagesDir, name)).href);
     for (const p of mod.pages(ctxSym)) addPage(p.file, p.urlPath, p);
   }
-  return { OUT, pages, examples };
+  return { OUT, pages, examples, lessons };
 }
 
 async function main() {

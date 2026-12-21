@@ -1,0 +1,13 @@
+amn "A support agent that can give refunds"
+  models { model main "General model" }
+  start human "Customer writes" via chat
+  agent support "Support agent" on main
+    reads prompt:support-policy
+    readwrites store:customer-history scope=user
+  tool lookup "Look up order" side=read provider=custom
+  tool refund "Issue refund" side=irreversible provider=custom
+  start -> support
+  support ~> lookup
+  support -> gate refund_ok "Agent lead approves" -> support ~> refund
+  refund_ok -> end escalated "Lead takes over" : rejected
+  support -> end returned
