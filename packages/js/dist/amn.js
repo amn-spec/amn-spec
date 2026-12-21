@@ -1,4 +1,4 @@
-/*! amn-notation 0.1.0 | MIT | bundled from src/ by scripts/build.mjs */
+/*! amn-notation 0.2.0 | MIT | bundled from src/ by scripts/build.mjs */
 (function () {
 'use strict';
 // ---- src/catalogue.js
