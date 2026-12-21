@@ -47,8 +47,8 @@ for key, fn, label in [("code-review", code_review, "AMN flow and deployment vie
     body = svg.replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" ', 1).replace("<defs>", FILE_CSS + '<rect width="100%" height="100%" fill="#fff"/><defs>', 1)
     body = re.sub(r'^<svg ', f'<svg x="0" y="0" width="{vw:g}" height="{vh:g}" ', body)
     keysvg = re.sub(r'^<svg ', f'<svg x="0" y="{vh:g}" ', keyd["svg"])
-    th = vh + keyd["height"]
-    file_svg = (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {vw:g} {th:g}" width="{vw:g}" height="{th:g}" role="img" aria-label="{label}, with key">'
+    th, tw = vh + keyd["height"], max(vw, keyd["width"])
+    file_svg = (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {tw:g} {th:g}" width="{tw:g}" height="{th:g}" role="img" aria-label="{label}, with key">'
                 f'{body}{keysvg}</svg>')
     open(f"{OUT}/examples/{key}.svg", "w").write(file_svg)
 

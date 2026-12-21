@@ -232,13 +232,29 @@ function sampleMark(mark, x, y) {
  * @param {string} prefix SVG id prefix (for markers)
  * @returns {{ svg: string, height: number }}
  */
+/** The key never grows past this many rows: further entries start a new column to the right. */
+export const MAX_KEY_ROWS = 4;
+
+/** Width the key needs on its own, so the canvas can grow sideways to fit it. */
+export function legendWidth(L) {
+  const items = legendItems(L);
+  if (!items.length) return 0;
+  const colW = keyColumnWidth(items);
+  const cols = Math.ceil(items.length / Math.min(MAX_KEY_ROWS, items.length));
+  return 2 * PAD + cols * colW - COL_GAP;
+}
+
+function keyColumnWidth(items) {
+  return Math.max(...items.map((it) => SAMPLE_W + 10 + textWidth(it.label, 12, false))) + COL_GAP;
+}
+
 export function drawLegend(L, width, top, prefix) {
   markerPrefix = prefix;
   const items = legendItems(L);
-  if (!items.length) return { svg: '', height: 0 };
-  const colW = Math.max(...items.map((it) => SAMPLE_W + 10 + textWidth(it.label, 12, false))) + COL_GAP;
-  const cols = Math.max(1, Math.floor((width - 2 * PAD) / colW));
-  const rows = Math.ceil(items.length / cols);
+  if (!items.length) return { svg: '', height: 0, width: 0 };
+  const colW = keyColumnWidth(items);
+  const rows = Math.min(MAX_KEY_ROWS, items.length);
+  width = Math.max(width, 2 * PAD + Math.ceil(items.length / rows) * colW - COL_GAP);
   const height = TITLE_H + rows * ITEM_H + PAD;
   let s = `<g class="amn-legend" aria-label="Key">` +
     `<path d="M${PAD} ${f(top + 0.5)}H${f(width - PAD)}" stroke="currentColor" stroke-width="1" opacity=".25"/>` +
@@ -252,5 +268,5 @@ export function drawLegend(L, width, top, prefix) {
       `<text x="${f(x + SAMPLE_W + 10)}" y="${f(y + SAMPLE_H / 2 + 4)}" class="el">${esc(it.label)}</text></g>`;
   });
   s += '</g>';
-  return { svg: s, height };
+  return { svg: s, height, width };
 }

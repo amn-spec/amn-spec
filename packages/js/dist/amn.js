@@ -2573,13 +2573,29 @@ function sampleMark(mark, x, y) {
  * @param {string} prefix SVG id prefix (for markers)
  * @returns {{ svg: string, height: number }}
  */
+/** The key never grows past this many rows: further entries start a new column to the right. */
+const MAX_KEY_ROWS = 4;
+
+/** Width the key needs on its own, so the canvas can grow sideways to fit it. */
+function legendWidth(L) {
+  const items = legendItems(L);
+  if (!items.length) return 0;
+  const colW = keyColumnWidth(items);
+  const cols = Math.ceil(items.length / Math.min(MAX_KEY_ROWS, items.length));
+  return 2 * PAD + cols * colW - COL_GAP;
+}
+
+function keyColumnWidth(items) {
+  return Math.max(...items.map((it) => SAMPLE_W + 10 + textWidth(it.label, 12, false))) + COL_GAP;
+}
+
 function drawLegend(L, width, top, prefix) {
   markerPrefix = prefix;
   const items = legendItems(L);
-  if (!items.length) return { svg: '', height: 0 };
-  const colW = Math.max(...items.map((it) => SAMPLE_W + 10 + textWidth(it.label, 12, false))) + COL_GAP;
-  const cols = Math.max(1, Math.floor((width - 2 * PAD) / colW));
-  const rows = Math.ceil(items.length / cols);
+  if (!items.length) return { svg: '', height: 0, width: 0 };
+  const colW = keyColumnWidth(items);
+  const rows = Math.min(MAX_KEY_ROWS, items.length);
+  width = Math.max(width, 2 * PAD + Math.ceil(items.length / rows) * colW - COL_GAP);
   const height = TITLE_H + rows * ITEM_H + PAD;
   let s = `<g class="amn-legend" aria-label="Key">` +
     `<path d="M${PAD} ${f(top + 0.5)}H${f(width - PAD)}" stroke="currentColor" stroke-width="1" opacity=".25"/>` +
@@ -2593,10 +2609,10 @@ function drawLegend(L, width, top, prefix) {
       `<text x="${f(x + SAMPLE_W + 10)}" y="${f(y + SAMPLE_H / 2 + 4)}" class="el">${esc(it.label)}</text></g>`;
   });
   s += '</g>';
-  return { svg: s, height };
+  return { svg: s, height, width };
 }
 
-return { legendItems: legendItems, drawLegend: drawLegend };
+return { legendItems: legendItems, MAX_KEY_ROWS: MAX_KEY_ROWS, legendWidth: legendWidth, drawLegend: drawLegend };
 })();
 
 // ---- src/render/svg.js
@@ -2604,7 +2620,7 @@ const __m8 = (function () {
 // Draw a laid-out AMN model as a standalone SVG string.
 
 const f = __m6.f; const glyph = __m6.glyph; const rrect = __m6.rrect; const hexa = __m6.hexa; const doc = __m6.doc; const cyl = __m6.cyl; const diamond = __m6.diamond; const octa = __m6.octa; const slab = __m6.slab; const circleEvent = __m6.circleEvent; const esc = __m6.esc; const textWidth = __m6.textWidth; const hookBox = __m6.hookBox; const detMark = __m6.detMark; const KIND_GLYPH = __m6.KIND_GLYPH; const START_GLYPH = __m6.START_GLYPH; const END_GLYPH = __m6.END_GLYPH; const ENV_GLYPH = __m6.ENV_GLYPH; const FAMILY_CLASS = __m6.FAMILY_CLASS;
-const drawLegend = __m9.drawLegend;
+const drawLegend = __m9.drawLegend; const legendWidth = __m9.legendWidth;
 
 const FONT = "Inter,system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif";
 
@@ -2923,7 +2939,8 @@ function toSVG(L, model, opts = {}) {
   const meta = (model && model.meta) || {};
   const title = meta.title ? String(meta.title) : 'AMN diagram';
   const aria = `AMN ${L.view.type} view: ${title}`;
-  const W = L.width;
+  // The key is at most 4 rows deep and grows sideways, so a long key can make the canvas wider than the drawing.
+  const W = opts.legend === false ? L.width : Math.max(L.width, legendWidth(L));
   const legend = opts.legend === false ? { svg: '', height: 0 } : drawLegend(L, W, L.height, P);
   const H = L.height + legend.height;
   const out = [];

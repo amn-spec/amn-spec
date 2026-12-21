@@ -44,3 +44,14 @@ test('legend can be turned off and grows the canvas when on', () => {
   const h = (s) => Number(s.match(/viewBox="0 0 \S+ (\S+)"/)[1]);
   assert.ok(h(on) > h(off));
 });
+
+test('key is never more than 4 rows deep; extra entries add columns', async () => {
+  const { readFileSync, readdirSync } = await import('node:fs');
+  const dir = new URL('../../../conformance/valid/', import.meta.url);
+  for (const f of readdirSync(dir).filter((n) => n.endsWith('.json') && !n.endsWith('.lint.json'))) {
+    const model = JSON.parse(readFileSync(new URL(f, dir), 'utf8'));
+    const svg = render(model);
+    const ys = new Set([...svg.matchAll(/y="([\d.]+)" class="el">[^<]*<\/text><\/g>/g)].map((m) => m[1]));
+    assert.ok(ys.size <= 4, `${f}: key has ${ys.size} rows`);
+  }
+});

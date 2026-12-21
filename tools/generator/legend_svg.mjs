@@ -12,9 +12,9 @@ const model = JSON.parse(readFileSync(file, 'utf8'));
 const L = layout(model, {});
 // Untinted, to match the stroke-only hand-placed diagrams.
 const full = render(model, { idPrefix: prefix, tint: false });
-const key = drawLegend(L, W, 0, prefix); // also sets the marker prefix it uses
+const key = drawLegend(L, W, 0, prefix); // also sets the marker prefix it uses; at most 4 rows, so it may be wider than W
 const head = full.slice(0, full.indexOf('<rect class="bg"'))
-  .replace(/viewBox="[^"]*" width="[^"]*" height="[^"]*"/, `viewBox="0 0 ${W} ${key.height}" width="${W}" height="${key.height}"`)
+  .replace(/viewBox="[^"]*" width="[^"]*" height="[^"]*"/, `viewBox="0 0 ${key.width} ${key.height}" width="${key.width}" height="${key.height}"`)
   .replace(/aria-label="[^"]*"/, 'aria-label="Key: AMN symbols used in this diagram"');
-const svg = `${head}<rect class="bg" x="0" y="0" width="${W}" height="${key.height}"/>${key.svg}</svg>`;
-process.stdout.write(JSON.stringify({ svg, width: W, height: key.height }));
+const svg = `${head}<rect class="bg" x="0" y="0" width="${key.width}" height="${key.height}"/>${key.svg}</svg>`;
+process.stdout.write(JSON.stringify({ svg, width: key.width, height: key.height }));

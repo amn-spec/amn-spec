@@ -4,7 +4,7 @@ import {
   f, glyph, rrect, hexa, doc, cyl, diamond, octa, slab, circleEvent, esc, textWidth, hookBox, detMark,
   KIND_GLYPH, START_GLYPH, END_GLYPH, ENV_GLYPH, FAMILY_CLASS,
 } from './glyphs.js';
-import { drawLegend } from './legend.js';
+import { drawLegend, legendWidth } from './legend.js';
 
 const FONT = "Inter,system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif";
 
@@ -323,7 +323,8 @@ export function toSVG(L, model, opts = {}) {
   const meta = (model && model.meta) || {};
   const title = meta.title ? String(meta.title) : 'AMN diagram';
   const aria = `AMN ${L.view.type} view: ${title}`;
-  const W = L.width;
+  // The key is at most 4 rows deep and grows sideways, so a long key can make the canvas wider than the drawing.
+  const W = opts.legend === false ? L.width : Math.max(L.width, legendWidth(L));
   const legend = opts.legend === false ? { svg: '', height: 0 } : drawLegend(L, W, L.height, P);
   const H = L.height + legend.height;
   const out = [];
