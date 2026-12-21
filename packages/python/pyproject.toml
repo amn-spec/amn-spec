@@ -1,0 +1,29 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "amn-notation"
+version = "0.1.0"
+description = "Reference Python implementation of AMN (Agent Modelling Notation): text-syntax parser, printer, linter and HTML page builder."
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.9"
+authors = [{ name = "AMN contributors" }]
+keywords = ["amn", "agents", "diagram", "notation", "modelling"]
+classifiers = [
+  "License :: OSI Approved :: MIT License",
+  "Programming Language :: Python :: 3",
+  "Programming Language :: Python :: 3 :: Only",
+  "Operating System :: OS Independent",
+]
+dependencies = []
+
+[project.urls]
+Homepage = "https://github.com/joebaldwin95/AMN"
+
+[project.scripts]
+amn = "amn.cli:main"
+
+[tool.setuptools]
+packages = ["amn"]

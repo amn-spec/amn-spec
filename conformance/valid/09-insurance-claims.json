@@ -1,0 +1,359 @@
+{
+  "amn": "0.1",
+  "meta": {
+    "title": "Insurance claim processing agent"
+  },
+  "views": [
+    {
+      "type": "flow"
+    }
+  ],
+  "elements": [
+    {
+      "id": "large",
+      "kind": "model",
+      "label": "Large model",
+      "hosting": "vendor-api",
+      "region": "eu"
+    },
+    {
+      "id": "vision",
+      "kind": "model",
+      "label": "Vision model",
+      "hosting": "vendor-api",
+      "region": "eu"
+    },
+    {
+      "id": "insurer",
+      "kind": "environment",
+      "label": "Insurer cloud, EU",
+      "env": "self-hosted",
+      "region": "eu"
+    },
+    {
+      "id": "fraud_model",
+      "kind": "model",
+      "label": "Fraud model",
+      "in": "insurer",
+      "hosting": "local"
+    },
+    {
+      "id": "app",
+      "kind": "start",
+      "label": "Claim filed",
+      "in": "insurer",
+      "trigger": "human",
+      "channel": "app"
+    },
+    {
+      "id": "mail",
+      "kind": "start",
+      "label": "Claim email",
+      "in": "insurer",
+      "trigger": "event",
+      "source": "inbox"
+    },
+    {
+      "id": "broker",
+      "kind": "start",
+      "label": "Broker agent",
+      "in": "insurer",
+      "trigger": "a2a",
+      "protocol": "a2a",
+      "caller": "broker"
+    },
+    {
+      "id": "pii",
+      "kind": "guardrail",
+      "label": "PII redaction",
+      "in": "insurer",
+      "type": "pii"
+    },
+    {
+      "id": "orch",
+      "kind": "orchestrator",
+      "label": "Claims orchestrator",
+      "in": "insurer",
+      "loop": {
+        "max": 5
+      }
+    },
+    {
+      "id": "policy",
+      "kind": "knowledge-source",
+      "label": "policy",
+      "in": "insurer"
+    },
+    {
+      "id": "history",
+      "kind": "memory",
+      "label": "history",
+      "in": "insurer",
+      "scope": "project"
+    },
+    {
+      "id": "reader",
+      "kind": "subagent",
+      "label": "Document reader",
+      "in": "insurer"
+    },
+    {
+      "id": "coverage",
+      "kind": "subagent",
+      "label": "Coverage check",
+      "in": "insurer"
+    },
+    {
+      "id": "fraud",
+      "kind": "subagent",
+      "label": "Fraud screen",
+      "in": "insurer"
+    },
+    {
+      "id": "extract",
+      "kind": "model-call",
+      "label": "Extract fields",
+      "in": "insurer"
+    },
+    {
+      "id": "pas",
+      "kind": "external-system",
+      "label": "Policy admin API",
+      "in": "insurer",
+      "owner": "insurer"
+    },
+    {
+      "id": "classify",
+      "kind": "model-call",
+      "label": "Fraud classifier",
+      "in": "insurer"
+    },
+    {
+      "id": "score",
+      "kind": "evaluator",
+      "label": "Confidence + amount",
+      "in": "insurer",
+      "threshold": 0.9
+    },
+    {
+      "id": "handler",
+      "kind": "approval",
+      "label": "Claims handler",
+      "in": "insurer",
+      "approver": "claims-handler",
+      "timeout": "48h"
+    },
+    {
+      "id": "route",
+      "kind": "decision",
+      "label": "Route",
+      "in": "insurer"
+    },
+    {
+      "id": "third-party",
+      "kind": "trust-boundary",
+      "level": "third-party"
+    },
+    {
+      "id": "pay",
+      "kind": "tool",
+      "label": "Payments API",
+      "in": "third-party",
+      "side": "irreversible"
+    },
+    {
+      "id": "end-handoff",
+      "kind": "end",
+      "label": "SIU agent",
+      "outcome": "handoff"
+    },
+    {
+      "id": "end-artifact",
+      "kind": "end",
+      "label": "Decline letter",
+      "outcome": "artifact"
+    },
+    {
+      "id": "end-escalated",
+      "kind": "end",
+      "label": "Senior adjuster",
+      "outcome": "escalated"
+    },
+    {
+      "id": "end-returned",
+      "kind": "end",
+      "label": "Decision sent",
+      "outcome": "returned"
+    }
+  ],
+  "connectors": [
+    {
+      "from": "orch",
+      "to": "large",
+      "kind": "runs-on"
+    },
+    {
+      "from": "policy",
+      "to": "orch",
+      "kind": "read"
+    },
+    {
+      "from": "orch",
+      "to": "history",
+      "kind": "read-write"
+    },
+    {
+      "from": "reader",
+      "to": "vision",
+      "kind": "runs-on"
+    },
+    {
+      "from": "coverage",
+      "to": "large",
+      "kind": "runs-on"
+    },
+    {
+      "from": "fraud",
+      "to": "large",
+      "kind": "runs-on"
+    },
+    {
+      "from": "extract",
+      "to": "vision",
+      "kind": "runs-on"
+    },
+    {
+      "from": "classify",
+      "to": "fraud_model",
+      "kind": "runs-on"
+    },
+    {
+      "from": "score",
+      "to": "large",
+      "kind": "runs-on"
+    },
+    {
+      "from": "app",
+      "to": "pii",
+      "kind": "sequence"
+    },
+    {
+      "from": "mail",
+      "to": "pii",
+      "kind": "sequence"
+    },
+    {
+      "from": "broker",
+      "to": "pii",
+      "kind": "sequence"
+    },
+    {
+      "from": "pii",
+      "to": "orch",
+      "kind": "sequence"
+    },
+    {
+      "from": "orch",
+      "to": "reader",
+      "kind": "delegate",
+      "cardinality": 3,
+      "mode": "parallel"
+    },
+    {
+      "from": "orch",
+      "to": "coverage",
+      "kind": "delegate",
+      "cardinality": 3,
+      "mode": "parallel"
+    },
+    {
+      "from": "orch",
+      "to": "fraud",
+      "kind": "delegate",
+      "cardinality": 3,
+      "mode": "parallel"
+    },
+    {
+      "from": "reader",
+      "to": "extract",
+      "kind": "invoke"
+    },
+    {
+      "from": "coverage",
+      "to": "classify",
+      "kind": "invoke"
+    },
+    {
+      "from": "fraud",
+      "to": "classify",
+      "kind": "invoke"
+    },
+    {
+      "from": "coverage",
+      "to": "pas",
+      "kind": "message",
+      "label": "policy lookup"
+    },
+    {
+      "from": "reader",
+      "to": "score",
+      "kind": "sequence"
+    },
+    {
+      "from": "coverage",
+      "to": "score",
+      "kind": "sequence"
+    },
+    {
+      "from": "fraud",
+      "to": "score",
+      "kind": "sequence"
+    },
+    {
+      "from": "score",
+      "to": "end-handoff",
+      "kind": "sequence",
+      "label": "fraud signal"
+    },
+    {
+      "from": "score",
+      "to": "route",
+      "kind": "sequence"
+    },
+    {
+      "from": "route",
+      "to": "pay",
+      "kind": "sequence",
+      "label": "auto, >= 0.9 and < 5000 GBP"
+    },
+    {
+      "from": "route",
+      "to": "handler",
+      "kind": "sequence",
+      "label": "refer"
+    },
+    {
+      "from": "handler",
+      "to": "pay",
+      "kind": "sequence",
+      "label": "approved"
+    },
+    {
+      "from": "handler",
+      "to": "end-artifact",
+      "kind": "sequence",
+      "label": "rejected"
+    },
+    {
+      "from": "handler",
+      "to": "end-escalated",
+      "kind": "sequence",
+      "label": "timed out"
+    },
+    {
+      "from": "pay",
+      "to": "end-returned",
+      "kind": "sequence"
+    }
+  ]
+}

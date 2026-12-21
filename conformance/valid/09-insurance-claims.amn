@@ -19,6 +19,7 @@ amn flow "Insurance claim processing agent"
     modelcall classify "Fraud classifier" on fraud_model
     evaluator score "Confidence + amount" on large threshold=0.9
     approval handler "Claims handler" approver=claims-handler timeout=48h
+    decision route "Route"
   }
   boundary third-party {
     tool pay "Payments API" side=irreversible
@@ -31,7 +32,7 @@ amn flow "Insurance claim processing agent"
   coverage --> pas : policy lookup
   reader, coverage, fraud -> score
   score -> end handoff "SIU agent" : fraud signal
-  score -> decision route "Route"
+  score -> route
   route -> pay : auto, >= 0.9 and < 5000 GBP
   route -> handler : refer
   handler -> pay : approved

@@ -147,7 +147,7 @@ The grammar is in the [spec](../spec/amn-spec-v0.1.md#text-syntax-grammar). Thes
 
 ### Declarations
 
-`<keyword> <id> ["Label"] <clauses…>` declares one element. Several elements of the same keyword can share a line: `subagent sec "Security", cor "Correctness" on fast` declares both and the trailing clauses apply to **each**.
+`<keyword> <id> ["Label"] <clauses…>` declares one element. Several elements of the same keyword can share a line: `subagent sec "Security", cor "Correctness" on fast` declares both and the trailing clauses apply to **each**. The ids on such a line are declared first, in order; then the clauses are applied to each element in turn, so the connectors they make come element by element. Declaring the same id twice is a syntax error.
 
 Clauses:
 
@@ -163,6 +163,8 @@ Clauses:
 | `via <word>` | On `start`: `channel` |
 | `key=value` | A field on the element |
 
+A `key=value` written after a `loop` clause goes into the loop, after a ref list (`reads`, `writes`, `readwrites`, `produces`) onto the referenced elements, and anywhere else (including after `on`, `tools` or `via`) onto the declared element.
+
 A **ref** `k:id` names an element. If no element with that id exists by the end of parsing, one is created with the kind from `k` (any element keyword: `prompt`, `fewshot`, `memory`, `knowledge`, `artifact`, `skill`, `tool`, …), `label` equal to its id, and the same `in` as the element whose clause created it. `key=value` attributes written after a ref list apply to the referenced elements (`readwrites memory:history scope=user` sets `scope` on `history`), and not to the declaring element.
 
 ### Events
@@ -171,6 +173,7 @@ A **ref** `k:id` names an element. If no element with that id exists by the end 
 - `end <outcome> ["Label"] [attrs]` is only written inside a flow statement and always creates a new element, id `end-<outcome>`, then `end-<outcome>-2`, …
 - `wait <trigger> [id] ["Label"]` declares an intermediate event (id default `wait`, `wait-2`, …).
 - `error [id] ["Label"] at <element>` declares an error event with `attachedTo` (id default `error`, …).
+- An automatic id (`start-2`, `end-returned-2`, `third-party-2`) skips ids already declared at that point; ids that are only referenced do not count.
 - Aliases accepted when reading, never written: trigger `webhook` → `event`, `spawn` → `parent`; outcome `result` → `returned`.
 
 ### Containers
@@ -188,9 +191,11 @@ A **ref** `k:id` names an element. If no element with that id exists by the end 
 - `nodes` is a comma-separated list. Each is a reference (`id` or `server.tool`), an inline declaration (`approval ok "Sign-off"`), or `end <outcome> ["Label"]`.
 - Each arrow connects every node on its left to every node on its right.
 - A reference to an id not declared anywhere in the document is an error (W1).
-- `: label` sets `label` on the connectors made by the **last** arrow of the statement.
+- `: label` sets `label` on the connectors made by the **last** arrow of the statement. The label is the rest of the line up to `;` or `#`, trimmed; write it as a string (`: "a; b"`) to include those characters.
 - `[n, parallel]`, `[*, async]`, `[3]` set `cardinality` (and `mode`) on every connector made by that arrow.
-- `..>` makes a `read` connector when the left node is a context element or skill, and a `write` connector otherwise.
+- `..>` makes a `read` connector when the left node is a context element or skill, and a `write` connector otherwise (decided once the whole document is read, from the left node's final kind).
+- `<=` points right to left: `lead <= sec` is a `return` connector from `sec` to `lead`.
+- An inline declaration's own clause connectors (`a -> agent b "B" on m`) come before the connectors of the arrow that leads into it.
 - An arrow into `server.tool` points at the tool element.
 
 ### Profiles and run steps
@@ -201,7 +206,7 @@ A **ref** `k:id` names an element. If no element with that id exists by the end 
 
 ### Output order
 
-Parsers emit elements in the order they are first declared or referenced, and connectors in the order their clauses and statements appear. Key order inside an object carries no meaning, so the conformance suite compares documents as deep-equal JSON with key order ignored but array order kept. Two implementations that follow these rules produce equal JSON for the same text.
+Parsers emit elements in the order they are first declared or referenced (a reference in a clause, a flow statement, an `at` or a `step` all count), and connectors in the order their clauses and statements appear. Key order inside an object carries no meaning, so the conformance suite compares documents as deep-equal JSON with key order ignored but array order kept. Two implementations that follow these rules produce equal JSON for the same text.
 
 ### Printing JSON back to text
 
@@ -209,7 +214,7 @@ Printers produce canonical text that parses back to an equal model (except key o
 
 ## 6. Linter rules, precisely
 
-The spec lists rules W1 to W12. Implementations check them as follows, so that all linters report the same findings. A finding is `{ "rule": "W8", "severity": "warning", "message": "…", "element": "id" }` (or `"connector": index` for a connector finding). Errors are W1 to W7; warnings are W8 to W12.
+The spec lists rules W1 to W12. Implementations check them as follows, so that all linters report the same findings. A finding is `{ "rule": "W8", "severity": "warning", "message": "…", "element": "id" }` (or `"connector": index` for a connector finding, `"step": index` for a run step, and neither for the whole document; indexes count from 0). Errors are W1 to W7; warnings are W8 to W12.
 
 Terms used below:
 
@@ -229,14 +234,14 @@ Terms used below:
 | W1 | error | Every element has an `id` and `kind`; ids are unique; `kind` is a core kind or `prefix:name` with `prefix` listed in `profiles` and an `extends` that is a core kind (text keyword or kind name). Every connector's `from` and `to`, every `in`, `parent`, `server`, `attachedTo`, and every run step's `from`/`to` name an existing element. Connector `kind` is a core connector kind. |
 | W2 | error | `delegate`, `handoff` and `return` go from an actor kind to an actor kind. `invoke` goes from an actor kind, `evaluator` or `guardrail` to a capability kind. `runs-on` goes from a reasoning kind, `guardrail` or `model-router` to `model` or `model-router`. `read` goes from a context kind or `skill` to an actor or reasoning kind. `write` and `read-write` go from an actor or reasoning kind to a context kind. `produces` goes from an actor or reasoning kind to `artifact`. |
 | W3 | error | A `subagent` has exactly one parent: the set of distinct sources of `delegate` connectors into it, plus its `parent` field if set, has exactly one member. |
-| W4 | error | Only when `views` includes `flow`: there is at least one `start` and one `end`; every flow-kind element (except `error` events and humans that only take part in `message` connectors) is reachable from some `start` along flow connectors. An `error` event counts as reachable when its `attachedTo` is. |
-| W5 | error | A `parallel` element with two or more outgoing `sequence` connectors is a split. It is valid when some other `parallel` element with two or more incoming `sequence` connectors is reachable from it along `sequence` connectors, or when every outgoing branch reaches an `end` without passing another `parallel`. |
+| W4 | error | Only when `views` includes `flow`: there is at least one `start` and one `end`; every flow-kind element (except `error` events, and humans that have connectors and all of them `message` connectors) is reachable from some `start` along flow connectors. An `error` event counts as reachable when its `attachedTo` is. |
+| W5 | error | A `parallel` element with two or more outgoing `sequence` connectors is a split. It is valid when some other `parallel` element with two or more incoming `sequence` connectors is reachable from it along `sequence` connectors, or when every outgoing branch reaches an `end` without passing another `parallel` and each branch ends in its own end events: the sets of `end` events reachable from each branch (along `sequence`, stopping at any `parallel`) are non-empty and share no element. |
 | W6 | error | An `approval` has an approved branch and a rejected branch among its outgoing `sequence` connectors, and a timed-out branch when it has `timeout`. Labels are matched case-insensitively: containing `approv` → approved; `reject`, `declin` or `deny` → rejected; `time` → timed out. If exactly one outgoing connector has no label, it counts as approved. |
 | W7 | error | Every `in` names a container kind; following `in` never loops; an element's `in` chain has no cycle. |
-| W8 | warning | For each `invoke` whose target side is `write` or `irreversible` and that crosses an environment or trust boundary: some `guardrail` or `approval` reaches the source along flow connectors (walk backwards from the source, any distance). Otherwise warn on the connector. |
+| W8 | warning | For each `invoke` whose target side is `write` or `irreversible` and that crosses an environment or trust boundary: some `guardrail` or `approval` reaches the source along flow connectors (walk backwards from the source, any distance; a source that is itself a guardrail or approval counts). Otherwise warn on the connector. |
 | W9 | warning | Every `tool` has `side`. |
 | W10 | warning | Every reasoning-kind element has an outgoing `runs-on` connector or a `badge` or `model` field. |
 | W11 | warning | Every `loop` badge has `until` or `max`. |
 | W12 | warning | An `invoke` into an `irreversible` target whose source has `inferred: true`. |
 
-Findings are sorted by rule number, then by element order, then connector order.
+Findings are sorted by rule number, then document-level findings, then by element order, then connector order, then run-step order.

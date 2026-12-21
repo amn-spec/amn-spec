@@ -1,0 +1,6 @@
+[
+  { "rule": "W1", "severity": "error", "element": "a" },
+  { "rule": "W1", "severity": "error", "element": "p" },
+  { "rule": "W1", "severity": "error", "connector": 0 },
+  { "rule": "W10", "severity": "warning", "element": "a" }
+]

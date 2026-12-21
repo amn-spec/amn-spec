@@ -1,0 +1,17 @@
+{
+  "name": "amn-notation",
+  "version": "0.1.0",
+  "description": "Reference JavaScript implementation of AMN (Agent Modelling Notation): text-syntax parser, printer, linter, auto-layout SVG renderer and web viewer.",
+  "type": "module",
+  "license": "MIT",
+  "private": true,
+  "repository": { "type": "git", "url": "https://github.com/joebaldwin95/AMN.git", "directory": "packages/js" },
+  "main": "src/index.js",
+  "exports": { ".": "./src/index.js" },
+  "bin": { "amn": "src/cli.js" },
+  "engines": { "node": ">=18" },
+  "scripts": {
+    "test": "node --test test/",
+    "build": "node scripts/build.mjs"
+  }
+}

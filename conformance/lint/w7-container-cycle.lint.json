@@ -1,0 +1,6 @@
+[
+  { "rule": "W7", "severity": "error", "element": "e1" },
+  { "rule": "W7", "severity": "error", "element": "e2" },
+  { "rule": "W7", "severity": "error", "element": "a" },
+  { "rule": "W10", "severity": "warning", "element": "a" }
+]

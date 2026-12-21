@@ -1,0 +1,23 @@
+{
+  "amn": "0.1",
+  "meta": { "title": "Prompt chain with a gate" },
+  "views": [ { "type": "flow" } ],
+  "elements": [
+    { "id": "fast", "kind": "model", "label": "Fast model" },
+    { "id": "start", "kind": "start", "label": "Article submitted", "trigger": "api" },
+    { "id": "outline", "kind": "model-call", "label": "Outline" },
+    { "id": "draft", "kind": "model-call", "label": "Draft" },
+    { "id": "style", "kind": "guardrail", "label": "Style check", "type": "policy" },
+    { "id": "end-failed", "kind": "end", "outcome": "failed" },
+    { "id": "end-artifact", "kind": "end", "label": "Article", "outcome": "artifact" }
+  ],
+  "connectors": [
+    { "from": "outline", "to": "fast", "kind": "runs-on" },
+    { "from": "draft", "to": "fast", "kind": "runs-on" },
+    { "from": "start", "to": "outline", "kind": "sequence" },
+    { "from": "outline", "to": "style", "kind": "sequence" },
+    { "from": "style", "to": "draft", "kind": "sequence", "label": "pass" },
+    { "from": "style", "to": "end-failed", "kind": "sequence", "label": "fail" },
+    { "from": "draft", "to": "end-artifact", "kind": "sequence" }
+  ]
+}

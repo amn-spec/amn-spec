@@ -1,0 +1,4 @@
+[
+  { "rule": "W2", "severity": "error", "connector": 2 },
+  { "rule": "W3", "severity": "error", "element": "s" }
+]

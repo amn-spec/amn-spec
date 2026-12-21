@@ -1,0 +1,26 @@
+{
+  "amn": "0.1",
+  "meta": { "title": "Scheduled agent in a sandbox" },
+  "views": [ { "type": "flow" } ],
+  "elements": [
+    { "id": "main", "kind": "model", "label": "General model" },
+    { "id": "start", "kind": "start", "label": "Nightly at 02:00", "trigger": "schedule" },
+    { "id": "ci", "kind": "environment", "label": "CI sandbox", "env": "sandbox", "isolation": "container", "egress": "allowlist", "lifetime": "ephemeral" },
+    { "id": "fixer", "kind": "agent", "label": "Dependency updater", "in": "ci" },
+    { "id": "tests", "kind": "code-execution", "label": "Test runner", "in": "ci", "side": "read" },
+    { "id": "repo", "kind": "mcp-server", "label": "Git host" },
+    { "id": "repo.open_pr", "kind": "tool", "label": "open_pr", "side": "write", "server": "repo" },
+    { "id": "review", "kind": "approval", "label": "Maintainer reviews PR" },
+    { "id": "end-artifact", "kind": "end", "label": "Merged PR", "outcome": "artifact" },
+    { "id": "end-failed", "kind": "end", "label": "PR closed", "outcome": "failed" }
+  ],
+  "connectors": [
+    { "from": "fixer", "to": "main", "kind": "runs-on" },
+    { "from": "start", "to": "fixer", "kind": "sequence" },
+    { "from": "fixer", "to": "tests", "kind": "invoke" },
+    { "from": "fixer", "to": "repo.open_pr", "kind": "invoke" },
+    { "from": "fixer", "to": "review", "kind": "sequence" },
+    { "from": "review", "to": "end-artifact", "kind": "sequence", "label": "approved" },
+    { "from": "review", "to": "end-failed", "kind": "sequence", "label": "rejected" }
+  ]
+}

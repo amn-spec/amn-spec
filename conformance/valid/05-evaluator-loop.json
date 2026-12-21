@@ -1,0 +1,23 @@
+{
+  "amn": "0.1",
+  "meta": { "title": "Evaluator-optimizer loop" },
+  "views": [ { "type": "flow" } ],
+  "elements": [
+    { "id": "main", "kind": "model", "label": "General model" },
+    { "id": "judge", "kind": "model", "label": "Judge model" },
+    { "id": "start", "kind": "start", "label": "Spawned by planner", "trigger": "parent" },
+    { "id": "writer", "kind": "agent", "label": "Writer" },
+    { "id": "accepted-drafts", "kind": "few-shot", "label": "accepted-drafts" },
+    { "id": "score", "kind": "evaluator", "label": "Quality score", "criteria": "rubric", "threshold": 0.8 },
+    { "id": "end-returned", "kind": "end", "outcome": "returned" }
+  ],
+  "connectors": [
+    { "from": "writer", "to": "main", "kind": "runs-on" },
+    { "from": "accepted-drafts", "to": "writer", "kind": "read" },
+    { "from": "score", "to": "judge", "kind": "runs-on" },
+    { "from": "start", "to": "writer", "kind": "sequence" },
+    { "from": "writer", "to": "score", "kind": "sequence" },
+    { "from": "score", "to": "writer", "kind": "sequence", "label": "below threshold, max=3" },
+    { "from": "score", "to": "end-returned", "kind": "sequence", "label": "pass" }
+  ]
+}

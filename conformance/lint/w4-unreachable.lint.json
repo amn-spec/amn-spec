@@ -1,0 +1,4 @@
+[
+  { "rule": "W4", "severity": "error", "element": "b" },
+  { "rule": "W4", "severity": "error", "element": "end-failed" }
+]

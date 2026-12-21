@@ -1,0 +1,1446 @@
+// Automatic layout for AMN models: a compound layered layout (left to right
+// for control flow), satellites for context and capabilities, a model band,
+// and orthogonal connector routing. Pure and deterministic.
+
+import {
+  FAMILY, CONTAINER_KINDS, CONTEXT_KINDS, CAPABILITY_KINDS, ACTOR_KINDS, REASONING_KINDS,
+  FLOW_CONNECTORS, VIEW_TYPES, coreKind,
+} from './kinds.js';
+import { textWidth, wrapText } from './glyphs.js';
+import { astar, occupy, simplify, pathHits } from './route.js';
+
+// ---------------------------------------------------------------- views
+
+/** Normalise a view argument (string, object or nothing) against the model. */
+export function normView(model, view) {
+  const views = Array.isArray(model && model.views) ? model.views : [];
+  let v = view;
+  if (!v) v = views[0] || { type: 'flow' };
+  if (typeof v === 'string') {
+    const found = views.find((x) => x && x.type === v);
+    v = { ...(found || {}), type: v };
+  }
+  if (!VIEW_TYPES.includes(v.type)) v = { ...v, type: 'flow' };
+  return v;
+}
+
+function firstReasoning(els) {
+  for (const k of ['agent', 'orchestrator', 'subagent', 'evaluator', 'model-call']) {
+    const e = els.find((x) => coreKind(x) === k);
+    if (e) return e.id;
+  }
+  return null;
+}
+
+/**
+ * Decide which elements and connectors a view shows. Pure.
+ * @returns {{type, view, elements: string[], connectors: number[], band: boolean, focus: string|null,
+ *   steps: object[], connectorSteps: Object<number, number[]>, elementSteps: Object<string, number[]>}}
+ */
+export function viewFilter(model, view) {
+  const v = normView(model, view);
+  const els = (model && Array.isArray(model.elements) ? model.elements : []).filter((e) => e && e.id != null);
+  const cons = model && Array.isArray(model.connectors) ? model.connectors : [];
+  const byId = new Map(els.map((e) => [e.id, e]));
+  const kindOf = (id) => coreKind(byId.get(id));
+  const famOf = (id) => FAMILY[kindOf(id)];
+  const type = v.type;
+  const show = new Set();
+  let focus = null;
+  let conShow = (c) => true;
+
+  if (type === 'flow' || type === 'run') {
+    for (const e of els) show.add(e.id);
+  } else if (type === 'structure') {
+    for (const e of els) {
+      const fam = FAMILY[coreKind(e)];
+      if (fam !== 'event' && fam !== 'control') show.add(e.id);
+    }
+    conShow = (c) => c.kind !== 'sequence';
+  } else if (type === 'deployment') {
+    const msg = new Set();
+    for (const c of cons) if (c.kind === 'message') { msg.add(c.from); msg.add(c.to); }
+    const runsFrom = new Set(cons.filter((c) => c.kind === 'runs-on').map((c) => c.from));
+    for (const e of els) {
+      const k = coreKind(e), fam = FAMILY[k];
+      if ((CONTAINER_KINDS.has(k) && k !== 'context-window') || fam === 'actor' || fam === 'model' ||
+          fam === 'capability' || k === 'memory' || (fam === 'event' && msg.has(e.id)) ||
+          ((k === 'evaluator' || k === 'guardrail') && runsFrom.has(e.id))) show.add(e.id);
+    }
+    const keep = new Set(['invoke', 'runs-on', 'delegate', 'handoff', 'message', 'return', 'sequence', 'read-write', 'write', 'read']);
+    conShow = (c) => keep.has(c.kind);
+  } else if (type === 'context') {
+    focus = v.focus && byId.has(v.focus) ? v.focus : firstReasoning(els);
+    if (focus) {
+      show.add(focus);
+      for (const c of cons) {
+        if (c.kind === 'read' && c.to === focus) show.add(c.from);
+        if (c.kind === 'read-write' && c.from === focus) show.add(c.to);
+      }
+      // the context windows holding them
+      for (const id of [...show]) {
+        let p = byId.get(id) && byId.get(id).in;
+        const seen = new Set();
+        while (p && byId.has(p) && !seen.has(p)) {
+          seen.add(p);
+          if (kindOf(p) === 'context-window') show.add(p);
+          p = byId.get(p).in;
+        }
+      }
+    }
+    conShow = (c) => (c.kind === 'read' && c.to === focus) || (c.kind === 'read-write' && c.from === focus);
+  }
+
+  // containers with nothing visible inside are dropped
+  const hasContent = new Set();
+  for (const e of els) {
+    if (!show.has(e.id) || CONTAINER_KINDS.has(coreKind(e))) continue;
+    let p = e.in;
+    const seen = new Set();
+    while (p && byId.has(p) && !seen.has(p)) { seen.add(p); hasContent.add(p); p = byId.get(p).in; }
+  }
+  for (const e of els) if (CONTAINER_KINDS.has(coreKind(e)) && !hasContent.has(e.id)) show.delete(e.id);
+
+  const connectors = [];
+  cons.forEach((c, i) => {
+    if (c && show.has(c.from) && show.has(c.to) && conShow(c)) connectors.push(i);
+  });
+
+  const topModels = els.some((e) => show.has(e.id) && famOf(e.id) === 'model' && !containerChain(byId, e.id).some((p) => show.has(p)));
+  const band = topModels && v.modelLayer !== false && (type !== 'context');
+
+  // run steps
+  const steps = [];
+  const connectorSteps = {};
+  const elementSteps = {};
+  const runSteps = model && model.run && Array.isArray(model.run.steps) ? model.run.steps : [];
+  runSteps.forEach((s, i) => {
+    if (!s) return;
+    const n = s.n != null ? s.n : i + 1;
+    let ci = -1;
+    if (s.to != null) {
+      ci = cons.findIndex((c) => c && c.from === s.from && c.to === s.to && (!s.kind || c.kind === s.kind));
+      if (ci < 0) ci = cons.findIndex((c) => c && c.from === s.from && c.to === s.to);
+      if (ci < 0) ci = cons.findIndex((c) => c && c.from === s.to && c.to === s.from);
+    }
+    const elements = [s.from, s.to].filter((x) => x != null && byId.has(x));
+    steps.push({ n, index: i, connector: ci >= 0 ? ci : null, elements, step: s });
+    if (type === 'run') {
+      if (ci >= 0 && connectors.includes(ci)) (connectorSteps[ci] = connectorSteps[ci] || []).push(n);
+      else if (byId.has(s.from) && show.has(s.from)) (elementSteps[s.from] = elementSteps[s.from] || []).push(n);
+    }
+  });
+
+  return {
+    type, view: v, focus,
+    elements: els.filter((e) => show.has(e.id)).map((e) => e.id),
+    connectors, band, steps, connectorSteps, elementSteps,
+  };
+}
+
+function containerChain(byId, id) {
+  const out = [];
+  let p = byId.get(id) && byId.get(id).in;
+  const seen = new Set([id]);
+  while (p && byId.has(p) && !seen.has(p)) {
+    seen.add(p);
+    if (CONTAINER_KINDS.has(coreKind(byId.get(p)))) out.push(p);
+    p = byId.get(p).in;
+  }
+  return out;
+}
+
+// ---------------------------------------------------------------- labels
+
+const START_WORD = { human: 'Person starts', a2a: 'A2A request', mcp: 'MCP call', parent: 'Spawned', schedule: 'Schedule',
+  event: 'Event', api: 'API call' };
+const END_WORD = { returned: 'Result returned', artifact: 'Artifact delivered', handoff: 'Handoff', escalated: 'Escalated',
+  failed: 'Failed', silent: 'Silent', result: 'Result returned' };
+const SIDE_MARK = { read: ' (r)', write: ' (w)', irreversible: ' (!)' };
+
+function str(v) {
+  if (v == null) return '';
+  if (typeof v === 'object') return '';
+  return String(v);
+}
+
+export function displayLabel(el) {
+  if (el.label != null && el.label !== '') return String(el.label);
+  const k = coreKind(el);
+  if (k === 'start') return START_WORD[el.trigger] || 'Start';
+  if (k === 'end') return END_WORD[el.outcome] || 'End';
+  if (k === 'intermediate') return 'Wait';
+  if (k === 'error') return 'Error';
+  return String(el.id);
+}
+
+function subLabel(el, kind, tools) {
+  const k = kind;
+  if (el.kind !== k && typeof el.kind === 'string' && el.kind.includes(':')) return el.kind;
+  switch (k) {
+    case 'mcp-server':
+      if (tools && tools.length) return tools.map((t) => displayLabel(t) + (SIDE_MARK[t.side] || '')).join(' · ');
+      return str(el.transport) || 'MCP server';
+    case 'tool': return el.side === 'read' ? 'read-only' : el.side === 'write' ? 'writes' : el.side === 'irreversible' ? 'irreversible' : 'tool';
+    case 'code-execution': return str(el.runtime) || (el.side === 'read' ? 'read-only' : el.side ? str(el.side) : 'code execution');
+    case 'retrieval': return str(el.index) || 'retrieval';
+    case 'skill': return 'skill';
+    case 'model-call': return str(el.purpose) || 'model call';
+    case 'system-prompt': return el.version != null ? `system prompt v${el.version}` : 'system prompt';
+    case 'few-shot': return el.count != null ? `${el.count} examples` : 'few-shot examples';
+    case 'memory': return el.scope ? `${el.scope} memory` : 'memory';
+    case 'knowledge-source': return str(el.type) || 'knowledge';
+    case 'artifact': return str(el.format) || 'artifact';
+    case 'orchestrator': return str(el.strategy) || 'orchestrator';
+    case 'subagent': return 'subagent';
+    case 'human': return str(el.role);
+    case 'external-system': return str(el.owner) || 'external system';
+    case 'start': return el.channel ? `via ${el.channel}` : str(el.caller) || str(el.source) || '';
+    case 'intermediate': return str(el.trigger);
+    case 'decision': return str(el.condition);
+    case 'guardrail': return str(el.type);
+    case 'approval': return [str(el.approver), el.timeout ? `timeout ${el.timeout}` : ''].filter(Boolean).join(' · ');
+    case 'evaluator': return [str(el.criteria), el.threshold != null ? `≥ ${el.threshold}` : ''].filter(Boolean).join(' ');
+    case 'parallel': return el.join ? `join ${el.join}` : '';
+    case 'model': return [str(el.provider), str(el.hosting) || str(el.modelId)].filter(Boolean).join(' · ');
+    case 'model-router': return str(el.strategy) ? `${el.strategy} router` : 'model router';
+    default: return '';
+  }
+}
+
+export function containerSub(el, kind) {
+  if (kind === 'environment') {
+    const parts = [];
+    if (el.isolation) parts.push(String(el.isolation));
+    if (el.lifetime) parts.push(String(el.lifetime));
+    if (el.egress) parts.push(`egress ${el.egress}`);
+    if (el.persistence) parts.push(String(el.persistence));
+    if (el.vendor) parts.push(String(el.vendor));
+    if (el.region) parts.push(`region ${el.region}`);
+    if (el.os) parts.push(String(el.os));
+    return parts.join(' · ');
+  }
+  if (kind === 'trust-boundary') return el.level && el.level !== el.id ? String(el.level) : '';
+  if (kind === 'context-window') return el.budget != null ? `budget ${Number(el.budget).toLocaleString('en-US')} tokens` : '';
+  return '';
+}
+
+function prettyWord(s) {
+  const t = String(s).replace(/[-_]+/g, ' ');
+  return t.charAt(0).toUpperCase() + t.slice(1);
+}
+
+function modelShort(label) {
+  return String(label).replace(/\s+model$/i, '');
+}
+
+// ---------------------------------------------------------------- metrics
+
+const INSIDE = {
+  act: { h: 56, tx: 44, min: 156 },
+  cap: { h: 46, tx: 46, min: 150 },
+  doc: { h: 54, tx: 36, min: 128 },
+  cyl: { h: 58, tx: 36, min: 128 },
+  slab: { h: 40, tx: 46, min: 170 },
+};
+
+function shapeOf(kind) {
+  const fam = FAMILY[kind];
+  if (fam === 'actor') return 'act';
+  if (fam === 'capability') return 'cap';
+  if (kind === 'memory' || kind === 'knowledge-source') return 'cyl';
+  if (fam === 'context') return 'doc';
+  if (kind === 'guardrail' || kind === 'approval') return 'oct';
+  if (fam === 'control') return 'dia';
+  if (kind === 'error') return 'error';
+  if (fam === 'event') return 'ev';
+  if (fam === 'model') return 'slab';
+  return 'act';
+}
+
+function metrics(el, kind, extra) {
+  const shape = shapeOf(kind);
+  const label = displayLabel(el);
+  const sub = extra.sub;
+  const m = { shape, label, fp: { l: 0, t: 0, r: 0, b: 0 } };
+  if (INSIDE[shape]) {
+    const d = INSIDE[shape];
+    const maxText = 210;
+    m.lines = wrapText(label, maxText, 13, true).slice(0, 3);
+    m.sub = sub ? wrapText(sub, maxText + 20, 11.5).slice(0, 2) : [];
+    const tw = Math.max(...m.lines.map((l) => textWidth(l, 13, true)), ...m.sub.map((l) => textWidth(l, 11.5)), 0);
+    m.w = Math.max(d.min, Math.ceil(d.tx + tw + (shape === 'cap' ? 24 : shape === 'slab' ? 28 : 16)));
+    const nl = m.lines.length + m.sub.length;
+    m.h = d.h + Math.max(0, nl - 2) * 14;
+    m.inside = true;
+    m.tx = d.tx;
+  } else if (shape === 'error') {
+    m.w = 22; m.h = 22; m.lines = [label]; m.sub = []; m.inside = false;
+  } else {
+    const size = shape === 'ev' ? 38 : 54;
+    m.w = size; m.h = size;
+    m.lines = label ? wrapText(label, 130, 13, true) : [];
+    m.sub = sub ? wrapText(sub, 140, 11.5) : [];
+    m.inside = false;
+    const lw = Math.max(0, ...m.lines.map((l) => textWidth(l, 13, true)), ...m.sub.map((l) => textWidth(l, 11.5)));
+    const n = m.lines.length + m.sub.length;
+    m.labelH = n ? 15 * n + 4 : 0;
+    m.fp.b = m.labelH;
+    const ext = Math.max(0, (lw - size) / 2 + 2);
+    m.fp.l = ext; m.fp.r = ext;
+  }
+  // badges
+  if (extra.badge) {
+    m.badge = extra.badge;
+    m.badgeW = textWidth(extra.badge, 10.5, true) + 14;
+    if (m.inside) { m.fp.t = Math.max(m.fp.t, 9); m.fp.r = Math.max(m.fp.r, 6); } else {
+      m.fp.t = Math.max(m.fp.t, 6); m.fp.r = Math.max(m.fp.r, m.badgeW - 8);
+    }
+  }
+  if (extra.loop) { m.loop = true; m.fp.b = Math.max(m.fp.b, m.inside ? 10 : m.fp.b); }
+  if (extra.lock) { m.lock = true; m.fp.l = Math.max(m.fp.l, 8); m.fp.t = Math.max(m.fp.t, 8); }
+  if (kind === 'mcp-server' || kind === 'few-shot') { m.stacked = true; m.fp.t = Math.max(m.fp.t, 5); m.fp.r = Math.max(m.fp.r, 5); }
+  if (extra.errors) m.fp.b = Math.max(m.fp.b, 12);
+  return m;
+}
+
+// ---------------------------------------------------------------- graph
+
+const GAP_RANK_Y = 30;
+const SAT_GAP_Y = 36;
+const SAT_GAP_X = 30;
+const MIN_CHANNEL = 56;
+const TRACK = 12;
+const PAD = { x: 26, top: 26, bottom: 26 };
+const MARGIN = 24;
+
+function buildGraph(model, vf) {
+  const els = (Array.isArray(model.elements) ? model.elements : []).filter((e) => e && e.id != null);
+  const cons = Array.isArray(model.connectors) ? model.connectors : [];
+  const byId = new Map(els.map((e) => [e.id, e]));
+  const shown = new Set(vf.elements);
+  const kind = new Map(els.map((e) => [e.id, coreKind(e)]));
+  const isCont = (id) => CONTAINER_KINDS.has(kind.get(id));
+
+  // virtual context window for the context view
+  let virtualWindow = null;
+  if (vf.type === 'context' && vf.focus && !vf.elements.some((id) => kind.get(id) === 'context-window')) {
+    const fe = byId.get(vf.focus);
+    virtualWindow = { id: '__context', kind: 'context-window', label: `${displayLabel(fe)} context` };
+    byId.set(virtualWindow.id, virtualWindow);
+    kind.set(virtualWindow.id, 'context-window');
+    shown.add(virtualWindow.id);
+  }
+
+  const parent = new Map();
+  for (const id of shown) {
+    let p = byId.get(id).in;
+    let found = null;
+    const seen = new Set([id]);
+    while (p != null && byId.has(p) && !seen.has(p)) {
+      seen.add(p);
+      if (shown.has(p) && isCont(p)) { found = p; break; }
+      p = byId.get(p).in;
+    }
+    if (virtualWindow && id !== vf.focus && id !== virtualWindow.id && !isCont(id)) found = virtualWindow.id;
+    parent.set(id, found);
+  }
+
+  // break container cycles (invalid models, W7)
+  for (const id of shown) {
+    const seen = new Set([id]);
+    let p = parent.get(id);
+    while (p != null) {
+      if (seen.has(p)) { parent.set(id, null); break; }
+      seen.add(p);
+      p = parent.get(p);
+    }
+  }
+
+  // MCP tools collapse into their server; error events sit on their host
+  const alias = new Map();
+  const serverTools = new Map();
+  for (const id of shown) {
+    const e = byId.get(id);
+    if (kind.get(id) === 'tool' && e.server != null && shown.has(e.server) && kind.get(e.server) === 'mcp-server') {
+      alias.set(id, e.server);
+      if (!serverTools.has(e.server)) serverTools.set(e.server, []);
+      serverTools.get(e.server).push(e);
+    }
+  }
+  const draw = (id) => alias.get(id) || id;
+  const errorHost = new Map();
+  for (const id of shown) {
+    const e = byId.get(id);
+    if (kind.get(id) === 'error' && e.attachedTo != null && shown.has(e.attachedTo)) {
+      const h = draw(e.attachedTo);
+      if (!isCont(h) && h !== id) errorHost.set(id, h);
+    }
+  }
+
+  // runs-on badges
+  const badge = new Map();
+  cons.forEach((c, i) => {
+    if (!c || c.kind !== 'runs-on' || !byId.has(c.to)) return;
+    const cur = badge.get(c.from);
+    if (!cur || (c.order != null && (cur.order == null || c.order < cur.order))) {
+      badge.set(c.from, { text: modelShort(displayLabel(byId.get(c.to))), order: c.order });
+    }
+  });
+
+  const nodes = new Map();
+  const containers = new Map();
+  const errorsOf = new Map();
+  for (const [eid, h] of errorHost) { if (!errorsOf.has(h)) errorsOf.set(h, []); errorsOf.get(h).push(eid); }
+  const order = [...(virtualWindow ? [virtualWindow] : []), ...els].filter((e) => shown.has(e.id));
+  for (const e of order) {
+    const id = e.id;
+    if (alias.has(id)) continue;
+    const k = kind.get(id);
+    if (isCont(id)) {
+      const lab = e.label == null && k === 'trust-boundary' && e.level ? prettyWord(e.level) : displayLabel(e);
+      containers.set(id, { id, el: e, kind: k, parent: parent.get(id), label: lab, sub: containerSub(e, k) });
+      continue;
+    }
+    const b = e.badge != null ? String(e.badge) : badge.has(id) ? badge.get(id).text : (typeof e.model === 'string' ? e.model : null);
+    const m = metrics(e, k, {
+      sub: subLabel(e, k, serverTools.get(id)),
+      badge: FAMILY[k] === 'model' || FAMILY[k] === 'event' ? null : b,
+      loop: e.loop && typeof e.loop === 'object',
+      lock: !!(e.lock || e.credentials),
+      errors: errorsOf.has(id),
+    });
+    nodes.set(id, { id, el: e, kind: k, fam: FAMILY[k], parent: parent.get(id), m, order: nodes.size });
+  }
+
+  const edges = [];
+  for (const idx of vf.connectors) {
+    const c = cons[idx];
+    const a = draw(c.from), b = draw(c.to);
+    if (a === b || !(nodes.has(a) || containers.has(a)) || !(nodes.has(b) || containers.has(b))) continue;
+    if (containers.has(a) || containers.has(b)) continue;
+    let label = c.label != null ? String(c.label) : '';
+    if (!label && alias.has(c.to) && c.kind !== 'runs-on') label = displayLabel(byId.get(c.to));
+    else if (!label && alias.has(c.from)) label = displayLabel(byId.get(c.from));
+    edges.push({ idx, c, kind: c.kind, from: a, to: b, label, card: c.cardinality, order: c.order });
+  }
+  return { els, byId, kind, nodes, containers, edges, parent, alias, errorHost, errorsOf, virtualWindow, draw };
+}
+
+// ---------------------------------------------------------------- helpers
+
+/** Isotonic placement: keep order, keep gaps, stay as close as possible to the desired starts. */
+function pava(desired, sizes, gap) {
+  const n = desired.length;
+  const off = new Array(n);
+  let acc = 0;
+  for (let i = 0; i < n; i++) { off[i] = acc; acc += sizes[i] + gap; }
+  const blocks = [];
+  for (let i = 0; i < n; i++) {
+    blocks.push({ sum: desired[i] - off[i], cnt: 1, start: i });
+    while (blocks.length > 1) {
+      const b = blocks[blocks.length - 1], a = blocks[blocks.length - 2];
+      if (a.sum / a.cnt <= b.sum / b.cnt) break;
+      a.sum += b.sum; a.cnt += b.cnt; blocks.pop();
+    }
+  }
+  const out = new Array(n);
+  for (let bi = 0; bi < blocks.length; bi++) {
+    const b = blocks[bi];
+    const end = bi + 1 < blocks.length ? blocks[bi + 1].start : n;
+    for (let i = b.start; i < end; i++) out[i] = b.sum / b.cnt + off[i];
+  }
+  return out;
+}
+
+const mean = (a) => a.reduce((s, x) => s + x, 0) / a.length;
+
+// ---------------------------------------------------------------- layout
+
+/**
+ * Lay out a model for one view.
+ * @returns {{width, height, view, nodes: Object, containers: Object, edges: object[], band: object|null}}
+ */
+export function layout(model, opts = {}) {
+  const vf = viewFilter(model, opts.view);
+  const G = buildGraph(model, vf);
+  const { nodes, containers, edges } = G;
+  const contextView = vf.type === 'context';
+
+  // children per container (null = root)
+  const children = new Map();
+  const addChild = (p, id) => { if (!children.has(p)) children.set(p, []); children.get(p).push(id); };
+  const bandModels = [];
+  const localModels = new Map();
+  for (const [id, c] of containers) addChild(c.parent, id);
+  for (const [id, n] of nodes) {
+    if (G.errorHost.has(id)) continue;
+    if (n.fam === 'model') {
+      if (n.parent == null && vf.band) { bandModels.push(id); continue; }
+      if (n.parent != null) {
+        if (!localModels.has(n.parent)) localModels.set(n.parent, []);
+        localModels.get(n.parent).push(id);
+        continue;
+      }
+    }
+    addChild(n.parent, id);
+  }
+  const orderKey = new Map();
+  { let i = 0; for (const id of containers.keys()) orderKey.set(id, i++); for (const id of nodes.keys()) orderKey.set(id, i++); }
+  // keep model order within each container
+  for (const list of children.values()) {
+    const pos = new Map(G.els.map((e, i) => [e.id, i]));
+    list.sort((a, b) => (pos.has(a) ? pos.get(a) : -1) - (pos.has(b) ? pos.get(b) : -1));
+  }
+
+  // chain helpers
+  const parentOf = (id) => (nodes.has(id) ? nodes.get(id).parent : containers.has(id) ? containers.get(id).parent : null);
+  const host = (id) => G.errorHost.get(id) || id;
+  /** The item at level L containing node id, or undefined if id is not inside L. */
+  const itemAt = (L, id) => {
+    let cur = host(id);
+    const seen = new Set();
+    while (cur != null && !seen.has(cur)) {
+      seen.add(cur);
+      const p = parentOf(cur);
+      if (p === L) return cur;
+      cur = p;
+    }
+    return undefined;
+  };
+  const insideOf = (id, C) => { let p = parentOf(host(id)); const seen = new Set(); while (p != null && !seen.has(p)) { if (p === C) return true; seen.add(p); p = parentOf(p); } return false; };
+
+  // positions relative to the parent's content origin (for containers: the container footprint's top-left)
+  const pos = new Map(); // id -> {x, y} of footprint top-left
+  const size = new Map(); // id -> {w, h} footprint
+  const shapeOff = new Map(); // node id -> {x, y} of shape top-left inside footprint
+  const boxOf = new Map(); // container id -> {tab, bw, bh}
+  const satEdges = new Set(); // edge objects routed inside blocks
+  const satInfo = new Map(); // edge -> {kind: 'above'|'below', main, sat, slot, of}
+  const levelEdges = []; // {edge, L, back, hops: [...]} for structured routing
+  const levelOff = new Map(); // L -> offset of the level's content origin inside the container footprint
+
+  for (const [id, n] of nodes) {
+    const m = n.m;
+    size.set(id, { w: m.w + m.fp.l + m.fp.r, h: m.h + m.fp.t + m.fp.b });
+    shapeOff.set(id, { x: m.fp.l, y: m.fp.t });
+  }
+
+  // relative anchor (shape centre) of node id inside item X (both at the same level)
+  const relAnchor = (id, X) => {
+    let x = 0, y = 0;
+    let cur = id;
+    const so = shapeOff.get(id);
+    const n = nodes.get(id);
+    x += so.x + n.m.w / 2; y += so.y + n.m.h / 2;
+    const seen = new Set();
+    while (cur !== X && cur != null && !seen.has(cur)) {
+      seen.add(cur);
+      const p = pos.get(cur) || { x: 0, y: 0 };
+      x += p.x; y += p.y;
+      cur = parentOf(cur);
+      if (cur === X) break;
+    }
+    return { x, y };
+  };
+
+  // global flow order over all nodes, used to place items whose predecessors sit outside their container
+  const grank = new Map();
+  {
+    const ids = [...nodes.keys()];
+    const outF = new Map(ids.map((i) => [i, []]));
+    for (const e of edges) if (FLOW_CONNECTORS.has(e.kind)) { const a = host(e.from), b = host(e.to); if (a !== b && outF.has(a) && outF.has(b)) outF.get(a).push(b); }
+    const st = new Map();
+    const fwd = [];
+    const roots = [...ids.filter((i) => nodes.get(i).kind === 'start'), ...ids];
+    for (const r of roots) {
+      if (st.get(r)) continue;
+      const stack = [[r, 0]]; st.set(r, 1);
+      while (stack.length) {
+        const top = stack[stack.length - 1];
+        const list = outF.get(top[0]);
+        if (top[1] >= list.length) { st.set(top[0], 2); stack.pop(); continue; }
+        const t = list[top[1]++];
+        if (st.get(t) === 1) continue;
+        fwd.push([top[0], t]);
+        if (!st.get(t)) { st.set(t, 1); stack.push([t, 0]); }
+      }
+    }
+    for (const i of ids) grank.set(i, 0);
+    for (let it = 0; it <= ids.length; it++) {
+      let ch = false;
+      for (const [a, b] of fwd) if (grank.get(b) < grank.get(a) + 1) { grank.set(b, grank.get(a) + 1); ch = true; }
+      if (!ch) break;
+    }
+  }
+  const gOf = (item) => {
+    let best = Infinity;
+    for (const [id] of nodes) if (grank.has(id) && (id === item || insideOf(id, item))) best = Math.min(best, grank.get(id));
+    return best;
+  };
+
+  function layoutLevel(L) {
+    const items = (children.get(L) || []).slice();
+    // lay out child containers first
+    for (const id of items) if (containers.has(id)) layoutContainer(id);
+
+    // edges touching this level
+    const lev = [];
+    for (const e of edges) {
+      if (e.kind === 'runs-on') continue;
+      const a = itemAt(L, e.from), b = itemAt(L, e.to);
+      if (a === undefined || b === undefined || a === b) continue;
+      lev.push({ e, a, b });
+    }
+    // satellites
+    const sat = new Map(); // item -> {main, side}
+    if (!contextView) {
+      const flowTouch = new Set();
+      for (const e of edges) {
+        if (FLOW_CONNECTORS.has(e.kind) || e.kind === 'return') { flowTouch.add(host(e.from)); flowTouch.add(host(e.to)); }
+      }
+      const external = new Map(); // item -> outside-level links count
+      for (const e of edges) {
+        if (e.kind === 'runs-on') continue;
+        const a = itemAt(L, e.from), b = itemAt(L, e.to);
+        if ((a === undefined) !== (b === undefined)) {
+          const it = a === undefined ? b : a;
+          external.set(it, (external.get(it) || 0) + 1);
+        }
+      }
+      for (const X of items) {
+        if (external.get(X)) continue;
+        const mine = lev.filter((l) => l.a === X || l.b === X);
+        if (!mine.length) continue;
+        const partners = new Set(mine.map((l) => (l.a === X ? l.b : l.a)));
+        if (partners.size !== 1) continue;
+        const S = [...partners][0];
+        if (mine.some((l) => FLOW_CONNECTORS.has(l.e.kind) || l.e.kind === 'return')) continue;
+        if (nodes.has(X)) {
+          if (flowTouch.has(X)) continue;
+          const k = nodes.get(X).kind;
+          const ctxKinds = new Set(['read', 'write', 'read-write', 'produces']);
+          if (CONTEXT_KINDS.has(k) || (k === 'skill' && mine.every((l) => l.e.kind === 'read'))) {
+            if (!mine.every((l) => ctxKinds.has(l.e.kind))) continue;
+            sat.set(X, { main: S, side: 'above' });
+          } else if (CAPABILITY_KINDS.has(k)) {
+            if (!mine.every((l) => l.e.kind === 'invoke' && itemAt(L, l.e.to) === X)) continue;
+            sat.set(X, { main: S, side: containers.has(S) ? 'above' : 'below' });
+          }
+        } else if (containers.has(X)) {
+          // a container all of whose links go to one sibling and carry no control flow
+          let flow = false;
+          for (const e of edges) if ((FLOW_CONNECTORS.has(e.kind) || e.kind === 'return') && (insideOf(e.from, X) || insideOf(e.to, X))) flow = true;
+          if (flow) continue;
+          sat.set(X, { main: S, side: 'above' });
+        }
+      }
+      for (const [X, s] of [...sat]) if (sat.has(s.main)) sat.delete(X);
+    }
+
+    // blocks
+    const blocks = items.filter((id) => !sat.has(id));
+    const blockOf = new Map(items.map((id) => [id, sat.has(id) ? sat.get(id).main : id]));
+    const blk = new Map();
+    for (const B of blocks) {
+      const above = items.filter((id) => sat.has(id) && sat.get(id).main === B && sat.get(id).side === 'above');
+      const below = items.filter((id) => sat.has(id) && sat.get(id).main === B && sat.get(id).side === 'below');
+      const ms = size.get(B);
+      // horizontal: main centre at 0
+      const rowPlace = (row) => {
+        if (!row.length) return { xs: [], w: 0, h: 0 };
+        const ws = row.map((id) => size.get(id).w);
+        // desired centre: mean x of partner anchors relative to main centre
+        const desired = row.map((id, i) => {
+          const xs = [];
+          for (const l of lev) {
+            if (l.a === id || l.b === id) {
+              const other = l.a === id ? l.e.to : l.e.from;
+              const ow = l.a === id ? l.b : l.a;
+              if (ow === B) xs.push(relAnchor(host(other), B).x - ms.w / 2);
+            }
+          }
+          const c = xs.length ? mean(xs) : 0;
+          return c - ws[i] / 2;
+        });
+        // order by desired position for containers on the main, else keep model order
+        const idx = row.map((_, i) => i);
+        if (containers.has(B)) idx.sort((p, q) => desired[p] - desired[q] || p - q);
+        const total = ws.reduce((s, w) => s + w, 0) + SAT_GAP_X * (row.length - 1);
+        let xsRow;
+        if (containers.has(B)) {
+          const placed = pava(idx.map((i) => desired[i]), idx.map((i) => ws[i]), SAT_GAP_X);
+          xsRow = new Array(row.length);
+          idx.forEach((i, k) => { xsRow[i] = placed[k]; });
+        } else {
+          xsRow = [];
+          let x = -total / 2;
+          for (const i of idx) { xsRow[i] = x; x += ws[i] + SAT_GAP_X; }
+        }
+        return { xs: xsRow, w: total, h: Math.max(...row.map((id) => size.get(id).h)) };
+      };
+      const A = rowPlace(above), Bw = rowPlace(below);
+      const gapA = above.length ? (containers.has(B) ? 30 : SAT_GAP_Y) : 0;
+      const gapB = below.length ? SAT_GAP_Y : 0;
+      const mainY = A.h + gapA;
+      const lefts = [-ms.w / 2, ...A.xs, ...Bw.xs];
+      const rights = [ms.w / 2, ...A.xs.map((x, i) => x + size.get(above[i]).w), ...Bw.xs.map((x, i) => x + size.get(below[i]).w)];
+      const minX = Math.min(...lefts), maxX = Math.max(...rights);
+      const rel = new Map();
+      rel.set(B, { x: -ms.w / 2 - minX, y: mainY });
+      above.forEach((id, i) => rel.set(id, { x: A.xs[i] - minX, y: A.h - size.get(id).h }));
+      below.forEach((id, i) => rel.set(id, { x: Bw.xs[i] - minX, y: mainY + ms.h + gapB }));
+      const h = mainY + ms.h + (below.length ? gapB + Bw.h : 0);
+      blk.set(B, { id: B, w: maxX - minX, h, rel, above, below, mainY });
+    }
+    // satellite edges are routed inside the block
+    for (const l of lev) {
+      if (blockOf.get(l.a) === blockOf.get(l.b)) {
+        const X = sat.has(l.a) ? l.a : l.b;
+        const M = sat.has(l.a) ? l.b : l.a;
+        if (nodes.has(X) && nodes.has(M) && nodes.has(l.e.from) && nodes.has(l.e.to) && !G.errorHost.has(l.e.from) && !G.errorHost.has(l.e.to)) {
+          const side = sat.get(X).side;
+          const b = blk.get(M);
+          const list = side === 'above' ? b.above : b.below;
+          satEdges.add(l.e);
+          satInfo.set(l.e, { side, main: M, sat: X, slot: list.indexOf(X), of: list.length });
+        }
+      }
+    }
+
+    // block-level edges
+    const bedges = [];
+    for (const l of lev) {
+      const A = blockOf.get(l.a), B = blockOf.get(l.b);
+      if (A === B) continue;
+      const strong = FLOW_CONNECTORS.has(l.e.kind) || (contextView && (l.e.kind === 'read' || l.e.kind === 'read-write'));
+      bedges.push({ e: l.e, A, B, strong, ignore: l.e.kind === 'return' });
+    }
+    // ranking edges: strong ones, plus weak ones for blocks with no strong edges
+    const hasStrong = new Set();
+    for (const be of bedges) if (be.strong) { hasStrong.add(be.A); hasStrong.add(be.B); }
+    const rankEdges = [];
+    for (const be of bedges) {
+      if (be.ignore) continue;
+      if (be.strong || !hasStrong.has(be.A) || !hasStrong.has(be.B)) {
+        let [s, t] = [be.A, be.B];
+        if (!be.strong && (be.e.kind === 'read')) { /* read: context -> actor, keep direction */ }
+        rankEdges.push({ be, s, t });
+      }
+    }
+    // break cycles with a DFS in block order, sources first
+    const out = new Map(blocks.map((b) => [b, []]));
+    const indeg = new Map(blocks.map((b) => [b, 0]));
+    for (const r of rankEdges) { out.get(r.s).push(r); indeg.set(r.t, indeg.get(r.t) + 1); }
+    const state = new Map();
+    const dfsOrder = [];
+    const visit = (b) => {
+      const stack = [[b, 0]];
+      state.set(b, 1);
+      dfsOrder.push(b);
+      while (stack.length) {
+        const top = stack[stack.length - 1];
+        const list = out.get(top[0]);
+        if (top[1] >= list.length) { state.set(top[0], 2); stack.pop(); continue; }
+        const r = list[top[1]++];
+        const st = state.get(r.t);
+        if (st === 1) r.back = true;
+        else if (!st) { state.set(r.t, 1); dfsOrder.push(r.t); stack.push([r.t, 0]); }
+      }
+    };
+    for (const b of blocks) if (indeg.get(b) === 0 && !state.get(b)) visit(b);
+    for (const b of blocks) if (!state.get(b)) visit(b);
+    // longest path ranks
+    const rank = new Map(blocks.map((b) => [b, 0]));
+    const fwd = rankEdges.filter((r) => !r.back && r.s !== r.t);
+    for (let it = 0; it < blocks.length + 1; it++) {
+      let changed = false;
+      for (const r of fwd) {
+        if (rank.get(r.t) < rank.get(r.s) + 1) { rank.set(r.t, rank.get(r.s) + 1); changed = true; }
+      }
+      if (!changed) break;
+    }
+    // pull sources towards their successors
+    const preds = new Map(blocks.map((b) => [b, 0]));
+    for (const r of fwd) preds.set(r.t, preds.get(r.t) + 1);
+    for (const b of blocks) {
+      if (preds.get(b)) continue;
+      const succ = fwd.filter((r) => r.s === b).map((r) => rank.get(r.t));
+      if (succ.length) rank.set(b, Math.max(rank.get(b), Math.min(...succ) - 1));
+    }
+    // items entered only from outside this container go after the items that come before them overall
+    if (L != null) {
+      const extIn = new Set();
+      for (const e of edges) {
+        if (!FLOW_CONNECTORS.has(e.kind)) continue;
+        const a = itemAt(L, e.from), b = itemAt(L, e.to);
+        if (a === undefined && b !== undefined) extIn.add(blockOf.get(b));
+      }
+      const gm = new Map(blocks.map((b) => [b, gOf(b)]));
+      let moved = false;
+      for (const b of blocks) {
+        if (preds.get(b) || !extIn.has(b) || !isFinite(gm.get(b))) continue;
+        let r = rank.get(b);
+        for (const o of blocks) if (o !== b && gm.get(o) < gm.get(b) && hasStrong.has(o)) r = Math.max(r, rank.get(o) + 1);
+        if (r !== rank.get(b)) { rank.set(b, r); moved = true; }
+      }
+      if (moved) {
+        for (let it = 0; it < blocks.length + 1; it++) {
+          let changed = false;
+          for (const r of fwd) if (rank.get(r.t) < rank.get(r.s) + 1) { rank.set(r.t, rank.get(r.s) + 1); changed = true; }
+          if (!changed) break;
+        }
+      }
+    }
+    // normalise
+    const minR = Math.min(0, ...rank.values());
+    for (const b of blocks) rank.set(b, rank.get(b) - minR);
+    const nR = blocks.length ? Math.max(...rank.values()) + 1 : 0;
+
+    // vertices per rank: blocks and dummies
+    const verts = new Map(); // vid -> {id, rank, block?, w, h, anchor}
+    for (const b of blocks) verts.set(b, { id: b, rank: rank.get(b), w: blk.get(b).w, h: blk.get(b).h, block: true });
+    const chains = []; // per bedge: {be, path: [vids], back}
+    let dcount = 0;
+    const backSet = new Set(rankEdges.filter((r) => r.back).map((r) => r.be));
+    for (const be of bedges) {
+      const ra = rank.get(be.A), rb = rank.get(be.B);
+      const back = backSet.has(be) || ra >= rb;
+      if (back) { chains.push({ be, back: true }); continue; }
+      const path = [be.A];
+      for (let r = ra + 1; r < rb; r++) {
+        const vid = `\u0000d${dcount++}`;
+        verts.set(vid, { id: vid, rank: r, w: 0, h: 12, dummy: true });
+        path.push(vid);
+      }
+      path.push(be.B);
+      chains.push({ be, back: false, path });
+    }
+    // vertical offsets of endpoints inside blocks
+    const endOff = (chain, which) => {
+      const nid = which === 'from' ? chain.be.e.from : chain.be.e.to;
+      const B = which === 'from' ? chain.be.A : chain.be.B;
+      const b = blk.get(B);
+      const item = itemAt(L, nid);
+      const r = b.rel.get(item);
+      const a = relAnchor(host(nid), item);
+      return { x: r.x + a.x, y: r.y + a.y };
+    };
+    // adjacency for ordering
+    const links = []; // [u, v, wu(offset at u), wv]
+    for (const ch of chains) {
+      if (ch.back) continue;
+      for (let i = 0; i + 1 < ch.path.length; i++) {
+        const u = ch.path[i], v = ch.path[i + 1];
+        const ou = i === 0 ? endOff(ch, 'from').y : 6;
+        const ov = i + 1 === ch.path.length - 1 ? endOff(ch, 'to').y : 6;
+        links.push({ u, v, ou, ov, ch });
+      }
+    }
+    const layers = Array.from({ length: nR }, () => []);
+    // initial order: DFS order, dummies after their predecessor
+    const dpos = new Map(dfsOrder.map((b, i) => [b, i]));
+    for (const [vid, v] of verts) layers[v.rank].push(vid);
+    const initKey = (vid) => {
+      if (verts.get(vid).block) return dpos.get(vid);
+      const l = links.find((k) => k.v === vid);
+      return l ? initKey(l.u) + 0.5 : 0;
+    };
+    for (const layer of layers) layer.sort((a, b) => initKey(a) - initKey(b) || orderKey.get(a) - orderKey.get(b));
+    const nb = new Map([...verts.keys()].map((v) => [v, { up: [], down: [] }]));
+    for (const l of links) { nb.get(l.v).up.push(l.u); nb.get(l.u).down.push(l.v); }
+    const crossings = () => {
+      let c = 0;
+      const idx = new Map();
+      layers.forEach((layer) => layer.forEach((v, i) => idx.set(v, i)));
+      for (let r = 0; r + 1 < nR; r++) {
+        const ls = links.filter((l) => verts.get(l.u).rank === r);
+        for (let i = 0; i < ls.length; i++) for (let j = i + 1; j < ls.length; j++) {
+          const a = ls[i], b = ls[j];
+          if ((idx.get(a.u) - idx.get(b.u)) * (idx.get(a.v) - idx.get(b.v)) < 0) c++;
+        }
+      }
+      return c;
+    };
+    let best = layers.map((l) => l.slice()), bestC = crossings();
+    for (let it = 0; it < 8 && bestC > 0; it++) {
+      const down = it % 2 === 0;
+      const range = down ? [...Array(nR).keys()].slice(1) : [...Array(nR).keys()].reverse().slice(1);
+      for (const r of range) {
+        const ref = layers[down ? r - 1 : r + 1];
+        const ri = new Map(ref.map((v, i) => [v, i]));
+        const cur = layers[r];
+        const bc = new Map(cur.map((v, i) => {
+          const ns = (down ? nb.get(v).up : nb.get(v).down).filter((u) => ri.has(u));
+          return [v, ns.length ? mean(ns.map((u) => ri.get(u))) : i];
+        }));
+        const ci = new Map(cur.map((v, i) => [v, i]));
+        cur.sort((a, b) => bc.get(a) - bc.get(b) || ci.get(a) - ci.get(b));
+      }
+      const c = crossings();
+      if (c < bestC) { bestC = c; best = layers.map((l) => l.slice()); }
+    }
+    for (let r = 0; r < nR; r++) layers[r] = best[r];
+
+    // y coordinates
+    const Y = new Map();
+    for (const layer of layers) {
+      let y = 0;
+      for (const v of layer) { Y.set(v, y); y += verts.get(v).h + GAP_RANK_Y; }
+    }
+    const anchorOf = (vid) => (verts.get(vid).block ? blk.get(vid).mainY + (size.get(vid).h / 2) : 6);
+    const neigh = new Map([...verts.keys()].map((v) => [v, { up: [], down: [] }]));
+    for (const l of links) {
+      neigh.get(l.v).up.push({ o: l.u, own: l.ov, other: l.ou });
+      neigh.get(l.u).down.push({ o: l.v, own: l.ou, other: l.ov });
+    }
+    // light pull between a block's satellites' partner (back edges) is ignored
+    for (let it = 0; it < 13; it++) {
+      const down = it % 2 === 0;
+      const range = down ? [...Array(nR).keys()] : [...Array(nR).keys()].reverse();
+      for (const r of range) {
+        const layer = layers[r];
+        if (!layer.length) continue;
+        const desired = layer.map((v) => {
+          let ns = down ? neigh.get(v).up : neigh.get(v).down;
+          if (!ns.length) ns = [...neigh.get(v).up, ...neigh.get(v).down];
+          if (!ns.length) return Y.get(v);
+          return mean(ns.map((n) => Y.get(n.o) + n.other - n.own));
+        });
+        const placed = pava(desired, layer.map((v) => verts.get(v).h), GAP_RANK_Y);
+        layer.forEach((v, i) => Y.set(v, placed[i]));
+      }
+    }
+    // straighten: snap a vertex onto its single neighbour when the gaps allow
+    for (let r = 0; r < nR; r++) {
+      const layer = layers[r];
+      layer.forEach((v, i) => {
+        const ns = neigh.get(v).up.length === 1 ? neigh.get(v).up : neigh.get(v).up.length === 0 && neigh.get(v).down.length === 1 ? neigh.get(v).down : null;
+        if (!ns) return;
+        const n0 = ns[0];
+        const want = Y.get(n0.o) + n0.other - n0.own;
+        const lo = i > 0 ? Y.get(layer[i - 1]) + verts.get(layer[i - 1]).h + GAP_RANK_Y : -Infinity;
+        const hi = i + 1 < layer.length ? Y.get(layer[i + 1]) - GAP_RANK_Y - verts.get(v).h : Infinity;
+        if (Math.abs(want - Y.get(v)) < 40 && want >= lo && want <= hi) Y.set(v, want);
+      });
+    }
+    void anchorOf;
+    let minY = Infinity;
+    for (const v of verts.keys()) minY = Math.min(minY, Y.get(v));
+    if (!isFinite(minY)) minY = 0;
+    for (const v of verts.keys()) Y.set(v, Math.round(Y.get(v) - minY));
+
+    // column widths and channels
+    const colW = Array.from({ length: nR }, (_, r) => Math.max(0, ...layers[r].map((v) => verts.get(v).w)));
+    const hops = Array.from({ length: Math.max(0, nR - 1) }, () => []);
+    for (const l of links) {
+      const r = verts.get(l.u).rank;
+      const y1 = Y.get(l.u) + l.ou, y2 = Y.get(l.v) + l.ov;
+      hops[r].push({ l, y1, y2, src: verts.get(l.u).block ? l.ch.be.e.from + '@' + Math.round(y1) : null,
+        tgt: verts.get(l.v).block ? l.ch.be.e.to + '@' + Math.round(y2) : null, last: !verts.get(l.v).dummy });
+    }
+    const gaps = [];
+    const trackOf = new Map(); // hop -> track index
+    for (let r = 0; r + 1 < nR; r++) {
+      const hs = hops[r];
+      // groups: by shared source point, then shared target point
+      const gid = new Map();
+      const groups = [];
+      const bySrc = new Map();
+      for (const h of hs) {
+        if (h.src) {
+          if (!bySrc.has(h.src)) { bySrc.set(h.src, groups.length); groups.push([]); }
+          gid.set(h, bySrc.get(h.src)); groups[bySrc.get(h.src)].push(h);
+        }
+      }
+      const byTgt = new Map();
+      for (const h of hs) {
+        if (gid.has(h) && groups[gid.get(h)].length > 1) continue;
+        if (gid.has(h)) { const g = gid.get(h); groups[g] = groups[g].filter((x) => x !== h); }
+        const key = h.tgt || `\u0000${groups.length}`;
+        if (!byTgt.has(key)) { byTgt.set(key, groups.length); groups.push([]); }
+        gid.set(h, byTgt.get(key)); groups[byTgt.get(key)].push(h);
+      }
+      const G2 = groups.filter((g) => g.length).map((g) => {
+        const ys = g.flatMap((h) => [h.y1, h.y2]);
+        const lo = Math.min(...ys), hi = Math.max(...ys);
+        const dirSum = g.reduce((s, h) => s + Math.sign(h.y2 - h.y1), 0);
+        const y1 = mean(g.map((h) => h.y1));
+        return { g, lo, hi, dir: dirSum > 0 && g.every((h) => h.y2 >= h.y1) ? 1 : dirSum < 0 && g.every((h) => h.y2 <= h.y1) ? -1 : 0, y1 };
+      }).filter((g) => g.hi - g.lo > 1);
+      G2.sort((a, b) => {
+        const ka = a.dir === 1 ? 0 : a.dir === 0 ? 1 : 2, kb = b.dir === 1 ? 0 : b.dir === 0 ? 1 : 2;
+        if (ka !== kb) return ka - kb;
+        if (a.dir === 1) return b.y1 - a.y1;
+        return a.y1 - b.y1;
+      });
+      const tr = [];
+      for (let i = 0; i < G2.length; i++) {
+        let t = 0;
+        for (let j = 0; j < i; j++) if (G2[j].lo < G2[i].hi + 8 && G2[i].lo < G2[j].hi + 8) t = Math.max(t, tr[j] + 1);
+        tr.push(t);
+        for (const h of G2[i].g) trackOf.set(h, t);
+      }
+      const nT = tr.length ? Math.max(...tr) + 1 : 0;
+      let need = MIN_CHANNEL;
+      const trackSpan = nT ? 22 + (nT - 1) * TRACK : 0;
+      for (const h of hs) {
+        const lab = h.last && h.l.ch.be.e.label ? labelBox(h.l.ch.be.e.label) : null;
+        const card = h.last && h.l.ch.be.e.card != null ? 30 : 0;
+        if (Math.abs(h.y1 - h.y2) > 1) {
+          const t = trackOf.get(h) || 0;
+          need = Math.max(need, 22 + t * TRACK + (lab ? lab.w + 30 : 30) + card);
+        } else if (lab) need = Math.max(need, lab.w + 40 + card);
+      }
+      need = Math.max(need, trackSpan + 30);
+      gaps.push(Math.ceil(need));
+    }
+    const colX = [];
+    let x = 0;
+    for (let r = 0; r < nR; r++) { colX.push(x); x += colW[r] + (r < nR - 1 ? gaps[r] : 0); }
+    const W = x;
+    let H = 0;
+    for (const v of verts.keys()) H = Math.max(H, Y.get(v) + verts.get(v).h);
+    // place blocks and their items
+    for (const b of blocks) {
+      const r = rank.get(b);
+      const bx = colX[r] + (colW[r] - blk.get(b).w) / 2;
+      const by = Y.get(b);
+      for (const [id, rel] of blk.get(b).rel) pos.set(id, { x: Math.round(bx + rel.x), y: Math.round(by + rel.y) });
+    }
+    const backCount = chains.filter((c) => c.back).length;
+    if (backCount) H += 14 + backCount * 14;
+    // structured routes for forward chains
+    for (const ch of chains) {
+      if (ch.back) { levelEdges.push({ e: ch.be.e, L, back: true }); continue; }
+      const pts = [];
+      for (let i = 0; i + 1 < ch.path.length; i++) {
+        const l = links.find((k) => k.ch === ch && k.u === ch.path[i]);
+        const r = verts.get(l.u).rank;
+        const h = hops[r].find((q) => q.l === l);
+        const t = trackOf.get(h) || 0;
+        pts.push({ r, y1: h.y1, y2: h.y2, tx: colX[r] + colW[r] + 22 + t * TRACK, dummyX: verts.get(l.v).dummy ? [colX[r + 1], colX[r + 1] + colW[r + 1]] : null });
+      }
+      levelEdges.push({ e: ch.be.e, L, back: false, hops: pts });
+    }
+    // local models row (containers only)
+    const lm = L != null ? localModels.get(L) || [] : [];
+    if (lm.length) {
+      const top = H + (H ? 44 : 0);
+      const ws = lm.map((id) => size.get(id).w);
+      const desired = lm.map((id, i) => {
+        const users = edges.filter((e) => e.kind === 'runs-on' && e.to === id && itemAt(L, e.from) !== undefined);
+        const xs = users.map((e) => { const it = itemAt(L, e.from); const p = pos.get(it); return p.x + relAnchor(host(e.from), it).x; });
+        return (xs.length ? mean(xs) : W / 2) - ws[i] / 2;
+      });
+      const idx = lm.map((_, i) => i).sort((a, b) => desired[a] - desired[b] || a - b);
+      const placed = pava(idx.map((i) => desired[i]), idx.map((i) => ws[i]), 28);
+      let shift = Math.min(0, ...placed);
+      idx.forEach((i, k) => pos.set(lm[i], { x: Math.round(placed[k] - shift), y: Math.round(top) }));
+      const right = Math.max(...idx.map((i, k) => placed[k] - shift + ws[i]));
+      if (shift < 0) { for (const id of items) { const p = pos.get(id); if (p) p.x -= shift; } levelOff.set(L, { x: -shift, y: 0 }); }
+      H = top + Math.max(...lm.map((id) => size.get(id).h));
+      return { w: Math.max(W - shift, right), h: H, items, lm, backCount };
+    }
+    return { w: W, h: H, items, lm, backCount };
+  }
+
+  function layoutContainer(C) {
+    const c = containers.get(C);
+    const res = layoutLevel(C);
+    const env = c.kind === 'environment';
+    const tab = c.kind === 'context-window' ? 0 : env ? 28 : 22;
+    const subW = c.sub ? textWidth(c.sub, 11.5) + 2 * 12 : 0;
+    const tabW = c.kind === 'context-window' ? textWidth(c.label, 11.5, true) + 50 + (c.sub ? textWidth(c.sub, 11.5) + 6 : 0)
+      : textWidth(c.label, 13, true) + (env || c.kind === 'trust-boundary' ? 42 : 20);
+    const padTop = (c.kind === 'context-window' ? 34 : PAD.top) + (c.sub && c.kind !== 'context-window' ? 22 : 0);
+    const bw = Math.max(res.w + 2 * PAD.x, tabW + 24, subW + 10, 120);
+    const bh = Math.max(res.h + padTop + PAD.bottom, 70);
+    const ox = Math.round((bw - res.w) / 2);
+    for (const id of [...res.items, ...res.lm]) {
+      const p = pos.get(id);
+      if (p) pos.set(id, { x: Math.round(p.x + ox), y: Math.round(p.y + tab + padTop) });
+    }
+    const lo = levelOff.get(C) || { x: 0, y: 0 };
+    levelOff.set(C, { x: lo.x + ox, y: lo.y + tab + padTop });
+    boxOf.set(C, { tab, bw: Math.round(bw), bh: Math.round(bh), tabW, padTop });
+    size.set(C, { w: Math.round(bw), h: Math.round(bh + tab) });
+  }
+
+  const root = layoutLevel(null);
+
+  // ---------- absolute positions
+  const abs = new Map();
+  const absOf = (id) => {
+    if (abs.has(id)) return abs.get(id);
+    const p = pos.get(id) || { x: 0, y: 0 };
+    const par = parentOf(id);
+    let r;
+    if (par == null || bandModels.includes(id)) r = { x: p.x + MARGIN, y: p.y + MARGIN };
+    else { const q = absOf(par); r = { x: q.x + p.x, y: q.y + p.y }; }
+    abs.set(id, r);
+    return r;
+  };
+  const outNodes = {};
+  const outContainers = {};
+  let width = root.w + 2 * MARGIN, height = root.h + 2 * MARGIN;
+
+  // band
+  let band = null;
+  if (bandModels.length) {
+    const top = MARGIN + root.h + 46;
+    const ws = bandModels.map((id) => size.get(id).w);
+    const desired = bandModels.map((id, i) => {
+      const users = edges.filter((e) => e.kind === 'runs-on' && e.to === id && !bandModels.includes(e.from));
+      const xs = users.map((e) => {
+        const h = host(e.from);
+        const a = absOf(h), so = shapeOff.get(h);
+        return a.x + so.x + nodes.get(h).m.w / 2;
+      });
+      return (xs.length ? mean(xs) : MARGIN + root.w / 2) - ws[i] / 2;
+    });
+    const idx = bandModels.map((_, i) => i).sort((a, b) => desired[a] - desired[b] || a - b);
+    const placed = pava(idx.map((i) => desired[i]), idx.map((i) => ws[i]), 30);
+    const minX = Math.min(...placed);
+    const shift = minX < MARGIN + 100 && placed.length && idx.length ? Math.max(0, MARGIN + 100 - minX) : 0;
+    const bandModelTop = top + 34;
+    const mh = Math.max(...bandModels.map((id) => size.get(id).h));
+    idx.forEach((i, k) => {
+      pos.set(bandModels[i], { x: Math.round(placed[k] + shift - MARGIN), y: Math.round(bandModelTop - MARGIN) });
+    });
+    const right = Math.max(...idx.map((i, k) => placed[k] + shift + ws[i]));
+    width = Math.max(width, right + MARGIN);
+    band = { x: 0, y: top, w: width, h: mh + 34 + 26, label: 'Model layer' };
+    height = top + band.h;
+  }
+
+  for (const [id, n] of nodes) {
+    if (G.errorHost.has(id)) continue;
+    const a = absOf(id), so = shapeOff.get(id), s = size.get(id);
+    outNodes[id] = { id, x: a.x + so.x, y: a.y + so.y, w: n.m.w, h: n.m.h, kind: n.kind, family: n.fam,
+      fp: { x: a.x, y: a.y, w: s.w, h: s.h }, m: n.m, el: n.el, parent: n.parent };
+  }
+  // error events on their host's bottom edge
+  for (const [h, list] of G.errorsOf) {
+    const hn = outNodes[h];
+    if (!hn) continue;
+    list.forEach((eid, i) => {
+      const n = nodes.get(eid);
+      const cx = hn.x + hn.w - 18 - i * 28, cy = hn.y + hn.h;
+      outNodes[eid] = { id: eid, x: cx - 11, y: cy - 11, w: 22, h: 22, kind: 'error', family: 'event',
+        fp: { x: cx - 11, y: cy - 11, w: 22, h: 22 }, m: n.m, el: n.el, parent: n.parent, host: h };
+    });
+  }
+  for (const [id, c] of containers) {
+    const a = absOf(id), b = boxOf.get(id);
+    outContainers[id] = { id, x: a.x, y: a.y + b.tab, w: b.bw, h: b.bh, tab: b.tab, tabW: b.tabW, kind: c.kind,
+      label: c.label, sub: c.sub, el: c.el, parent: c.parent, virtual: c.el === G.virtualWindow };
+  }
+
+  // ---------- routing
+  const nodeRects = Object.values(outNodes).filter((n) => n.kind !== 'error').map((n) => ({ id: n.id, x: n.fp.x, y: n.fp.y, w: n.fp.w, h: n.fp.h }));
+  const tabRects = Object.values(outContainers).filter((c) => c.tab).map((c) => ({ id: 'tab:' + c.id, x: c.x, y: c.y - c.tab, w: c.tabW, h: c.tab }));
+  const chainOf = (id) => { const out = []; let p = parentOf(host(id)); const seen = new Set(); while (p != null && !seen.has(p)) { seen.add(p); out.push(p); p = parentOf(p); } return out; };
+  const crossed = (e) => {
+    const a = chainOf(e.from), b = chainOf(e.to);
+    return [...a.filter((x) => !b.includes(x)), ...b.filter((x) => !a.includes(x))];
+  };
+  const occ = { h: new Map(), v: new Map() };
+  const routed = new Map();
+  const used = new Map(); // node -> side -> [fractions]
+  const usedGroup = new Map(); // id|side|group -> fraction
+  const useFrac = (id, side, f, group) => {
+    if (!used.has(id)) used.set(id, { l: [], r: [], u: [], d: [] });
+    used.get(id)[side].push(f);
+    if (group) usedGroup.set(id + '|' + side + '|' + group, f);
+  };
+  const tips = (n) => ['dia', 'ev', 'error'].includes(n.m.shape);
+  const port = (n, side, frac = 0.5) => {
+    const { x, y, w, h } = n;
+    if (tips(n) || ((side === 'l' || side === 'r') && n.m.shape === 'cap')) frac = 0.5;
+    if (side === 'l') return { x, y: y + h * frac };
+    if (side === 'r') return { x: x + w, y: y + h * frac };
+    if (side === 'u') return { x: x + w * frac, y };
+    // bottom: below the label for shapes labelled underneath
+    if (!n.m.inside && n.m.labelH) return { x: x + w * frac, y: y + h + n.m.labelH, below: true };
+    return { x: x + w * frac, y: y + h };
+  };
+  const pickFrac = (id, side, n, group) => {
+    if (tips(n)) return 0.5;
+    if (group && usedGroup.has(id + '|' + side + '|' + group)) return usedGroup.get(id + '|' + side + '|' + group);
+    const u = (used.get(id) || { l: [], r: [], u: [], d: [] })[side];
+    const cands = side === 'u' || side === 'd' ? [0.5, 0.72, 0.28, 0.6, 0.4, 0.84, 0.16] : [0.5, 0.3, 0.7];
+    if (side === 'd' && n.m.loop) cands.splice(0, 1);
+    if (side === 'u' && n.m.inside) {
+      const lim = n.m.badge ? (n.w - n.m.badgeW - 4) / n.w : 0.9;
+      const lo = n.m.lock ? 16 / n.w : 0.1;
+      for (let i = cands.length - 1; i >= 0; i--) if (cands[i] > lim || cands[i] < lo) cands.splice(i, 1);
+      if (!cands.length) cands.push(Math.max(lo, Math.min(0.5, lim)));
+    }
+    let best = cands[0], bd = -1;
+    for (const c of cands) {
+      const d = u.length ? Math.min(...u.map((f) => Math.abs(f - c))) : 1;
+      if (d >= 0.11) return c;
+      if (d > bd) { bd = d; best = c; }
+    }
+    return best;
+  };
+
+  const minXAll = 0, minYAll = 0;
+  const bounds = { x0: minXAll - 10, y0: minYAll - 10, x1: width + 10, y1: height + 10 };
+  const containerRects = Object.values(outContainers);
+
+  const routeAstar = (e, srcSides, tgtSides, group) => {
+    const a = outNodes[e.from], b = outNodes[e.to];
+    const allowed = new Set(crossed(e));
+    const borders = containerRects.map((c) => ({ x: c.x, y: c.y, w: c.w, h: c.h, allowed: allowed.has(c.id) }));
+    const obstacles = [...nodeRects, ...tabRects].map((r) => ({ ...r, x: r.x - 6, y: r.y - 6, w: r.w + 12, h: r.h + 12 }));
+    let best = null;
+    for (const [si, ss] of srcSides.entries()) for (const [ti, ts] of tgtSides.entries()) {
+      const fa = pickFrac(a.id, ss, a, 'src:' + group), fb = pickFrac(b.id, ts, b, 'tgt:' + e.to + e.kind);
+      const p1 = port(a, ss, fa), p2 = port(b, ts, fb);
+      const inDir = { l: 'r', r: 'l', u: 'd', d: 'u' }[ts];
+      const stub = (n, side, p) => {
+        const f = n.fp;
+        const ext = side === 'r' ? f.x + f.w - p.x : side === 'l' ? p.x - f.x : side === 'u' ? p.y - f.y : f.y + f.h - p.y;
+        return Math.max(0, ext) + 14;
+      };
+      const r = astar({ start: { x: p1.x, y: p1.y, dir: ss }, end: { x: p2.x, y: p2.y, dir: inDir },
+        startStub: stub(a, ss, p1), endStub: stub(b, ts, p2), obstacles, borders, occupied: occ, group, bounds, shareDiscount: 0.5 });
+      if (r) r.cost += (si + ti) * 60;
+      if (r && (!best || r.cost < best.cost)) best = { ...r, ss, ts, fa, fb };
+    }
+    if (!best) return null;
+    useFrac(a.id, best.ss, best.fa, 'src:' + group); useFrac(b.id, best.ts, best.fb, 'tgt:' + e.to + e.kind);
+    return best.points;
+  };
+
+  const groupOf = (e) => (e.kind === 'runs-on' ? 'runs:' + e.to : e.from + '>' + e.kind);
+  const finish = (e, points, how) => {
+    occupy(occ, points, groupOf(e));
+    routed.set(e, { points, how });
+  };
+
+  // 1. satellite edges (straight or one elbow)
+  for (const e of edges) {
+    if (!satEdges.has(e)) continue;
+    const info = satInfo.get(e);
+    const M = outNodes[info.main], S = outNodes[info.sat];
+    const frac = (info.slot + 1) / (info.of + 1);
+    const fm = info.of === 1 && info.side === 'below' && M.m.loop ? 0.75 : frac;
+    let pm, ps;
+    if (info.side === 'above') { pm = port(M, 'u', fm); ps = port(S, 'd', 0.5); } else { pm = port(M, 'd', fm); ps = port(S, 'u', 0.5); }
+    if (info.side === 'above' && S.m.shape === 'doc') ps.y -= 2;
+    useFrac(M.id, info.side === 'above' ? 'u' : 'd', fm);
+    const midY = Math.round((pm.y + ps.y) / 2);
+    const fromMain = e.from === M.id;
+    const p1 = fromMain ? pm : ps, p2 = fromMain ? ps : pm;
+    const pts = Math.abs(p1.x - p2.x) < 1 ? [[p2.x, p1.y], [p2.x, p2.y]] : [[p1.x, p1.y], [p1.x, midY], [p2.x, midY], [p2.x, p2.y]];
+    finish(e, simplify(pts), 'sat');
+  }
+
+  // 2. forward level edges through channels
+  const obstacleRects = [...nodeRects, ...tabRects];
+  const levelOf = new Map(levelEdges.map((l) => [l.e, l]));
+  for (const e of edges) {
+    const l = levelOf.get(e);
+    if (!l || l.back || routed.has(e)) continue;
+    if (G.errorHost.has(e.from) || G.errorHost.has(e.to)) continue;
+    const a = outNodes[e.from], b = outNodes[e.to];
+    // the level's origin in absolute coordinates
+    const lo = levelOff.get(l.L) || { x: 0, y: 0 };
+    const base = l.L == null ? { x: MARGIN, y: MARGIN } : absOf(l.L);
+    const origin = { x: base.x + lo.x, y: base.y + lo.y };
+    const p1 = port(a, 'r'), p2 = port(b, 'l');
+    const pts = [[p1.x, p1.y]];
+    let y = p1.y;
+    l.hops.forEach((h, i) => {
+      const tx = origin.x + h.tx;
+      const ny = i === l.hops.length - 1 ? p2.y : origin.y + h.y2;
+      if (Math.abs(ny - y) > 0.5) { pts.push([tx, y], [tx, ny]); y = ny; }
+    });
+    pts.push([p2.x, y]);
+    if (Math.abs(y - p2.y) > 0.5) pts.push([p2.x - 14, y], [p2.x - 14, p2.y], [p2.x, p2.y]);
+    let path = simplify(pts);
+    const others = obstacleRects.filter((r) => r.id !== a.id && r.id !== b.id);
+    const backwards = path.some((p, i) => i > 0 && p[0] < path[i - 1][0] - 0.5);
+    if (pathHits(path, others.map((r) => ({ ...r, x: r.x - 2, y: r.y - 2, w: r.w + 4, h: r.h + 4 }))) || backwards || p2.x < p1.x) {
+      const alt = routeAstar(e, ['r', 'd', 'u'], ['l', 'u', 'd'], groupOf(e));
+      if (alt) path = alt;
+    }
+    finish(e, path, 'level');
+  }
+
+  // 3. everything else except runs-on
+  for (const e of edges) {
+    if (routed.has(e) || e.kind === 'runs-on') continue;
+    const a = outNodes[e.from], b = outNodes[e.to];
+    if (!a || !b) continue;
+    let ss, ts;
+    const l = levelOf.get(e);
+    if (a.kind === 'error') { ss = ['d', 'r']; ts = ['l', 'u', 'd']; } else if (l && l.back) {
+      ss = ['d', 'r', 'u']; ts = ['d', 'l', 'u'];
+    } else if (b.y + b.h < a.y) { ss = ['u', 'r', 'l']; ts = ['d', 'l', 'r']; } else if (b.y > a.y + a.h) {
+      ss = ['d', 'r', 'l']; ts = ['u', 'l', 'r'];
+    } else if (b.x >= a.x + a.w) { ss = ['r', 'u', 'd']; ts = ['l', 'u', 'd']; } else { ss = ['l', 'u', 'd']; ts = ['r', 'u', 'd']; }
+    if (!b.m.inside && b.m.labelH && ts.includes('d')) ts = [...ts.filter((x) => x !== 'd'), 'd'];
+    let path = routeAstar(e, ss, ts, groupOf(e));
+    if (!path) {
+      const p1 = port(a, ss[0]), p2 = port(b, ts[0]);
+      path = simplify([[p1.x, p1.y], [p1.x, p2.y], [p2.x, p2.y]]);
+    }
+    finish(e, path, 'astar');
+  }
+
+  // 4. runs-on lines down to the models
+  const runs = edges.filter((e) => e.kind === 'runs-on' && !routed.has(e));
+  // spread ports on each model's top by source x
+  const byModel = new Map();
+  for (const e of runs) { if (!byModel.has(e.to)) byModel.set(e.to, []); byModel.get(e.to).push(e); }
+  for (const [mid, list] of byModel) {
+    const mn = outNodes[mid];
+    if (!mn) continue;
+    list.sort((p, q) => (outNodes[p.from].x - outNodes[q.from].x) || (p.idx - q.idx));
+    list.forEach((e, i) => { e.modelFrac = list.length === 1 ? 0.5 : 0.25 + (0.5 * i) / (list.length - 1); });
+    void mn;
+  }
+  for (const e of runs) {
+    const a = outNodes[e.from], b = outNodes[e.to];
+    if (!a || !b) continue;
+    let path;
+    if (b.y > a.y + a.h) {
+      used.set(b.id, used.get(b.id) || { l: [], r: [], u: [], d: [] });
+      const save = pickFrac;
+      void save;
+      path = routeRuns(e, a, b);
+    } else {
+      path = routeAstar(e, ['r', 'l', 'u', 'd'], ['l', 'r', 'u', 'd'], groupOf(e));
+    }
+    if (!path) {
+      const p1 = port(a, 'd'), p2 = port(b, 'u');
+      path = simplify([[p1.x, p1.y], [p1.x, p2.y - 20], [p2.x, p2.y - 20], [p2.x, p2.y]]);
+    }
+    finish(e, path, 'runs');
+  }
+
+  function routeRuns(e, a, b) {
+    const allowed = new Set(crossed(e));
+    const borders = containerRects.map((c) => ({ x: c.x, y: c.y, w: c.w, h: c.h, allowed: true || allowed.has(c.id) }));
+    const obstacles = [...nodeRects, ...tabRects].map((r) => ({ ...r, x: r.x - 6, y: r.y - 6, w: r.w + 12, h: r.h + 12 }));
+    const tb = port(b, 'u', e.modelFrac);
+    let best = null;
+    for (const f of [0.3, 0.2, 0.5, 0.7, 0.8]) {
+      const p1 = port(a, 'd', a.m.inside ? f : 0.5);
+      const stub = Math.max(0, a.fp.y + a.fp.h - p1.y) + 12;
+      const r = astar({ start: { x: p1.x, y: p1.y, dir: 'd' }, end: { x: tb.x, y: tb.y, dir: 'd' }, startStub: stub, endStub: 12,
+        obstacles, borders, occupied: occ, group: groupOf(e), bounds, extraXs: [p1.x], shareDiscount: 0.7 });
+      if (r && (!best || r.cost < best.cost - 0.5)) best = { ...r, f };
+      if (!a.m.inside) break;
+    }
+    if (!best) return null;
+    useFrac(a.id, 'd', best.f);
+    return best.points;
+  }
+
+  // ---------- labels, gates, numbers
+  const placedLabels = [];
+  const labelObstacles = Object.values(outNodes).map((n) => n.fp);
+  for (const c of Object.values(outContainers)) {
+    labelObstacles.push({ x: c.x, y: c.y - 3, w: c.w, h: 6 }, { x: c.x, y: c.y + c.h - 3, w: c.w, h: 6 },
+      { x: c.x - 3, y: c.y, w: 6, h: c.h }, { x: c.x + c.w - 3, y: c.y, w: 6, h: c.h });
+    if (c.tab) labelObstacles.push({ x: c.x, y: c.y - c.tab, w: c.tabW, h: c.tab });
+    if (c.sub) labelObstacles.push({ x: c.x, y: c.y + 8, w: textWidth(c.sub, 11.5) + 16, h: 20 });
+    if (c.kind === 'context-window') labelObstacles.push({ x: c.x, y: c.y, w: c.tabW, h: 28 });
+  }
+  if (band) labelObstacles.push({ x: 0, y: band.y - 2, w: width, h: 4 });
+  const outEdges = [];
+  for (const e of edges) {
+    const r = routed.get(e);
+    const ns = vf.connectorSteps[e.idx] || [];
+    if (r && ns.length) {
+      const sp = pointAlongPath(r.points, 0.32);
+      e.stepPos = sp;
+      labelObstacles.push({ x: sp[0] - 12, y: sp[1] - 10, w: 24 * ns.length, h: 20 });
+    }
+  }
+  for (const e of edges) {
+    const r = routed.get(e);
+    if (!r) continue;
+    const pts = r.points;
+    let labelPos = null, lb = null;
+    if (e.label) {
+      lb = labelBox(e.label);
+      const segs = [];
+      for (let i = 0; i + 1 < pts.length; i++) {
+        const [x1, y1] = pts[i], [x2, y2] = pts[i + 1];
+        const len = Math.abs(x2 - x1) + Math.abs(y2 - y1);
+        const horiz = Math.abs(y1 - y2) < 0.5;
+        const fits = horiz ? len >= lb.w + 20 : len >= lb.h + 16;
+        // prefer the last horizontal segment for structured edges, else the longest
+        let score = len + (fits ? 1000 : 0) + (horiz ? 200 : 0) + (r.how === 'level' && i === pts.length - 2 ? 600 : 0);
+        segs.push({ i, x: (x1 + x2) / 2, y: (y1 + y2) / 2, score, horiz, x1, x2, y1, y2 });
+      }
+      segs.sort((p, q) => q.score - p.score || p.i - q.i);
+      const cands = [];
+      for (const s of segs) {
+        cands.push([s.x, s.y]);
+        if (s.horiz) { const L2 = Math.abs(s.x2 - s.x1); cands.push([Math.min(s.x1, s.x2) + L2 * 0.3, s.y], [Math.min(s.x1, s.x2) + L2 * 0.7, s.y]); } else {
+          const L2 = Math.abs(s.y2 - s.y1); cands.push([s.x, Math.min(s.y1, s.y2) + L2 * 0.3], [s.x, Math.min(s.y1, s.y2) + L2 * 0.7]);
+        }
+      }
+      const hit = (c) => {
+        const r1 = { x: c[0] - lb.w / 2, y: c[1] - lb.h / 2, w: lb.w, h: lb.h };
+        const ov = (q) => r1.x < q.x + q.w && q.x < r1.x + r1.w && r1.y < q.y + q.h && q.y < r1.y + r1.h;
+        return labelObstacles.some(ov) || placedLabels.some(ov);
+      };
+      labelPos = cands.find((c) => !hit(c)) || cands[0];
+      if (labelPos) {
+        labelPos = [Math.round(labelPos[0]), Math.round(labelPos[1])];
+        placedLabels.push({ x: labelPos[0] - lb.w / 2, y: labelPos[1] - lb.h / 2, w: lb.w, h: lb.h });
+      }
+    }
+    // gates where the connector crosses an environment or trust boundary
+    const gates = [];
+    if (e.kind !== 'runs-on') {
+      for (const cid of crossed(e)) {
+        const c = outContainers[cid];
+        if (!c || (c.kind !== 'environment' && c.kind !== 'trust-boundary')) continue;
+        for (let i = 0; i + 1 < pts.length; i++) {
+          const [x1, y1] = pts[i], [x2, y2] = pts[i + 1];
+          if (Math.abs(y1 - y2) < 0.5) {
+            for (const X of [c.x, c.x + c.w]) if (Math.min(x1, x2) < X && X < Math.max(x1, x2) && c.y < y1 && y1 < c.y + c.h) gates.push({ x: X, y: y1, o: 'v', container: cid });
+          } else {
+            for (const Y of [c.y, c.y + c.h]) if (Math.min(y1, y2) < Y && Y < Math.max(y1, y2) && c.x < x1 && x1 < c.x + c.w) gates.push({ x: x1, y: Y, o: 'h', container: cid });
+          }
+        }
+      }
+    }
+    outEdges.push({ connectorIndex: e.idx, kind: e.kind, from: e.from, to: e.to, points: pts, label: e.label || '',
+      labelPos, labelBox: lb, stepPos: e.stepPos || null, card: e.card, order: e.order, gates, steps: vf.connectorSteps[e.idx] || [], connector: e.c });
+  }
+  outEdges.sort((p, q) => p.connectorIndex - q.connectorIndex);
+
+  return { width: Math.ceil(width), height: Math.ceil(height), view: vf, nodes: outNodes, containers: outContainers, edges: outEdges, band };
+}
+
+export function pointAlongPath(pts, t) {
+  let total = 0;
+  for (let i = 0; i + 1 < pts.length; i++) total += Math.abs(pts[i + 1][0] - pts[i][0]) + Math.abs(pts[i + 1][1] - pts[i][1]);
+  let target = total * t;
+  for (let i = 0; i + 1 < pts.length; i++) {
+    const L = Math.abs(pts[i + 1][0] - pts[i][0]) + Math.abs(pts[i + 1][1] - pts[i][1]);
+    if (target <= L && L > 0) {
+      const k = target / L;
+      return [Math.round(pts[i][0] + (pts[i + 1][0] - pts[i][0]) * k), Math.round(pts[i][1] + (pts[i + 1][1] - pts[i][1]) * k)];
+    }
+    target -= L;
+  }
+  const l = pts[pts.length - 1];
+  return [l[0], l[1]];
+}
+
+export function labelBox(text) {
+  const lines = wrapText(text, 150, 11.5);
+  const w = Math.max(...lines.map((l) => textWidth(l, 11.5))) + 10;
+  return { w: Math.ceil(w), h: 15 * lines.length + 4, lines };
+}
