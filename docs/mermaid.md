@@ -24,7 +24,7 @@ Mermaid has fewer outlines than AMN, so the export keeps meaning through the clo
 | Decision | Rhombus |
 | Gate | Trapezoid; the label says who decides (person, code check, model check) |
 | Hook | Inverted trapezoid, joined to its agent by a dotted line with a circle end labelled `hook` |
-| Deterministic element (hooks, code gates, `deterministic=true`) | `■` before the name |
+| Deterministic element (hooks, code gates, `deterministic=true`) | `■` before the name; on a box, plain code runs the steps inside |
 | Untrusted input (`untrusted=true`) | `⚠` before the name |
 | Loop | `↻` under the name, with its `max` and `budget` |
 | Model an element uses | `on <model>` under its name; models sit in a "Model layer" subgraph as parallelograms |

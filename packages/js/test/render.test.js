@@ -279,3 +279,12 @@ test('an MCP server carries the untrusted mark of a tool inside it', () => {
   m.elements.find((e) => e.id === 's.t').untrusted = true;
   assert.equal(layout(m).nodes.s.m.untrusted, true);
 });
+
+test('a box marked deterministic carries the square and its own key line', () => {
+  const box = (attrs) => render(parse(`amn\n  models { model m "M" }\n  start api "Go"\n  env self-hosted d "Driver"${attrs} {\n    agent a "A" on m\n  }\n  start -> a -> end returned\n`));
+  const marked = box(' deterministic=true');
+  checkXml(marked);
+  assert.equal((marked.match(/class="amn-det"/g) || []).length, 2, 'the box and its key sample');
+  assert.match(marked, /Code runs the steps inside/);
+  assert.doesNotMatch(box(''), /amn-det"|Code runs the steps inside/);
+});

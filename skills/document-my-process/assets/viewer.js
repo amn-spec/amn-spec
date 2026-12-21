@@ -2909,6 +2909,7 @@ function legendItems(L) {
     if (c.virtual || c.kind !== 'environment') continue;
     const env = c.el && c.el.env;
     const outside = c.el && (c.el.trust === 'third-party' || c.el.trust === 'untrusted');
+    if (c.el && c.el.deterministic === true) add('env:code', { group: 8, rank: 2, kind: 'environment', el: { code: true }, label: 'Code runs the steps inside' });
     if (outside) add('env:outside', { group: 8, rank: 1, kind: 'environment', el: { env: null, outside: true }, label: "Someone else's system" });
     if (env) add(`env:${env}`, { group: 8, rank: 0, kind: 'environment', el: { env }, label: `Runs in: ${ENV_NAME[env] || env}` });
   }
@@ -2949,7 +2950,7 @@ function sampleShape(item, x, y) {
     }
     return `<rect x="${f(x + 4)}" y="${f(y + 3)}" width="${w - 8}" height="${h - 5}" rx="2" class="cbox" stroke="currentColor" stroke-width="1.5"/>` +
       `<path d="M${f(x + 5)} ${f(y + 4)}H${f(x + w - 5)}" stroke="currentColor" stroke-width="4" stroke-linecap="round"/>` +
-      glyph(ENV_GLYPH[item.el.env] || 'server', cx, cy + 2, 11, 1.5);
+      (item.el.code ? detMark(x + 5, y + 4, 8) : glyph(ENV_GLYPH[item.el.env] || 'server', cx, cy + 2, 11, 1.5));
   }
   const fam = item.family;
   const fc = FAMILY_CLASS[fam] || 'f-actor';
@@ -3352,6 +3353,8 @@ function drawContainer(c) {
   s += `<path d="M${f(x)} ${f(y)}V${f(y - 24)}Q${f(x)} ${f(y - 28)} ${f(x + 4)} ${f(y - 28)}H${f(x + tabw - 4)}Q${f(x + tabw)} ${f(y - 28)} ${f(x + tabw)} ${f(y - 24)}V${f(y)}" class="paper" stroke="currentColor" stroke-width="1.6"/>` +
     glyph(g, x + 16, y - 14, 15, 1.6) + `<text x="${f(x + 30)}" y="${f(y - 9.5)}" class="nl b">${esc(c.label)}</text>`;
   if (outside && ENV_GLYPH[c.el.env]) s += glyph('lock', x + tabw - 14, y - 14, 12, 1.5);
+  // plain code runs the steps inside: the same corner square, on the tab
+  if (c.el && c.el.deterministic === true) s += detMark(x + 1, y - 27);
   if (c.sub) s += `<text x="${f(x + 12)}" y="${f(y + 24)}" class="nl s">${esc(c.sub)}</text>`;
   return s;
 }
@@ -5728,7 +5731,7 @@ const outside = (el) => el.trust === 'third-party' || el.trust === 'untrusted';
 function containerTitle(el) {
   const name = el.label ?? el.id;
   const kind = el.env ?? (outside(el) ? '' : 'environment');
-  return `${outside(el) ? '🔒 ' : ''}${name}${kind && kind !== name ? ` · ${kind}` : ''}`;
+  return `${isDeterministic(el) ? '■ ' : ''}${outside(el) ? '🔒 ' : ''}${name}${kind && kind !== name ? ` · ${kind}` : ''}`;
 }
 
 const KEY_NAME = {
@@ -5762,7 +5765,8 @@ function keyLines(elements, usedConnectors, toolsByServer, usedContext) {
     ...(envs.some((e) => !outside(e)) ? ['Box with thick border: where it runs'] : []),
     ...(envs.some(outside) ? ['Box with 🔒 and dash-dot border: someone else\'s system'] : []),
     ...[...usedConnectors].map((k) => KEY_CONNECTOR[k]).filter(Boolean),
-    ...(elements.some((e) => isDeterministic(e)) ? ['■ before a name: deterministic, code not a model'] : []),
+    ...(envs.some((e) => isDeterministic(e)) ? ['■ on a box: plain code runs the steps inside'] : []),
+    ...(elements.some((e) => isDeterministic(e) && !envs.includes(e)) ? ['■ before a name: deterministic, code not a model'] : []),
     ...(elements.some((e) => isUntrusted(e, toolsByServer)) ? ['⚠ before a name: untrusted text gets in here'] : []),
     ...(elements.some((e) => e.loop && typeof e.loop === 'object') ? ['↻ under a name: repeats, up to the limit shown'] : []),
     ...(usedContext ? ['full context / brief only: what the caller passes on'] : []),

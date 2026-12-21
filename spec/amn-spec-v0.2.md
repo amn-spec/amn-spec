@@ -53,7 +53,7 @@ Seven families. The outline names the family; the glyph inside names the kind.
 
 Three markers add a fact to a symbol:
 
-- **Deterministic**: a solid square on the top-left corner means plain code, not a model. Hooks and code gates always carry it; write `deterministic=true` for anything else.
+- **Deterministic**: a solid square on the top-left corner means plain code, not a model. Hooks and code gates always carry it; write `deterministic=true` for anything else. On an [environment](#environments) it means plain code runs the steps inside.
 - **Loop**: a circular arrow badge means the element repeats. Write `loop until="tests pass" max=30 budget=$5`; the badge shows the limits, a number of rounds and what it may spend.
 - **Untrusted**: a warning triangle marks where text written by outsiders gets in, such as an inbound email, a web page or a public issue. Write `untrusted=true` on a start, tool, MCP server, store or external system. Follow the arrows from a triangle to see which agents read that text, and what those agents can do.
 
@@ -134,6 +134,21 @@ Four kinds of store and tool matter enough in agent systems to get their own gly
 ### Environments
 
 An environment is where something runs. Kinds: `developer-machine`, `sandbox`, `vendor-hosted`, `self-hosted`, `client-device`. A place you do not run and cannot see into, such as a third-party MCP server or a payment provider, is `env third-party { … }`, drawn dashed with a lock. Environments nest. `third-party` says who owns the place; the [untrusted marker](#symbols) says where outsiders' text gets in. A payments provider is usually the first and not the second.
+
+When a script, not an agent, decides what runs next, draw the script as the box and write `deterministic=true` on it. The square on its tab means **plain code runs the steps inside, in the order of the arrows**. An arrow's label says what the script passes on, and an `if` in the script is a `decision` or a `gate … by=code`. Without the square, the arrows only say what happens next, not what is in charge.
+
+```amn
+amn "A script runs two agents in order"
+  models { model main "General model" }
+  start human "Runs the script" via cli
+  env self-hosted driver "Python driver: pipeline.py" deterministic=true {
+    agent research "Research" on main
+    agent draft "Draft" on main
+  }
+  start -> research : topic
+  research -> draft : findings
+  draft -> end artifact "Report"
+```
 
 ### Models
 

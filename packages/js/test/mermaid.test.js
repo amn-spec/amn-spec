@@ -64,3 +64,10 @@ test('any tool or MCP server that names a system is linked to it', () => {
   assert.match(out, /^ {2}t --> s$/m);
   assert.match(out, /^ {2}x --> s$/m);
 });
+
+test('a box marked deterministic shows the square on its title and in the key', () => {
+  const out = toMermaid(parse('amn\n  env self-hosted d "Driver" deterministic=true {\n    agent a "A"\n  }\n'));
+  assert.match(out, /■ Driver/);
+  assert.match(out, /■ on a box: plain code runs the steps inside/);
+  assert.doesNotMatch(out, /■ before a name/);
+});

@@ -1,0 +1,175 @@
+{
+  "amn": "0.2",
+  "meta": {
+    "title": "Six Claude SDK agents run in order by a Python driver"
+  },
+  "elements": [
+    {
+      "id": "opus",
+      "kind": "model",
+      "label": "Claude Opus"
+    },
+    {
+      "id": "sonnet",
+      "kind": "model",
+      "label": "Claude Sonnet"
+    },
+    {
+      "id": "start",
+      "kind": "start",
+      "label": "Runs the script",
+      "trigger": "human",
+      "channel": "cli"
+    },
+    {
+      "id": "driver",
+      "kind": "environment",
+      "label": "Python driver: run_pipeline.py",
+      "env": "self-hosted",
+      "deterministic": true
+    },
+    {
+      "id": "plan",
+      "kind": "agent",
+      "label": "1 Plan",
+      "in": "driver",
+      "model": "opus"
+    },
+    {
+      "id": "research",
+      "kind": "agent",
+      "label": "2 Research",
+      "in": "driver",
+      "model": "sonnet"
+    },
+    {
+      "id": "analyse",
+      "kind": "agent",
+      "label": "3 Analyse",
+      "in": "driver",
+      "model": "opus"
+    },
+    {
+      "id": "draft",
+      "kind": "agent",
+      "label": "4 Draft",
+      "in": "driver",
+      "model": "opus"
+    },
+    {
+      "id": "check",
+      "kind": "agent",
+      "label": "5 Fact-check",
+      "in": "driver",
+      "model": "sonnet"
+    },
+    {
+      "id": "ok",
+      "kind": "gate",
+      "label": "All claims sourced?",
+      "in": "driver",
+      "by": "code"
+    },
+    {
+      "id": "edit",
+      "kind": "agent",
+      "label": "6 Edit",
+      "in": "driver",
+      "model": "opus"
+    },
+    {
+      "id": "web",
+      "kind": "tool",
+      "label": "WebSearch",
+      "in": "driver",
+      "side": "read",
+      "provider": "builtin",
+      "untrusted": true
+    },
+    {
+      "id": "fetch",
+      "kind": "tool",
+      "label": "WebFetch",
+      "in": "driver",
+      "side": "read",
+      "provider": "builtin",
+      "untrusted": true
+    },
+    {
+      "id": "end-failed",
+      "kind": "end",
+      "label": "Stops the run",
+      "outcome": "failed"
+    },
+    {
+      "id": "end-artifact",
+      "kind": "end",
+      "label": "Report",
+      "outcome": "artifact"
+    }
+  ],
+  "connectors": [
+    {
+      "from": "start",
+      "to": "plan",
+      "kind": "sequence",
+      "label": "topic"
+    },
+    {
+      "from": "plan",
+      "to": "research",
+      "kind": "sequence",
+      "label": "plan"
+    },
+    {
+      "from": "research",
+      "to": "analyse",
+      "kind": "sequence",
+      "label": "sources"
+    },
+    {
+      "from": "analyse",
+      "to": "draft",
+      "kind": "sequence",
+      "label": "findings"
+    },
+    {
+      "from": "draft",
+      "to": "check",
+      "kind": "sequence",
+      "label": "draft"
+    },
+    {
+      "from": "check",
+      "to": "ok",
+      "kind": "sequence"
+    },
+    {
+      "from": "ok",
+      "to": "edit",
+      "kind": "sequence",
+      "label": "yes"
+    },
+    {
+      "from": "ok",
+      "to": "end-failed",
+      "kind": "sequence",
+      "label": "no"
+    },
+    {
+      "from": "research",
+      "to": "web",
+      "kind": "invoke"
+    },
+    {
+      "from": "check",
+      "to": "fetch",
+      "kind": "invoke"
+    },
+    {
+      "from": "edit",
+      "to": "end-artifact",
+      "kind": "sequence"
+    }
+  ]
+}

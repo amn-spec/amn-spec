@@ -83,6 +83,7 @@ export function legendItems(L) {
     if (c.virtual || c.kind !== 'environment') continue;
     const env = c.el && c.el.env;
     const outside = c.el && (c.el.trust === 'third-party' || c.el.trust === 'untrusted');
+    if (c.el && c.el.deterministic === true) add('env:code', { group: 8, rank: 2, kind: 'environment', el: { code: true }, label: 'Code runs the steps inside' });
     if (outside) add('env:outside', { group: 8, rank: 1, kind: 'environment', el: { env: null, outside: true }, label: "Someone else's system" });
     if (env) add(`env:${env}`, { group: 8, rank: 0, kind: 'environment', el: { env }, label: `Runs in: ${ENV_NAME[env] || env}` });
   }
@@ -123,7 +124,7 @@ function sampleShape(item, x, y) {
     }
     return `<rect x="${f(x + 4)}" y="${f(y + 3)}" width="${w - 8}" height="${h - 5}" rx="2" class="cbox" stroke="currentColor" stroke-width="1.5"/>` +
       `<path d="M${f(x + 5)} ${f(y + 4)}H${f(x + w - 5)}" stroke="currentColor" stroke-width="4" stroke-linecap="round"/>` +
-      glyph(ENV_GLYPH[item.el.env] || 'server', cx, cy + 2, 11, 1.5);
+      (item.el.code ? detMark(x + 5, y + 4, 8) : glyph(ENV_GLYPH[item.el.env] || 'server', cx, cy + 2, 11, 1.5));
   }
   const fam = item.family;
   const fc = FAMILY_CLASS[fam] || 'f-actor';
