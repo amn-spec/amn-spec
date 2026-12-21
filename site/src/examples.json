@@ -1,0 +1,18 @@
+{
+  "agent-with-tools": "The smallest useful AMN diagram: one agent, a read tool and a write tool, and the model it runs on.",
+  "delegate-to-subagents": "An orchestrator fans work out to subagents and gathers their results.",
+  "approval-before-irreversible": "A human approval gate in front of an irreversible tool, with the rejected branch drawn.",
+  "where-it-runs": "Environments and trust boundaries: what runs on a laptop, in a sandbox and on vendor infrastructure.",
+  "support-agent": "The structure view of a customer support agent: what it can call, what it reads and remembers.",
+  "single-agent-tools": "The classic tool-using agent, drawn as a flow from start event to returned result.",
+  "prompt-chain": "A fixed chain of model calls with a gate that can stop the chain early.",
+  "router-handoffs": "A router hands the conversation to a specialist agent, which never hands it back.",
+  "evaluator-loop": "An evaluator scores a draft and loops it back to the writer until it passes.",
+  "a2a-partner": "Another organisation's agent calls this one over A2A, across a trust boundary.",
+  "scheduled-sandbox": "A cron-triggered agent that runs in a throwaway sandbox with limited network egress.",
+  "code-review": "A full code review agent: subagents in parallel, a sandbox, MCP tools and a mixed-model layer.",
+  "insurance-claims": "An insurance claim agent with guardrails, a human approval and an escalation path.",
+  "deployment": "The deployment view: a local coding agent calling a reviewer hosted by a vendor.",
+  "run-and-profile": "A recorded run, step by step, plus a custom profile that extends the core kinds.",
+  "build-session": "An agent drew this itself with the document-my-process skill, as a record of one working session."
+}

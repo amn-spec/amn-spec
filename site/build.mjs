@@ -1,0 +1,388 @@
+#!/usr/bin/env node
+// Build the AMN explorer site: a static site for Vercel (or any static host).
+//
+//   node site/build.mjs [outDir]     default outDir: site/dist
+//
+// Zero dependencies. Everything comes from the repository at build time, so
+// the site never drifts from the notation: the viewer bundle is built from
+// packages/js/src, the gallery from examples/ and conformance/valid/, the
+// symbol reference from the spec's tables and the icons from icons/.
+
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+import { bundle } from '../packages/js/scripts/build.mjs';
+import { parse } from '../packages/js/src/parse.js';
+import { lint } from '../packages/js/src/lint.js';
+import { render } from '../packages/js/src/render/index.js';
+import * as catalogue from '../packages/js/src/catalogue.js';
+import { markdown, parseBlocks, renderBlocks, inline, escapeHtml as esc, slugify } from './lib/markdown.mjs';
+
+const here = path.dirname(fileURLToPath(import.meta.url));
+export const ROOT = path.resolve(here, '..');
+const SRC = path.join(here, 'src');
+const REPO_URL = 'https://github.com/joebaldwin95/AMN';
+const BRANCH = 'main';
+
+const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8');
+const exists = (p) => fs.existsSync(path.join(ROOT, p));
+
+// ------------------------------------------------------------------ examples
+
+/** Where the gallery takes its examples from, in display order. */
+const EXAMPLE_SOURCES = [
+  { dir: 'examples/simple', group: 'start', groupLabel: 'Start here' },
+  { dir: 'conformance/valid', group: 'patterns', groupLabel: 'Patterns and systems' },
+  { file: 'skills/document-my-process/references/examples/amn-build-session.amn', group: 'self', groupLabel: 'Self-documented' },
+];
+
+const BLURBS = JSON.parse(fs.readFileSync(path.join(SRC, 'examples.json'), 'utf8'));
+
+function exampleSlug(file) {
+  return path.basename(file, '.amn').replace(/^\d+-/, '').replace(/^amn-/, '');
+}
+
+const PLURAL = { 'mcp-server': 'MCP servers', 'external-system': 'external systems', 'code-execution': 'code sandboxes', 'model-call': 'model calls', 'few-shot': 'few-shot sets', 'knowledge-source': 'knowledge sources', 'system-prompt': 'prompts', 'context-window': 'context windows', 'trust-boundary': 'trust boundaries', 'model-router': 'model routers', memory: 'memories', approval: 'approvals', environment: 'environments' };
+const STAT_KINDS = ['orchestrator', 'agent', 'subagent', 'human', 'tool', 'mcp-server', 'skill', 'approval', 'guardrail', 'evaluator', 'environment', 'model'];
+
+/** A short line such as "2 agents · 3 tools · 1 approval". */
+export function stats(model) {
+  const count = {};
+  for (const e of model.elements || []) count[e.kind] = (count[e.kind] || 0) + 1;
+  return STAT_KINDS.filter((k) => count[k]).slice(0, 5).map((k) => {
+    const n = count[k];
+    const word = n === 1 ? k.replace(/-/g, ' ').replace('mcp server', 'MCP server') : (PLURAL[k] || k.replace(/-/g, ' ') + 's');
+    return `${n} ${word}`;
+  }).join(' · ');
+}
+
+/** Tags used by the gallery filters. */
+function tagsFor(model, group) {
+  const kinds = new Set((model.elements || []).map((e) => e.kind));
+  const tags = [group];
+  if (kinds.has('orchestrator') || kinds.has('subagent')) tags.push('multi-agent');
+  if (kinds.has('approval') || kinds.has('human')) tags.push('human-in-the-loop');
+  if (kinds.has('environment')) tags.push('deployment');
+  if (kinds.has('mcp-server')) tags.push('mcp');
+  if (model.run && model.run.steps && model.run.steps.length) tags.push('run');
+  return tags;
+}
+
+export function loadExamples() {
+  const out = [];
+  const seen = new Set();
+  for (const src of EXAMPLE_SOURCES) {
+    const files = src.file ? (exists(src.file) ? [src.file] : [])
+      : (exists(src.dir) ? fs.readdirSync(path.join(ROOT, src.dir)).filter((f) => f.endsWith('.amn')).sort().map((f) => `${src.dir}/${f}`) : []);
+    for (const file of files) {
+      const text = read(file);
+      const jsonFile = file.replace(/\.amn$/, '.json');
+      // conformance fixtures carry the expected JSON (with run steps and profiles the text may not hold)
+      const model = exists(jsonFile) ? JSON.parse(read(jsonFile)) : parse(text);
+      let slug = exampleSlug(file);
+      while (seen.has(slug)) slug += '-2';
+      seen.add(slug);
+      const findings = lint(model);
+      out.push({
+        slug, file, text, model, group: src.group, groupLabel: src.groupLabel,
+        title: (model.meta && model.meta.title) || slug,
+        view: (model.views && model.views[0] && model.views[0].type) || 'flow',
+        blurb: BLURBS[slug] || (model.meta && model.meta.description) || '',
+        stats: stats(model), tags: tagsFor(model, src.group),
+        errors: findings.filter((f) => f.severity === 'error').length,
+        warnings: findings.filter((f) => f.severity === 'warning').length,
+      });
+    }
+  }
+  return out;
+}
+
+// ------------------------------------------------------------------ links in Markdown
+
+const PAGE_FOR = { 'docs/model.md': '/reference' };
+
+/** Build a link rewriter for a Markdown file at repo path `from`. */
+function linker(from, copyAsset) {
+  return (href, isImage) => {
+    if (/^(https?:|mailto:|#)/.test(href)) return href;
+    const [p, hash] = href.split('#');
+    const target = path.posix.normalize(path.posix.join(path.posix.dirname(from), p));
+    if (isImage) { copyAsset(target); return '/repo/' + target; }
+    if (/^spec\/amn-spec-v[\d.]+\.md$/.test(target)) return '/spec' + (hash ? '#' + hash : '');
+    if (PAGE_FOR[target]) return PAGE_FOR[target] + (hash ? '#' + hash : '');
+    const isDir = exists(target) && fs.statSync(path.join(ROOT, target)).isDirectory();
+    return `${REPO_URL}/${isDir ? 'tree' : 'blob'}/${BRANCH}/${target}${hash ? '#' + hash : ''}`;
+  };
+}
+
+/** The newest spec file. */
+export function specFile() {
+  const files = fs.readdirSync(path.join(ROOT, 'spec')).filter((f) => /^amn-spec-v[\d.]+\.md$/.test(f));
+  files.sort((a, b) => a.localeCompare(b, 'en', { numeric: true }));
+  return 'spec/' + files[files.length - 1];
+}
+
+// ------------------------------------------------------------------ symbols from the spec
+
+const ICONS = exists('icons') ? fs.readdirSync(path.join(ROOT, 'icons')).filter((f) => f.endsWith('.svg')).map((f) => f.replace(/^amn-|\.svg$/g, '')) : [];
+
+/** Match a spec row name to an icon name. `pool` limits the candidates. */
+export function iconFor(name, pool = ICONS) {
+  const s = slugify(name.replace(/\(.*?\)/g, '')).replace(/-+/g, '-').replace(/^-|-$/g, '');
+  const words = slugify(name).replace(/-+/g, ' ');
+  const cands = [...pool].sort((a, b) => b.length - a.length);
+  return cands.find((c) => c === s) || cands.find((c) => s.startsWith(c + '-')) ||
+    cands.find((c) => new RegExp(`(^|[^a-z0-9])${c.replace(/-/g, '[- ]')}([^a-z0-9]|$)`).test(words)) || null;
+}
+
+function stripPrefix(prefix) { return ICONS.filter((i) => i.startsWith(prefix)).map((i) => i.slice(prefix.length)); }
+
+const CONNECTOR_TEXT = { ...catalogue.KIND_TO_ARROW, produces: 'produces', 'runs-on': 'on', read: '..> / reads', write: '..> / writes' };
+
+/** Turn one spec table into symbol cards, or return null to keep it a table. */
+function symbolCards(table, il) {
+  const head = table.head.map((h) => h.toLowerCase());
+  const type = head[0];
+  if (!['element', 'trigger', 'outcome', 'environment'].includes(type)) return null;
+  const col = (name) => head.findIndex((h) => h.startsWith(name));
+  const iShape = col('shape') >= 0 ? col('shape') : col('marker') >= 0 ? col('marker') : col('glyph');
+  const iMeaning = col('meaning');
+  const iAttrs = col('key attributes');
+  const iExample = col('example');
+  let pool, iconPrefix, kw;
+  if (type === 'trigger') { pool = stripPrefix('start-'); iconPrefix = 'start-'; }
+  else if (type === 'outcome') { pool = stripPrefix('end-'); iconPrefix = 'end-'; }
+  else if (type === 'environment') { pool = stripPrefix('env-'); iconPrefix = 'env-'; }
+  else { pool = ICONS.filter((i) => !/^(start|end|env|mid)-/.test(i)); iconPrefix = ''; }
+  const cards = table.rows.map((r) => {
+    const name = r[0];
+    const icon = iconFor(name, pool);
+    if (type === 'element') {
+      const info = icon && catalogue.ELEMENT_KINDS[icon];
+      kw = info ? info.keyword : icon === 'loop' ? 'loop until=… max=…' : null;
+    } else if (type === 'trigger') {
+      const t = icon && (catalogue.TRIGGER_ALIASES[icon] || icon);
+      kw = t && catalogue.START_TRIGGERS.includes(t) ? `start ${t}` : null;
+    } else if (type === 'outcome') {
+      const o = icon && (catalogue.OUTCOME_ALIASES[icon] || icon);
+      kw = o && catalogue.END_OUTCOMES.includes(o) ? `end ${o}` : null;
+    } else {
+      kw = icon && catalogue.ENV_KINDS.includes(icon) ? `env ${icon}` : null;
+    }
+    const id = (type === 'element' ? '' : type + '-') + (icon || slugify(name));
+    return `<article class="sym" id="${esc(id)}">
+  <div class="icon">${icon ? `<img src="/icons/amn-${iconPrefix}${icon}.svg" alt="" width="52" height="52">` : ''}</div>
+  <h3>${il(name)}</h3>
+  ${kw ? `<div class="kw"><code>${esc(kw)}</code></div>` : '<div></div>'}
+  <p class="what">${iMeaning >= 0 ? il(r[iMeaning]) : ''}</p>
+  ${iShape >= 0 && r[iShape] ? `<p class="shape"><strong>Drawn as</strong> ${il(r[iShape])}</p>` : ''}
+  ${iExample >= 0 && r[iExample] ? `<p class="attrs"><strong>Example</strong> ${il(r[iExample])}</p>` : ''}
+  ${iAttrs >= 0 && r[iAttrs] ? `<p class="attrs"><strong>Attributes</strong> ${il(r[iAttrs])}</p>` : ''}
+</article>`;
+  });
+  return `<div class="sym-grid">${cards.join('\n')}</div>`;
+}
+
+/** Render a list of spec blocks, turning symbol tables into cards. */
+function renderSymbolBlocks(blocks, il, opts) {
+  return blocks.map((b) => {
+    if (b.type === 'table') {
+      const cards = symbolCards(b, il);
+      if (cards) return cards;
+      const head = b.head.map((h) => h.toLowerCase());
+      if (head[0] === 'connector') {
+        const hd = [...b.head.slice(0, 1), 'Write it as', ...b.head.slice(1)];
+        const rows = b.rows.map((r) => {
+          const k = slugify(r[0]).replace(/-+/g, '-');
+          const text = CONNECTOR_TEXT[k] || (k === 'read-write' ? '..> / reads / writes' : '');
+          return `<tr id="conn-${esc(k)}"><td>${il(r[0])}</td><td>${text ? `<code>${esc(text)}</code>` : ''}</td>${r.slice(1).map((c) => `<td>${il(c)}</td>`).join('')}</tr>`;
+        });
+        return `<div class="table-wrap"><table><thead><tr>${hd.map((h) => `<th>${il(h)}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`;
+      }
+      if (head[0] === 'id') {
+        const rows = b.rows.map((r) => `<tr id="${esc(r[0].toLowerCase())}">${r.map((c) => `<td>${il(c)}</td>`).join('')}</tr>`);
+        return `<div class="table-wrap"><table><thead><tr>${b.head.map((h) => `<th>${il(h)}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`;
+      }
+    }
+    return renderBlocks([b], opts);
+  }).join('\n');
+}
+
+/** Slice the spec's blocks into its h2 sections. */
+function sections(blocks) {
+  const out = [];
+  let cur = null;
+  for (const b of blocks) {
+    if (b.type === 'h' && b.level === 2) { cur = { title: b.text, id: b.id, blocks: [] }; out.push(cur); continue; }
+    if (cur) cur.blocks.push(b);
+  }
+  return out;
+}
+
+// ------------------------------------------------------------------ page shell
+
+const NAV = [
+  ['/learn', 'Learn'],
+  ['/play', 'Playground'],
+  ['/examples/', 'Examples'],
+  ['/symbols', 'Symbols'],
+  ['/spec', 'Spec'],
+];
+
+const MARK = `<svg viewBox="0 0 32 32" aria-hidden="true"><rect x="1" y="1" width="30" height="30" rx="8" fill="#111214"/><path d="M16 6.5l8.2 4.75v9.5L16 25.5l-8.2-4.75v-9.5z" fill="none" stroke="#b8f5d0" stroke-width="2.4" stroke-linejoin="round"/><circle cx="16" cy="16" r="3" fill="#b8f5d0"/></svg>`;
+
+export function shell({ urlPath, title, description, body, bodyClass = '', scripts = [], head = '' }) {
+  const fullTitle = title ? `${title} · AMN` : 'AMN · Agent Modelling Notation';
+  const current = (href) => (urlPath === href || (href !== '/' && urlPath.startsWith(href.replace(/\/$/, '') + '/')) || urlPath === href.replace(/\/$/, '') ? ' aria-current="page"' : '');
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>${esc(fullTitle)}</title>
+<meta name="description" content="${esc(description || 'AMN is an open visual notation for agentic AI systems: agents, tools, MCP servers, context, models and where humans step in.')}">
+<meta property="og:title" content="${esc(fullTitle)}">
+<meta property="og:description" content="${esc(description || 'An open visual notation for agentic AI systems.')}">
+<meta property="og:type" content="website">
+<meta name="theme-color" content="#111214">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Space+Grotesk:wght@500;700&display=swap">
+<link rel="stylesheet" href="/assets/site.css">
+${head}
+</head>
+<body class="${bodyClass}">
+<a class="skip" href="#main">Skip to content</a>
+<header class="site-head">
+  <div class="wrap">
+    <a class="brand" href="/">${MARK}<span>AMN</span><small>Agent Modelling Notation</small></a>
+    <button class="nav-toggle" aria-expanded="false" aria-controls="site-nav">Menu</button>
+    <nav class="nav" id="site-nav" aria-label="Main">
+      ${NAV.map(([href, label]) => `<a href="${href}"${current(href)}>${label}</a>`).join('\n      ')}
+      <a href="${REPO_URL}" rel="noopener">GitHub</a>
+    </nav>
+  </div>
+</header>
+<main id="main">
+${body}
+</main>
+<footer class="site-foot">
+  <div class="wrap">
+    <div>AMN v${catalogue.AMN_VERSION} draft. Spec and icons <a href="${REPO_URL}/blob/${BRANCH}/LICENSE-CC-BY-4.0.md">CC BY 4.0</a>, code <a href="${REPO_URL}/blob/${BRANCH}/LICENSE">MIT</a>.</div>
+    <nav aria-label="Footer">
+      <a href="${REPO_URL}">GitHub</a>
+      <a href="${REPO_URL}/blob/${BRANCH}/CONTRIBUTING.md">Contribute an RFC</a>
+      <a href="/reference">Model reference</a>
+      <a href="/amn.js">amn.js</a>
+    </nav>
+  </div>
+</footer>
+<script src="/assets/site.js" defer></script>
+${scripts.map((s) => `<script src="${s}"></script>`).join('\n')}
+</body>
+</html>
+`;
+}
+
+/** Inline AMN source a viewer reads with src="#id". */
+export function amnScript(id, text) {
+  return `<script type="text/amn" id="${esc(id)}">${text.replace(/<\/script/gi, '<\\/script')}</script>`;
+}
+
+export function viewer(id, opts = {}) {
+  const attrs = [`src="#${esc(id)}"`];
+  if (opts.view) attrs.push(`view="${esc(opts.view)}"`);
+  return `<amn-viewer ${attrs.join(' ')}></amn-viewer>`;
+}
+
+// ------------------------------------------------------------------ build
+
+export async function build(outDir = path.join(here, 'dist')) {
+  const OUT = path.resolve(outDir);
+  fs.rmSync(OUT, { recursive: true, force: true });
+  fs.mkdirSync(OUT, { recursive: true });
+  const write = (rel, content) => {
+    const file = path.join(OUT, rel);
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(file, content);
+  };
+  const copied = new Set();
+  const copyAsset = (repoPath) => {
+    if (copied.has(repoPath) || !exists(repoPath)) return;
+    copied.add(repoPath);
+    write('repo/' + repoPath, fs.readFileSync(path.join(ROOT, repoPath)));
+  };
+
+  // 1. the viewer bundle, built fresh from packages/js/src
+  write('amn.js', bundle(path.join(ROOT, 'packages/js/src/browser.js')));
+
+  // 2. static assets and icons
+  for (const f of fs.readdirSync(path.join(SRC, 'assets'))) write('assets/' + f, fs.readFileSync(path.join(SRC, 'assets', f)));
+  write('favicon.svg', MARK.replace('<svg ', '<svg xmlns="http://www.w3.org/2000/svg" '));
+  for (const i of ICONS) write(`icons/amn-${i}.svg`, read(`icons/amn-${i}.svg`));
+  if (exists('docs/assets')) for (const f of fs.readdirSync(path.join(ROOT, 'docs/assets'))) copyAsset('docs/assets/' + f);
+
+  // 3. examples
+  const examples = loadExamples();
+  const ctx = { examples, REPO_URL, BRANCH, catalogue, esc, inline, markdown, amnScript, viewer, render, read, exists, specFile, ICONS };
+  for (const ex of examples) {
+    write(`examples/${ex.slug}.amn`, ex.text);
+    write(`examples/${ex.slug}.json`, JSON.stringify(ex.model, null, 2) + '\n');
+    write(`examples/${ex.slug}.svg`, render(ex.model, { idPrefix: 'amn-' + ex.slug }) + '\n');
+  }
+  write('examples/index.json', JSON.stringify(examples.map((e) => ({ slug: e.slug, title: e.title, group: e.groupLabel, view: e.view, file: e.file })), null, 2) + '\n');
+
+  // 4. pages
+  const pages = [];
+  const addPage = (rel, urlPath, page) => { write(rel, shell({ urlPath, ...page })); pages.push(urlPath); };
+
+  // Markdown documents
+  const spec = specFile();
+  const specBlocks = parseBlocks(read(spec));
+  const docPage = (file, blocks, title, description) => {
+    const opts = { link: linker(file, copyAsset) };
+    const h1 = blocks.find((b) => b.type === 'h' && b.level === 1);
+    const toc = blocks.filter((b) => b.type === 'h' && (b.level === 2 || b.level === 3));
+    const body = `<div class="wrap doc-layout">
+<nav class="doc-toc" aria-label="On this page"><div class="label">On this page</div>
+${toc.map((h) => `<a class="l${h.level}" href="#${h.id}">${inline(h.text)}</a>`).join('\n')}
+<p style="margin-top:18px"><a href="${REPO_URL}/blob/${BRANCH}/${file}">View source on GitHub</a></p>
+</nav>
+<article class="prose">
+${renderBlocks(blocks.filter((b) => b !== h1), opts).replace(/^/, `<h1>${inline(h1 ? h1.text : title)}</h1>\n`)}
+</article>
+</div>`;
+    return { title, description, body };
+  };
+  addPage('spec.html', '/spec', docPage(spec, specBlocks, 'Specification', 'The AMN language specification: symbols, connectors, views, grammar, conformance and the document-my-process skill.'));
+  if (exists('docs/model.md')) addPage('reference.html', '/reference', docPage('docs/model.md', parseBlocks(read('docs/model.md')), 'Model reference', 'The normative AMN JSON model, its text syntax mapping and the exact linter rules.'));
+
+  // Symbols, built from the spec's own tables
+  const secs = sections(specBlocks);
+  const il = (s) => inline(s, { link: linker(spec, copyAsset) });
+  const symOpts = { link: linker(spec, copyAsset) };
+  const core = secs.find((s) => /core concepts/i.test(s.title));
+  const conns = secs.find((s) => /^connectors/i.test(s.title));
+  const views = secs.find((s) => /^diagram views/i.test(s.title));
+  const ctxSym = { ...ctx, core, conns, views, il, symOpts, renderSymbolBlocks, sections };
+
+  const pagesDir = path.join(SRC, 'pages');
+  for (const name of fs.readdirSync(pagesDir).filter((f) => f.endsWith('.mjs')).sort()) {
+    const mod = await import(pathToFileURL(path.join(pagesDir, name)).href);
+    for (const p of mod.pages(ctxSym)) addPage(p.file, p.urlPath, p);
+  }
+  return { OUT, pages, examples };
+}
+
+async function main() {
+  const b = await build(process.argv[2] || path.join(here, 'dist'));
+  console.log(`built ${b.pages.length} pages and ${b.examples.length} examples into ${path.relative(process.cwd(), b.OUT) || '.'}`);
+}
+
+export { main };
+
+if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  main().catch((err) => { console.error(err); process.exit(1); });
+}

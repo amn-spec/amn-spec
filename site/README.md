@@ -1,0 +1,52 @@
+# AMN explorer site
+
+A static website for exploring and adopting AMN: a landing page, a five-minute tutorial, a playground (AMN text on the left, a live diagram and lint results on the right, with share links and SVG, JSON and Mermaid export), an example gallery, a symbol reference and the full spec.
+
+Nothing here is copied from the rest of the repository. `build.mjs` reads it at build time:
+
+| Page | Built from |
+| --- | --- |
+| `amn.js` (viewer, parser, linter, renderer) | `packages/js/src`, bundled with `packages/js/scripts/build.mjs` |
+| Examples and playground presets | `examples/simple/*.amn`, `conformance/valid/*.amn`, the skill's example |
+| Symbols | the tables in `spec/amn-spec-v*.md`, plus `icons/*.svg` |
+| Spec and model reference | `spec/amn-spec-v*.md` and `docs/model.md` |
+
+So a change to the spec, the renderer or an example shows up on the next deploy. Short descriptions for gallery cards live in `src/examples.json`.
+
+## Build and preview
+
+No dependencies, Node 18 or later.
+
+```sh
+node site/build.mjs          # writes site/dist
+node site/serve.mjs          # http://localhost:4321, with clean URLs like Vercel
+node --test site/test/build.test.mjs
+```
+
+## Deploy on Vercel (free Hobby plan)
+
+`vercel.json` at the repository root holds all the settings (build command, output folder, clean URLs, CORS on `/amn.js` so other sites can embed the viewer).
+
+1. In Vercel, **Add New → Project** and import `joebaldwin95/AMN`.
+2. Leave every setting as detected (framework "Other", root directory `./`). Vercel reads `vercel.json`.
+3. Deploy. Each push to `main` redeploys, and each pull request gets a preview URL.
+
+The site is fully static, so it stays well within the Hobby plan's limits.
+
+## Embedding the viewer elsewhere
+
+```html
+<script src="https://YOUR-SITE.vercel.app/amn.js"></script>
+<amn-viewer src="my-agent.amn"></amn-viewer>
+```
+
+## Layout
+
+| Path | Contents |
+| --- | --- |
+| `build.mjs` | The build: examples, symbol cards from spec tables, page shell |
+| `lib/markdown.mjs` | Small Markdown renderer for the spec pages |
+| `src/pages/*.mjs` | One module per page; each exports `pages(ctx)` |
+| `src/assets/` | `site.css`, `site.js`, and `play.js` for the playground |
+| `serve.mjs` | Local preview server |
+| `test/` | Build, link and example checks |
