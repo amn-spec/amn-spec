@@ -9,7 +9,7 @@ export function pages(ctx) {
 <section class="hero wrap">
   <span class="eyebrow">Open standard · v${esc(catalogue.AMN_VERSION)} draft</span>
   <h1>Draw agent systems <em>everyone can read</em>.</h1>
-  <p class="lead">AMN, the Agent Modelling Notation, is an open visual language for agentic AI: boxes and arrows, plus six facts you must state (how a run starts and ends, which model each step uses, where it runs, what each tool does and who provides it, and where something must say yes), with a key on every diagram and a linter that checks the facts.</p>
+  <p class="lead">AMN (Agent Modelling Notation) is an open visual language for agentic AI: boxes and arrows, plus six facts you must state. How a run starts, how it ends, which model each step uses, where it runs, what each tool does and who provides it, and where something must say yes.</p>
   <div class="btn-row">
     <a class="btn primary" href="/learn">Learn AMN</a>
     <a class="btn" href="/play">Open the playground</a>
@@ -19,7 +19,7 @@ export function pages(ctx) {
 
 <section class="wrap demo">
   <h2>Your first diagram is ${first.text.trim().split('\n').length} lines</h2>
-  <p>A customer writes in, an agent looks up their order, and a reply goes back. The text makes the picture, and the key under it says what each shape means.</p>
+  <p>A customer writes in, an agent looks up their order, and a reply goes back. The text makes the picture.</p>
   <div class="step" style="margin-top:12px">
     <div>
       <pre class="code" data-lang="amn"><code id="first-code">${esc(first.text)}</code></pre>
@@ -32,12 +32,9 @@ export function pages(ctx) {
 <section class="wrap section">
   <h2>Why a notation for agents?</h2>
   <div class="grid cols-3">
-    <div class="card"><div class="feature-num">01</div><h3>Shapes you can read before the labels</h3><p>${nKinds} kinds of element in seven families. Actors are rounded boxes, capabilities are hexagons, context is a document or a cylinder, control borrows BPMN's diamonds. Sketchable on a whiteboard.</p></div>
-    <div class="card"><div class="feature-num">02</div><h3>The things agent reviews ask about</h3><p>MCP servers, skills, stores, gates, hooks, sandboxes, third-party systems and models each have a symbol, so a security or design review can see them. Nothing that plain boxes and arrows already say.</p></div>
-    <div class="card"><div class="feature-num">03</div><h3>Text and JSON, not just pictures</h3><p>Write a diagram as a few lines of text, keep it in git, lint it (one error rule and eight named warnings) and render it anywhere. Agents can read and write it too.</p></div>
-    <div class="card"><div class="feature-num">04</div><h3>One diagram, with a key</h3><p>Every diagram carries a key listing only the symbols it uses, so a reader needs no training. Add <code>step</code> lines and the same file replays one recorded run.</p></div>
-    <div class="card"><div class="feature-num">05</div><h3>Agents that document themselves</h3><p>The <a href="${REPO_URL}/tree/${BRANCH}/skills/document-my-process">document-my-process</a> skill lets an agent draw its own process as an interactive page at the end of a task.</p></div>
-    <div class="card"><div class="feature-num">06</div><h3>Open and vendor-neutral</h3><p>Spec and icons under CC BY 4.0, code under MIT. ${nConn} connector kinds, an open RFC process, and libraries for draw.io, Excalidraw, Lucid and Mermaid.</p></div>
+    <div class="card"><h3>See the risks</h3><p>Irreversible actions, untrusted input, approvals, hooks, sandboxes and third-party systems are all on the diagram.</p></div>
+    <div class="card"><h3>Read it without training</h3><p>${nKinds} kinds of element and ${nConn} connectors you can sketch on a whiteboard, with a key on every diagram.</p></div>
+    <div class="card"><h3>Keep it in git</h3><p>Diagrams are short text files that people and agents can write, diff, lint and render.</p></div>
   </div>
 </section>
 
@@ -52,7 +49,7 @@ export function pages(ctx) {
 
 <section class="wrap section">
   <h2>The same notation on a real system</h2>
-  <p>Claude Code fixing a GitHub issue, with subagents, hooks and two points where the developer has to say yes. Click any element to see what it connects to.</p>
+  <p>Claude Code fixing a GitHub issue, with two points where the developer has to say yes. Click any element to see what it connects to.</p>
   ${diagram('real-src', real)}
   <div class="btn-row"><a class="btn small primary" href="/learn#complex">Read it with a guide</a><a class="btn small" href="/examples/">More examples</a></div>
 </section>
@@ -62,28 +59,28 @@ export function pages(ctx) {
   <div class="grid cols-3">
     <div class="card">
       <h3>Embed the viewer</h3>
-      <p>One script tag gives any page the interactive <code>&lt;amn-viewer&gt;</code>. No build step, no dependencies.</p>
+      <p>One script tag, no build step.</p>
       <pre class="code"><code data-origin>&lt;script src="__ORIGIN__/amn.js"&gt;&lt;/script&gt;
 &lt;amn-viewer src="my-agent.amn"&gt;&lt;/amn-viewer&gt;</code></pre>
     </div>
     <div class="card">
       <h3>Command line</h3>
-      <p>Parse, lint, format and render from the JavaScript or Python reference implementations.</p>
+      <p>Lint and render from the terminal.</p>
       <pre class="code"><code>amn lint my-agent.amn
 amn render my-agent.amn -o my-agent.svg</code></pre>
       <p><a href="${REPO_URL}/tree/${BRANCH}/packages">packages/js and packages/python</a></p>
     </div>
     <div class="card">
-      <h3>Diagram tools and agents</h3>
-      <p>Shape libraries for <a href="${REPO_URL}/tree/${BRANCH}/libraries">draw.io, Excalidraw and Lucid</a>, Mermaid export from the playground, all ${ctx.ICONS.length} <a href="/symbols#icons">SVG icons</a>, and the <a href="${REPO_URL}/tree/${BRANCH}/skills/document-my-process">document-my-process</a> skill for agents.</p>
+      <h3>Editors and agents</h3>
+      <p>Libraries for <a href="${REPO_URL}/tree/${BRANCH}/libraries">draw.io, Excalidraw and Lucid</a>, ${ctx.ICONS.length} <a href="/symbols#icons">SVG icons</a>, Mermaid export, and the <a href="${REPO_URL}/tree/${BRANCH}/skills/document-my-process">document-my-process</a> skill, which lets an agent draw its own process.</p>
     </div>
   </div>
 </section>
 
 <section class="wrap section">
   <div class="callout">
-    <h3 style="margin-top:0">AMN is a draft, and that's the point</h3>
-    <p>Everything works today and everything can still change. If a symbol is missing or a rule is wrong for how you build agents, <a href="${REPO_URL}/blob/${BRANCH}/CONTRIBUTING.md">open an RFC</a>. Now is when your input shapes the standard.</p>
+    <h3 style="margin-top:0">AMN is a draft. Help shape it.</h3>
+    <p>It all works today, and it can all still change. If something is missing or wrong, <a href="${REPO_URL}/blob/${BRANCH}/CONTRIBUTING.md">open an RFC</a>. Spec and icons are CC BY 4.0, code is MIT.</p>
     <div class="btn-row"><a class="btn mint" href="${REPO_URL}">Star or fork on GitHub</a><a class="btn" href="/spec">Read the spec</a></div>
   </div>
 </section>`;
