@@ -5,10 +5,10 @@ amn "Code review agent"
     model judge "Judge model" provider=vendor-b hosting=vendor-api
   }
   env sandbox ci "CI microVM" isolation=microVM egress=allowlist lifetime=ephemeral {
-    start event pr "PR opened" source=github
+    start event pr "PR opened" source=github untrusted=true
     start human ask "/review" via chat
     gate scan "Injection + secret scan" by=code
-    agent lead "Review lead" on large loop max=3
+    agent lead "Review lead" on large loop max=3 budget=$2
       reads prompt:sys, skill:checklist
       readwrites store:conventions type=memory scope=project
     agent sec "Security", cor "Correctness", sty "Style + tests" on fast
@@ -18,11 +18,11 @@ amn "Code review agent"
     modelcall judge_step "Dedupe + score" on judge
   }
   env third-party {
-    mcp gh "GitHub MCP" transport=http tools get_diff(read), post_review(write)
+    mcp gh "GitHub MCP" transport=http untrusted=true tools get_diff(read), post_review(write)
   }
   pr, ask -> scan -> lead
   lead ~> gh.get_diff : fetch diff
-  lead => sec, cor, sty
+  lead =>[context=brief] sec, cor, sty
   sec ~> adv
   cor ~> run
   sty ~> lint

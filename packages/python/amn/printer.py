@@ -301,7 +301,7 @@ class _Printer:
         assert arrow is not None
         fan = ""
         if c.get("kind") == "delegate":
-            lost = self.extras(c, {"label", "returns", "count", "async"})
+            lost = self.extras(c, {"label", "returns", "count", "async", "context"})
             if c.get("returns") is False:
                 arrow = "=>>"
             elif "returns" in c and c.get("returns") is not True:
@@ -313,6 +313,11 @@ class _Printer:
             if is_async is not None and not isinstance(is_async, bool):
                 lost.append("async")
             parts = ([str(count)] if count_ok else []) + (["async"] if is_async is True else [])
+            context = c.get("context")
+            if context in cat.CONTEXT_MODES:
+                parts.append(f"context={context}")
+            elif context is not None:
+                lost.append("context")
             if parts:
                 fan = "[" + ", ".join(parts) + "]"
         else:

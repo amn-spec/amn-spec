@@ -250,3 +250,18 @@ test('hooks attach to their agent and carry the deterministic mark; API tools li
   assert.match(svg, /Hook attached to/);
   assert.match(svg, /Deterministic: code, not a model/);
 });
+
+test('untrusted input, delegate context and loop limits are drawn and explained in the key', () => {
+  const svg = render(parse('amn\n  start event mail "Mail" untrusted=true\n  agent a "A" loop max=30 budget=$5\n  agent b "B"\n  mail -> a\n  a =>[context=brief] b\n'));
+  assert.equal((svg.match(/class="amn-untrusted"/g) || []).length, 2, 'one mark on the start, one in the key');
+  assert.match(svg, />max 30 · \$5</);
+  assert.match(svg, />brief only</);
+  for (const l of ['Untrusted text gets in here', 'Context the caller passes on', 'Repeats, up to a limit']) assert.ok(svg.includes(l), l);
+});
+
+test('an MCP server carries the untrusted mark of a tool inside it', () => {
+  const m = parse('amn\n  agent a "A"\n  mcp s "S" tools t(read)\n  a ~> s.t\n');
+  assert.equal(layout(m).nodes.s.m.untrusted, undefined);
+  m.elements.find((e) => e.id === 's.t').untrusted = true;
+  assert.equal(layout(m).nodes.s.m.untrusted, true);
+});

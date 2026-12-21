@@ -119,6 +119,7 @@ class Lint(unittest.TestCase):
     def test_loop_limit(self):
         self.assertEqual(rules(f'amn\n{M}\nstart api\nagent a "A" on m loop\nstart -> a -> end returned'), ["loop-limit"])
         self.assertEqual(rules(f'amn\n{M}\nstart api\nagent a "A" on m loop max=5\nstart -> a -> end returned'), [])
+        self.assertEqual(rules(f'amn\n{M}\nstart api\nagent a "A" on m loop budget=$5\nstart -> a -> end returned'), [])
 
     def test_findings_are_sorted_by_rule_order(self):
         f = lint(parse('amn\ntool t "T" provider=builtin\nagent a "A" loop\nagent s "S"\na ~> s\nt ~> a'))

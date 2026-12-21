@@ -41,6 +41,7 @@ GLYPHS = {
     "hook": '<circle cx="2.5" cy="-6" r="2"/><path d="M2.5 -4V2.5A4.5 4.5 0 0 1 -6.5 2.5V-1.5M-6.5 -1.5L-4 1"/>',
     "shield": '<path d="M0 -8L7 -5.2V-.5C7 4 4 6.8 0 8C-4 6.8 -7 4 -7 -.5V-5.2Z"/>',
     "loop": '<path d="M6.4 -1.5A6.6 6.6 0 1 0 5.8 3.6"/><path d="M7.2 -6.4L6.4 -1.5L1.8 -2.9"/>',
+    "bang": '<path d="M0 -4V2.2M0 6V6.1"/>',
     "lock": '<rect x="-5.5" y="-1" width="11" height="8.5" rx="1.6"/><path d="M-3.2 -1V-3.8A3.2 3.2 0 0 1 3.2 -3.8V-1"/>',
     "a2a": f'<path transform="translate(-3.6 -3.4) scale(.55)" d="{SPARK}"/><path transform="translate(3.6 3.4) scale(.55)" d="{SPARK}"/><path d="M-.6 .6L.6 -.6"/>',
     "spawn": f'<path transform="translate(0 -3.8) scale(.52)" d="{SPARK}"/><path d="M0 2.6V8M-3 5L0 8L3 5"/>',
@@ -179,7 +180,8 @@ ICONS = [
     ("gate-model", "control", "Gate: a model check", "spark", "A model judges whether the flow goes on", "by=model, model (on)"),
     ("hook", "control", "Hook", "hook", "Deterministic code that runs at a fixed point in an agent's lifecycle (session start, before or after a tool call, before a reply) and can block, change or add context", "attached to, event, matcher, effect (block, modify, inject, allow, log)"),
     ("deterministic", "control", "Deterministic mark", "none", "Solid square on an element's top-left corner: it is plain code, not a model, so it gives the same result every time", "deterministic=true (always on for hooks and code gates)"),
-    ("loop", "control", "Loop", "loop", "Badge on an actor: repeat until a condition or limit", "until, max"),
+    ("loop", "control", "Loop", "loop", "Badge on an actor: repeat until a condition or limit. The badge shows the limits", "until, max, budget"),
+    ("untrusted", "control", "Untrusted input mark", "bang", "Warning triangle on a start, tool, MCP server, store or external system: text written by outsiders gets in here", "untrusted=true"),
     # environments
     ("env-developer-machine", "environment", "Developer machine", "laptop", "A person's own computer, with their files and credentials", "OS, permission mode"),
     ("env-sandbox", "environment", "Sandbox", "sandbox", "An isolated VM or container made for the session and thrown away", "isolation, egress, lifetime"),
@@ -248,6 +250,8 @@ def icon_body(iid, fam, g):
             return octa(4, 4, 40, 40, c) + glyph(g, 24, 24, 16) + mark
         if iid == "loop":
             return glyph(g, 24, 24, 30, 2.4)
+        if iid == "untrusted":
+            return f'<polygon points="{p((24,6),(44,41),(4,41))}" {_a(c, 2)}/>' + glyph(g, 24, 28, 22, 2.4)
         if iid == "hook":
             return (f'<polygon points="{p((4,10),(44,10),(44,38),(4,38),(4,30),(10,24),(4,18))}" {_a(c, 2)}/>'
                     + glyph(g, 25, 24, 16) + '<rect x="1" y="7" width="8" height="8" class="gf"/>')

@@ -158,6 +158,10 @@ const TYPE_GLYPHS = {
   store: { memory: 'bookmark', knowledge: 'magnifier' },
   tool: { code: 'terminal', computer: 'pointer' },
 };
+/** Kinds that can carry `untrusted: true`: the places text written by outsiders gets in. */
+const UNTRUSTED_KINDS = new Set(['start', 'tool', 'mcp-server', 'store', 'external-system']);
+/** How much of its own context a caller passes to the agent it delegates to. */
+const CONTEXT_MODES = ['full', 'brief'];
 const MODEL_HOSTING = ['vendor-api', 'cloud-marketplace', 'local'];
 const STEP_STATUSES = ['ok', 'error', 'retried', 'skipped'];
 
@@ -325,7 +329,7 @@ function glyphFor(element) {
   return glyph === undefined ? null : glyph;
 }
 
-return { AMN_VERSION: AMN_VERSION, ELEMENT_KINDS: ELEMENT_KINDS, CORE_KINDS: CORE_KINDS, KEYWORD_TO_KIND: KEYWORD_TO_KIND, KIND_TO_KEYWORD: KIND_TO_KEYWORD, SIMPLE_KEYWORDS: SIMPLE_KEYWORDS, ACTOR_KINDS: ACTOR_KINDS, REASONING_KINDS: REASONING_KINDS, CAPABILITY_KINDS: CAPABILITY_KINDS, CONTEXT_KINDS: CONTEXT_KINDS, CONTAINER_KINDS: CONTAINER_KINDS, CONTROL_KINDS: CONTROL_KINDS, EVENT_KINDS: EVENT_KINDS, MODEL_KINDS: MODEL_KINDS, FLOW_KINDS: FLOW_KINDS, CONNECTOR_KINDS: CONNECTOR_KINDS, FLOW_CONNECTORS: FLOW_CONNECTORS, ARROWS: ARROWS, KIND_TO_ARROW: KIND_TO_ARROW, REF_CLAUSES: REF_CLAUSES, CLAUSE_KEYWORDS: CLAUSE_KEYWORDS, START_TRIGGERS: START_TRIGGERS, TRIGGER_ALIASES: TRIGGER_ALIASES, END_OUTCOMES: END_OUTCOMES, OUTCOME_ALIASES: OUTCOME_ALIASES, ENV_KINDS: ENV_KINDS, ENV_ALIASES: ENV_ALIASES, TRUST_LEVELS: TRUST_LEVELS, SIDES: SIDES, TOOL_PROVIDERS: TOOL_PROVIDERS, GATE_BY: GATE_BY, HOOK_EVENTS: HOOK_EVENTS, HOOK_EFFECTS: HOOK_EFFECTS, SIDE_RANK: SIDE_RANK, EGRESS: EGRESS, STORE_SCOPES: STORE_SCOPES, STORE_TYPES: STORE_TYPES, TOOL_TYPES: TOOL_TYPES, TYPE_GLYPHS: TYPE_GLYPHS, MODEL_HOSTING: MODEL_HOSTING, STEP_STATUSES: STEP_STATUSES, RULES: RULES, coreKind: coreKind, effectiveKind: effectiveKind, familyOf: familyOf, isContainerKind: isContainerKind, modelsOf: modelsOf, isDeterministic: isDeterministic, gateBy: gateBy, GATE_GLYPHS: GATE_GLYPHS, TRIGGER_GLYPHS: TRIGGER_GLYPHS, OUTCOME_GLYPHS: OUTCOME_GLYPHS, ENV_GLYPHS: ENV_GLYPHS, glyphFor: glyphFor };
+return { AMN_VERSION: AMN_VERSION, ELEMENT_KINDS: ELEMENT_KINDS, CORE_KINDS: CORE_KINDS, KEYWORD_TO_KIND: KEYWORD_TO_KIND, KIND_TO_KEYWORD: KIND_TO_KEYWORD, SIMPLE_KEYWORDS: SIMPLE_KEYWORDS, ACTOR_KINDS: ACTOR_KINDS, REASONING_KINDS: REASONING_KINDS, CAPABILITY_KINDS: CAPABILITY_KINDS, CONTEXT_KINDS: CONTEXT_KINDS, CONTAINER_KINDS: CONTAINER_KINDS, CONTROL_KINDS: CONTROL_KINDS, EVENT_KINDS: EVENT_KINDS, MODEL_KINDS: MODEL_KINDS, FLOW_KINDS: FLOW_KINDS, CONNECTOR_KINDS: CONNECTOR_KINDS, FLOW_CONNECTORS: FLOW_CONNECTORS, ARROWS: ARROWS, KIND_TO_ARROW: KIND_TO_ARROW, REF_CLAUSES: REF_CLAUSES, CLAUSE_KEYWORDS: CLAUSE_KEYWORDS, START_TRIGGERS: START_TRIGGERS, TRIGGER_ALIASES: TRIGGER_ALIASES, END_OUTCOMES: END_OUTCOMES, OUTCOME_ALIASES: OUTCOME_ALIASES, ENV_KINDS: ENV_KINDS, ENV_ALIASES: ENV_ALIASES, TRUST_LEVELS: TRUST_LEVELS, SIDES: SIDES, TOOL_PROVIDERS: TOOL_PROVIDERS, GATE_BY: GATE_BY, HOOK_EVENTS: HOOK_EVENTS, HOOK_EFFECTS: HOOK_EFFECTS, SIDE_RANK: SIDE_RANK, EGRESS: EGRESS, STORE_SCOPES: STORE_SCOPES, STORE_TYPES: STORE_TYPES, TOOL_TYPES: TOOL_TYPES, TYPE_GLYPHS: TYPE_GLYPHS, UNTRUSTED_KINDS: UNTRUSTED_KINDS, CONTEXT_MODES: CONTEXT_MODES, MODEL_HOSTING: MODEL_HOSTING, STEP_STATUSES: STEP_STATUSES, RULES: RULES, coreKind: coreKind, effectiveKind: effectiveKind, familyOf: familyOf, isContainerKind: isContainerKind, modelsOf: modelsOf, isDeterministic: isDeterministic, gateBy: gateBy, GATE_GLYPHS: GATE_GLYPHS, TRIGGER_GLYPHS: TRIGGER_GLYPHS, OUTCOME_GLYPHS: OUTCOME_GLYPHS, ENV_GLYPHS: ENV_GLYPHS, glyphFor: glyphFor };
 })();
 
 // ---- src/render/kinds.js
@@ -371,7 +375,7 @@ const __m6 = (function () {
  * @module lint
  */
 
-const TOOL_PROVIDERS = __m5.TOOL_PROVIDERS; const AMN_VERSION = __m5.AMN_VERSION; const CORE_KINDS = __m5.CORE_KINDS; const CONNECTOR_KINDS = __m5.CONNECTOR_KINDS; const ACTOR_KINDS = __m5.ACTOR_KINDS; const REASONING_KINDS = __m5.REASONING_KINDS; const CAPABILITY_KINDS = __m5.CAPABILITY_KINDS; const CONTEXT_KINDS = __m5.CONTEXT_KINDS; const CONTAINER_KINDS = __m5.CONTAINER_KINDS; const FLOW_KINDS = __m5.FLOW_KINDS; const FLOW_CONNECTORS = __m5.FLOW_CONNECTORS; const START_TRIGGERS = __m5.START_TRIGGERS; const END_OUTCOMES = __m5.END_OUTCOMES; const ENV_KINDS = __m5.ENV_KINDS; const EGRESS = __m5.EGRESS; const TRUST_LEVELS = __m5.TRUST_LEVELS; const STORE_SCOPES = __m5.STORE_SCOPES; const STORE_TYPES = __m5.STORE_TYPES; const TOOL_TYPES = __m5.TOOL_TYPES; const GATE_BY = __m5.GATE_BY; const SIDES = __m5.SIDES; const SIDE_RANK = __m5.SIDE_RANK; const STEP_STATUSES = __m5.STEP_STATUSES; const KIND_TO_ARROW = __m5.KIND_TO_ARROW; const RULES = __m5.RULES; const modelsOf = __m5.modelsOf; const isDeterministic = __m5.isDeterministic; const gateBy = __m5.gateBy;
+const TOOL_PROVIDERS = __m5.TOOL_PROVIDERS; const AMN_VERSION = __m5.AMN_VERSION; const CORE_KINDS = __m5.CORE_KINDS; const CONNECTOR_KINDS = __m5.CONNECTOR_KINDS; const ACTOR_KINDS = __m5.ACTOR_KINDS; const REASONING_KINDS = __m5.REASONING_KINDS; const CAPABILITY_KINDS = __m5.CAPABILITY_KINDS; const CONTEXT_KINDS = __m5.CONTEXT_KINDS; const CONTAINER_KINDS = __m5.CONTAINER_KINDS; const FLOW_KINDS = __m5.FLOW_KINDS; const FLOW_CONNECTORS = __m5.FLOW_CONNECTORS; const START_TRIGGERS = __m5.START_TRIGGERS; const END_OUTCOMES = __m5.END_OUTCOMES; const ENV_KINDS = __m5.ENV_KINDS; const EGRESS = __m5.EGRESS; const TRUST_LEVELS = __m5.TRUST_LEVELS; const STORE_SCOPES = __m5.STORE_SCOPES; const STORE_TYPES = __m5.STORE_TYPES; const TOOL_TYPES = __m5.TOOL_TYPES; const GATE_BY = __m5.GATE_BY; const CONTEXT_MODES = __m5.CONTEXT_MODES; const UNTRUSTED_KINDS = __m5.UNTRUSTED_KINDS; const SIDES = __m5.SIDES; const SIDE_RANK = __m5.SIDE_RANK; const STEP_STATUSES = __m5.STEP_STATUSES; const KIND_TO_ARROW = __m5.KIND_TO_ARROW; const RULES = __m5.RULES; const modelsOf = __m5.modelsOf; const isDeterministic = __m5.isDeterministic; const gateBy = __m5.gateBy;
 
 /**
  * @typedef {object} Finding
@@ -494,13 +498,20 @@ function lint(model) {
     }
     if (el.inferred !== undefined && typeof el.inferred !== 'boolean') bad('"inferred" must be true or false', { element: i });
     if (el.deterministic !== undefined && typeof el.deterministic !== 'boolean') bad('"deterministic" must be true or false', { element: i });
+    if (el.untrusted !== undefined) {
+      if (typeof el.untrusted !== 'boolean') bad('"untrusted" must be true or false', { element: i });
+      if (CORE_KINDS.includes(el.kind) && !UNTRUSTED_KINDS.has(el.kind)) bad('"untrusted" belongs on a start, tool, MCP server, store or external system', { element: i });
+    }
     if (el.model !== undefined && typeof el.model !== 'string'
       && !(Array.isArray(el.model) && el.model.length && el.model.every((/** @type {unknown} */ m) => typeof m === 'string'))) {
       bad('"model" must be a model id or a list of model ids', { element: i });
     }
     if (el.loop !== undefined) {
       if (!isObject(el.loop)) bad('"loop" must be an object', { element: i });
-      else if (el.loop.max !== undefined && typeof el.loop.max !== 'number') bad('"loop.max" must be a number', { element: i });
+      else {
+        if (el.loop.max !== undefined && typeof el.loop.max !== 'number') bad('"loop.max" must be a number', { element: i });
+        if (el.loop.budget !== undefined && typeof el.loop.budget !== 'string') bad('"loop.budget" must be text with its unit, such as "$5"', { element: i });
+      }
     }
     if (el.side !== undefined) checkEnum(el, i, 'side', SIDES);
     switch (el.kind) {
@@ -569,8 +580,11 @@ function lint(model) {
     for (const f of ['returns', 'async', 'inferred']) {
       if (c[f] !== undefined && typeof c[f] !== 'boolean') bad(`"${f}" must be true or false`, { connector: i });
     }
-    if ((c.returns !== undefined || c.count !== undefined || c.async !== undefined) && c.kind !== 'delegate') {
-      bad('"returns", "count" and "async" belong on a delegate connector', { connector: i });
+    if (c.context !== undefined && !CONTEXT_MODES.includes(c.context)) {
+      bad(`"context": ${JSON.stringify(c.context)} is not one of ${CONTEXT_MODES.join(', ')}`, { connector: i });
+    }
+    if ((c.returns !== undefined || c.count !== undefined || c.async !== undefined || c.context !== undefined) && c.kind !== 'delegate') {
+      bad('"returns", "count", "async" and "context" belong on a delegate connector', { connector: i });
     }
   });
   steps.forEach((s, i) => {
@@ -705,8 +719,8 @@ function lint(model) {
     if (det && modelsOf(el).length) {
       report('deterministic-no-model', `${label(id)} is plain code (a hook, a code gate or deterministic=true) but names a model`, at);
     }
-    if (isObject(el.loop) && el.loop.until === undefined && el.loop.max === undefined) {
-      report('loop-limit', `the loop on "${id}" has no stop condition (until) or maximum (max)`, at);
+    if (isObject(el.loop) && el.loop.until === undefined && el.loop.max === undefined && el.loop.budget === undefined) {
+      report('loop-limit', `the loop on "${id}" has no stop condition (until), maximum (max) or budget`, at);
     }
   }
 
@@ -967,6 +981,14 @@ function detMark(x, y, s = 9) {
   return `<rect class="amn-det" x="${f(x - s / 2)}" y="${f(y - s / 2)}" width="${f(s)}" height="${f(s)}" fill="currentColor"/>`;
 }
 
+/** Untrusted input mark: a warning triangle where text written by outsiders gets in. */
+function warnMark(cx, cy, s = 20) {
+  const k = s / 20;
+  const at = (dx, dy) => `${f(cx + dx * k)} ${f(cy + dy * k)}`;
+  return `<g class="amn-untrusted"><path d="M${at(0, -9)}L${at(10, 8)}H${f(cx - 10 * k)}Z" class="paper" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>` +
+    `<path d="M${at(0, -3)}V${f(cy + 2.4 * k)}M${at(0, 5.3)}V${f(cy + 5.4 * k)}" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></g>`;
+}
+
 function slab(x, y, w, h, cls, sw = 2, dash = null) {
   const s = h * 0.42;
   return `<polygon points="${pts([x + s, y], [x + w, y], [x + w - s, y + h], [x, y + h])}" ${attrs(cls, sw, dash)}/>`;
@@ -1025,7 +1047,7 @@ function esc(s) {
   return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
-return { f: f, GLYPHS: GLYPHS, glyph: glyph, KIND_GLYPH: KIND_GLYPH, START_GLYPH: START_GLYPH, END_GLYPH: END_GLYPH, ENV_GLYPH: ENV_GLYPH, pts: pts, rrect: rrect, hexa: hexa, docPath: docPath, doc: doc, cyl: cyl, diamond: diamond, octa: octa, hookBox: hookBox, detMark: detMark, slab: slab, circleEvent: circleEvent, FAMILY_CLASS: FAMILY_CLASS, textWidth: textWidth, wrapText: wrapText, esc: esc };
+return { f: f, GLYPHS: GLYPHS, glyph: glyph, KIND_GLYPH: KIND_GLYPH, START_GLYPH: START_GLYPH, END_GLYPH: END_GLYPH, ENV_GLYPH: ENV_GLYPH, pts: pts, rrect: rrect, hexa: hexa, docPath: docPath, doc: doc, cyl: cyl, diamond: diamond, octa: octa, hookBox: hookBox, detMark: detMark, warnMark: warnMark, slab: slab, circleEvent: circleEvent, FAMILY_CLASS: FAMILY_CLASS, textWidth: textWidth, wrapText: wrapText, esc: esc };
 })();
 
 // ---- src/render/route.js
@@ -1402,6 +1424,15 @@ const GATE_WORD = { human: 'person approves', code: 'code check', model: 'model 
 function isDeterministic(el, kind) {
   return kind === 'hook' || (kind === 'gate' && !!el && el.by === 'code') || (!!el && el.deterministic === true);
 }
+/** Words drawn on a delegate arrow that says what context it passes. */
+const CONTEXT_WORD = { full: 'full context', brief: 'brief only' };
+
+/** The limits written on a loop badge, for example "max 30 · $5". `until` stays in the tooltip. */
+function loopLimits(loop) {
+  if (!loop || typeof loop !== 'object') return '';
+  return [loop.max != null ? `max ${loop.max}` : '', loop.budget != null ? String(loop.budget) : ''].filter(Boolean).join(' · ');
+}
+
 /** An environment that belongs to someone else: drawn with a dash-dot border and a lock. */
 function isOutside(el) {
   return !!el && (el.trust === 'third-party' || el.trust === 'untrusted');
@@ -1544,8 +1575,14 @@ function metrics(el, kind, extra) {
       m.fp.t = Math.max(m.fp.t, 6); m.fp.r = Math.max(m.fp.r, m.badgeW - 8);
     }
   }
-  if (extra.loop) { m.loop = true; m.fp.b = Math.max(m.fp.b, m.inside ? 10 : m.fp.b); }
+  if (extra.loop) {
+    m.loop = true;
+    m.loopText = loopLimits(extra.loop);
+    m.loopW = m.loopText ? 28 + textWidth(m.loopText, 10.5, true) : 20;
+    if (m.inside) m.fp.b = Math.max(m.fp.b, 10); else m.fp.r = Math.max(m.fp.r, m.loopW - 10);
+  }
   if (extra.lock) { m.lock = true; m.fp.l = Math.max(m.fp.l, 8); m.fp.t = Math.max(m.fp.t, 8); }
+  if (extra.untrusted) { m.untrusted = true; m.fp.l = Math.max(m.fp.l, 8); m.fp.t = Math.max(m.fp.t, 8); }
   if (extra.det) { m.det = true; m.fp.l = Math.max(m.fp.l, 5); m.fp.t = Math.max(m.fp.t, 5); }
   if (kind === 'mcp-server') { m.stacked = true; m.fp.t = Math.max(m.fp.t, 5); m.fp.r = Math.max(m.fp.r, 5); }
   return m;
@@ -1634,8 +1671,10 @@ function buildGraph(model, vf) {
     const m = metrics(e, k, {
       sub: subLabel(e, k, serverTools.get(id)),
       badge: FAMILY[k] === 'model' || FAMILY[k] === 'event' ? null : b,
-      loop: e.loop && typeof e.loop === 'object',
+      loop: e.loop && typeof e.loop === 'object' ? e.loop : null,
       lock: !!(e.lock || e.credentials),
+      // an MCP server carries the mark for the tools drawn inside it
+      untrusted: e.untrusted === true || (serverTools.get(id) || []).some((t) => t.untrusted === true),
       det: isDeterministic(e, k),
     });
     nodes.set(id, { id, el: e, kind: k, fam: FAMILY[k], parent: parent.get(id), m, order: nodes.size });
@@ -1652,7 +1691,7 @@ function buildGraph(model, vf) {
     if (!label && alias.has(c.to)) label = displayLabel(byId.get(c.to));
     else if (!label && alias.has(c.from)) label = displayLabel(byId.get(c.from));
     const k = c.kind === 'delegate' && c.returns === false ? 'handoff' : c.kind;
-    edges.push({ idx, c, kind: k, from: a, to: b, label, card: c.count, risky: risky.has(idx) });
+    edges.push({ idx, c, kind: k, from: a, to: b, label, context: c.kind === 'delegate' ? CONTEXT_WORD[c.context] || '' : '', card: c.count, risky: risky.has(idx) });
   }
   // Drawn-only lines that the model implies: a hook to the agent it is attached
   // to, and an API tool to the system it calls. They carry no connector index.
@@ -2258,7 +2297,7 @@ function layout(model, opts = {}) {
       let need = MIN_CHANNEL;
       const trackSpan = nT ? 22 + (nT - 1) * TRACK : 0;
       for (const h of hs) {
-        const lab = h.last && h.l.ch.be.e.label ? labelBox(h.l.ch.be.e.label) : null;
+        const lab = h.last && (h.l.ch.be.e.label || h.l.ch.be.e.context) ? labelBox(h.l.ch.be.e.label, h.l.ch.be.e.context) : null;
         const card = h.last && h.l.ch.be.e.card != null ? 30 : 0;
         if (Math.abs(h.y1 - h.y2) > 1) {
           const t = trackOf.get(h) || 0;
@@ -2432,10 +2471,14 @@ function layout(model, opts = {}) {
     if (group && usedGroup.has(id + '|' + side + '|' + group)) return usedGroup.get(id + '|' + side + '|' + group);
     const u = (used.get(id) || { l: [], r: [], u: [], d: [] })[side];
     const cands = side === 'u' || side === 'd' ? [0.5, 0.72, 0.28, 0.6, 0.4, 0.84, 0.16] : [0.5, 0.3, 0.7];
-    if (side === 'd' && n.m.loop) cands.splice(0, 1);
+    if (side === 'd' && n.m.loop) {
+      // keep clear of the loop badge in the middle of the bottom edge
+      const clear = cands.filter((c) => Math.abs(c - 0.5) * n.w > n.m.loopW / 2);
+      if (clear.length) cands.splice(0, cands.length, ...clear); else cands.splice(0, 1);
+    }
     if (side === 'u' && n.m.inside) {
       const lim = n.m.badge ? (n.w - n.m.badgeW - 4) / n.w : 0.9;
-      const lo = n.m.lock ? 16 / n.w : 0.1;
+      const lo = n.m.untrusted && (n.m.lock || n.m.det) ? 40 / n.w : n.m.lock || n.m.untrusted ? 16 / n.w : 0.1;
       for (let i = cands.length - 1; i >= 0; i--) if (cands[i] > lim || cands[i] < lo) cands.splice(i, 1);
       if (!cands.length) cands.push(Math.max(lo, Math.min(0.5, lim)));
     }
@@ -2489,7 +2532,7 @@ function layout(model, opts = {}) {
     const info = satInfo.get(e);
     const M = outNodes[info.main], S = outNodes[info.sat];
     const frac = (info.slot + 1) / (info.of + 1);
-    const fm = info.of === 1 && info.side === 'below' && M.m.loop ? 0.75 : frac;
+    const fm = info.of === 1 && info.side === 'below' && M.m.loop ? Math.max(0.75, Math.min(0.9, 0.5 + (M.m.loopW / 2 + 6) / M.w)) : frac;
     let pm, ps;
     if (info.side === 'above') { pm = port(M, 'u', fm); ps = port(S, 'd', 0.5); } else { pm = port(M, 'd', fm); ps = port(S, 'u', 0.5); }
     if (info.side === 'above' && S.m.shape === 'doc') ps.y -= 2;
@@ -2629,8 +2672,8 @@ function layout(model, opts = {}) {
     if (!r) continue;
     const pts = r.points;
     let labelPos = null, lb = null;
-    if (e.label) {
-      lb = labelBox(e.label);
+    if (e.label || e.context) {
+      lb = labelBox(e.label, e.context);
       const segs = [];
       for (let i = 0; i + 1 < pts.length; i++) {
         const [x1, y1] = pts[i], [x2, y2] = pts[i + 1];
@@ -2676,7 +2719,7 @@ function layout(model, opts = {}) {
         }
       }
     }
-    outEdges.push({ connectorIndex: e.idx, kind: e.kind, from: e.from, to: e.to, points: pts, label: e.label || '',
+    outEdges.push({ connectorIndex: e.idx, kind: e.kind, from: e.from, to: e.to, points: pts, label: e.label || '', context: e.context || '',
       labelPos, labelBox: lb, stepPos: e.stepPos || null, card: e.card, gates, steps: vf.connectorSteps[e.idx] || [], connector: e.c });
   }
   outEdges.sort((p, q) => p.connectorIndex - q.connectorIndex);
@@ -2700,13 +2743,13 @@ function pointAlongPath(pts, t) {
   return [l[0], l[1]];
 }
 
-function labelBox(text) {
-  const lines = wrapText(text, 150, 11.5);
+function labelBox(text, context = '') {
+  const lines = [...(text ? wrapText(text, 150, 11.5) : []), ...(context ? [context] : [])];
   const w = Math.max(...lines.map((l) => textWidth(l, 11.5))) + 10;
   return { w: Math.ceil(w), h: 15 * lines.length + 4, lines };
 }
 
-return { normView: normView, viewFilter: viewFilter, SIDE_WORD: SIDE_WORD, PROVIDER_WORD: PROVIDER_WORD, TOOL_TYPE_WORD: TOOL_TYPE_WORD, STORE_TYPE_WORD: STORE_TYPE_WORD, transportWord: transportWord, HOOK_EVENT_WORD: HOOK_EVENT_WORD, HOOK_EFFECT_WORD: HOOK_EFFECT_WORD, isDeterministic: isDeterministic, isOutside: isOutside, displayLabel: displayLabel, containerSub: containerSub, layout: layout, pointAlongPath: pointAlongPath, labelBox: labelBox };
+return { normView: normView, viewFilter: viewFilter, SIDE_WORD: SIDE_WORD, PROVIDER_WORD: PROVIDER_WORD, TOOL_TYPE_WORD: TOOL_TYPE_WORD, STORE_TYPE_WORD: STORE_TYPE_WORD, transportWord: transportWord, HOOK_EVENT_WORD: HOOK_EVENT_WORD, HOOK_EFFECT_WORD: HOOK_EFFECT_WORD, isDeterministic: isDeterministic, CONTEXT_WORD: CONTEXT_WORD, loopLimits: loopLimits, isOutside: isOutside, displayLabel: displayLabel, containerSub: containerSub, layout: layout, pointAlongPath: pointAlongPath, labelBox: labelBox };
 })();
 
 // ---- src/render/legend.js
@@ -2718,7 +2761,7 @@ const __m10 = (function () {
 // uses, and nothing else. The key is drawn under the diagram in the same
 // visual language, so it works in greyscale and in both themes.
 
-const f = __m7.f; const glyph = __m7.glyph; const rrect = __m7.rrect; const hexa = __m7.hexa; const doc = __m7.doc; const cyl = __m7.cyl; const diamond = __m7.diamond; const octa = __m7.octa; const slab = __m7.slab; const circleEvent = __m7.circleEvent; const esc = __m7.esc; const textWidth = __m7.textWidth; const hookBox = __m7.hookBox; const detMark = __m7.detMark; const KIND_GLYPH = __m7.KIND_GLYPH; const START_GLYPH = __m7.START_GLYPH; const END_GLYPH = __m7.END_GLYPH; const ENV_GLYPH = __m7.ENV_GLYPH; const FAMILY_CLASS = __m7.FAMILY_CLASS;
+const f = __m7.f; const glyph = __m7.glyph; const rrect = __m7.rrect; const hexa = __m7.hexa; const doc = __m7.doc; const cyl = __m7.cyl; const diamond = __m7.diamond; const octa = __m7.octa; const slab = __m7.slab; const circleEvent = __m7.circleEvent; const esc = __m7.esc; const textWidth = __m7.textWidth; const hookBox = __m7.hookBox; const detMark = __m7.detMark; const warnMark = __m7.warnMark; const KIND_GLYPH = __m7.KIND_GLYPH; const START_GLYPH = __m7.START_GLYPH; const END_GLYPH = __m7.END_GLYPH; const ENV_GLYPH = __m7.ENV_GLYPH; const FAMILY_CLASS = __m7.FAMILY_CLASS;
 const effectiveKind = __m5.effectiveKind; const familyOf = __m5.familyOf; const GATE_GLYPHS = __m5.GATE_GLYPHS; const TYPE_GLYPHS = __m5.TYPE_GLYPHS; const gateBy = __m5.gateBy;
 
 const KIND_NAME = {
@@ -2757,7 +2800,7 @@ const SAMPLE_W = 50, SAMPLE_H = 26, ITEM_H = 36, COL_GAP = 18, PAD = 16, TITLE_H
 function legendItems(L) {
   const items = new Map();
   const add = (key, item) => { if (!items.has(key)) items.set(key, item); };
-  let hasDet = false;
+  let hasDet = false, hasUntrusted = false, hasLimits = false, hasContext = false;
   let hasBadge = false, hasLoop = false, hasLock = false, hasInferred = false, hasGates = false, hasCard = false;
   for (const n of Object.values(L.nodes)) {
     const el = n.el;
@@ -2766,6 +2809,8 @@ function legendItems(L) {
     if (el.inferred) hasInferred = true;
     if (n.m && n.m.badge) hasBadge = true;
     if (n.m && n.m.loop) hasLoop = true;
+    if (n.m && n.m.loopText) hasLimits = true;
+    if (n.m && n.m.untrusted) hasUntrusted = true;
     if (n.m && n.m.lock) hasLock = true;
     if (n.m && n.m.det) hasDet = true;
     if (kind === 'start') {
@@ -2799,13 +2844,16 @@ function legendItems(L) {
     used.add(e.kind);
     if (e.gates && e.gates.length) hasGates = true;
     if (e.card != null) hasCard = true;
+    if (e.context) hasContext = true;
     if (e.connector && e.connector.inferred) hasInferred = true;
   }
   for (const k of CONNECTOR_ORDER) if (used.has(k)) add(`conn:${k}`, { group: 9, rank: CONNECTOR_ORDER.indexOf(k), conn: k, label: CONNECTOR_NAME[k] });
   if (hasGates) add('mark:gate', { group: 10, rank: 0, mark: 'gate', label: 'Risky call with no gate' });
   if (hasCard) add('mark:card', { group: 10, rank: 1, mark: 'card', label: 'How many run' });
+  if (hasContext) add('mark:context', { group: 10, rank: 1.5, mark: 'context', label: 'Context the caller passes on' });
+  if (hasUntrusted) add('mark:untrusted', { group: 10, rank: 0.5, mark: 'untrusted', label: 'Untrusted text gets in here' });
   if (hasBadge) add('mark:badge', { group: 10, rank: 2, mark: 'badge', label: 'Model it uses' });
-  if (hasLoop) add('mark:loop', { group: 10, rank: 3, mark: 'loop', label: 'Repeats in a loop' });
+  if (hasLoop) add('mark:loop', { group: 10, rank: 3, mark: hasLimits ? 'limits' : 'loop', label: hasLimits ? 'Repeats, up to a limit' : 'Repeats in a loop' });
   if (hasLock) add('mark:lock', { group: 10, rank: 4, mark: 'lock', label: 'Needs credentials' });
   if (hasDet) add('mark:det', { group: 10, rank: 6, mark: 'det', label: 'Deterministic: code, not a model' });
   if (hasInferred) add('mark:inferred', { group: 10, rank: 5, mark: 'inferred', label: 'Inferred, not observed' });
@@ -2891,6 +2939,14 @@ function sampleMark(mark, x, y) {
         `<text x="${f(cx)}" y="${f(cy + 3.5)}" text-anchor="middle" class="bl">Model</text>`;
     case 'loop':
       return `<circle cx="${f(cx)}" cy="${f(cy)}" r="10" class="paper" stroke="currentColor" stroke-width="1.4"/>` + glyph('loop', cx, cy, 12, 1.5);
+    case 'limits':
+      return `<rect x="${f(cx - 23)}" y="${f(cy - 10)}" width="46" height="20" rx="10" class="paper" stroke="currentColor" stroke-width="1.4"/>` +
+        glyph('loop', cx - 12, cy, 11, 1.5) + `<text x="${f(cx - 3)}" y="${f(cy + 3.8)}" class="lim">max</text>`;
+    case 'untrusted':
+      return warnMark(cx, cy, 22);
+    case 'context':
+      return `<path d="M${f(x + 2)} ${f(cy)}H${f(x + SAMPLE_W - 2)}" stroke="currentColor" stroke-width="1.7"/>` +
+        `<rect x="${f(cx - 15)}" y="${f(cy - 8)}" width="30" height="16" class="paper"/><text x="${f(cx)}" y="${f(cy + 4)}" text-anchor="middle" class="el i">brief</text>`;
     case 'lock':
       return `<circle cx="${f(cx)}" cy="${f(cy)}" r="10" class="paper" stroke="currentColor" stroke-width="1.4"/>` + glyph('lock', cx, cy + 0.5, 11, 1.4);
     case 'det':
@@ -2957,7 +3013,7 @@ const __m9 = (function () {
 // Draw a laid-out AMN model as a standalone SVG string.
 
 const GATE_GLYPHS = __m5.GATE_GLYPHS; const TYPE_GLYPHS = __m5.TYPE_GLYPHS; const gateBy = __m5.gateBy;
-const f = __m7.f; const glyph = __m7.glyph; const rrect = __m7.rrect; const hexa = __m7.hexa; const doc = __m7.doc; const cyl = __m7.cyl; const diamond = __m7.diamond; const octa = __m7.octa; const slab = __m7.slab; const circleEvent = __m7.circleEvent; const esc = __m7.esc; const textWidth = __m7.textWidth; const hookBox = __m7.hookBox; const detMark = __m7.detMark; const KIND_GLYPH = __m7.KIND_GLYPH; const START_GLYPH = __m7.START_GLYPH; const END_GLYPH = __m7.END_GLYPH; const ENV_GLYPH = __m7.ENV_GLYPH; const FAMILY_CLASS = __m7.FAMILY_CLASS;
+const f = __m7.f; const glyph = __m7.glyph; const rrect = __m7.rrect; const hexa = __m7.hexa; const doc = __m7.doc; const cyl = __m7.cyl; const diamond = __m7.diamond; const octa = __m7.octa; const slab = __m7.slab; const circleEvent = __m7.circleEvent; const esc = __m7.esc; const textWidth = __m7.textWidth; const hookBox = __m7.hookBox; const detMark = __m7.detMark; const warnMark = __m7.warnMark; const KIND_GLYPH = __m7.KIND_GLYPH; const START_GLYPH = __m7.START_GLYPH; const END_GLYPH = __m7.END_GLYPH; const ENV_GLYPH = __m7.ENV_GLYPH; const FAMILY_CLASS = __m7.FAMILY_CLASS;
 const drawLegend = __m10.drawLegend; const legendWidth = __m10.legendWidth;
 
 /** Glyph for a store or tool, picked by its `type` when it has one. */
@@ -2984,7 +3040,7 @@ function css(P, theme = 'light', tint = true) {
     `${S} .badge{fill:${t.badge}}${S} .bl{font-size:10.5px;font-weight:600;fill:${t.badgeInk}}` +
     `${S} .mband{fill:${t.band}}${S} .cbox{fill:none}` +
     `${S} text{fill:currentColor}${S} .nl{font-size:13px}${S} .b{font-weight:600}${S} .s{font-size:11.5px;opacity:.72}${S} .el{font-size:11.5px}` +
-    `${S} .card{font-size:11.5px;font-weight:700}` +
+    `${S} .lim{font-size:10.5px;font-weight:600}${S} .i{font-style:italic}${S} .card{font-size:11.5px;font-weight:700}` +
     `${S} .inferred{opacity:.55}` +
     `${S} .hit{stroke:transparent;fill:none;stroke-width:12}` +
     `${S} .stepn{fill:currentColor}${S} .stept{fill:${t.paper};font-size:10px;font-weight:700}` +
@@ -3076,12 +3132,12 @@ function drawEdge(P, e) {
 
 function drawEdgeText(e) {
   let s = '';
-  if (e.label && e.labelPos) {
+  if ((e.label || e.context) && e.labelPos) {
     const [x, y] = e.labelPos;
     const { w, h, lines } = e.labelBox;
     s += `<rect x="${f(x - w / 2)}" y="${f(y - h / 2)}" width="${f(w)}" height="${f(h)}" rx="4" class="paper" opacity=".92"/>`;
     lines.forEach((l, i) => {
-      s += `<text x="${f(x)}" y="${f(y - h / 2 + 14 + i * 15)}" text-anchor="middle" class="el">${esc(l)}</text>`;
+      s += `<text x="${f(x)}" y="${f(y - h / 2 + 14 + i * 15)}" text-anchor="middle" class="el${e.context && i === lines.length - 1 ? ' i' : ''}">${esc(l)}</text>`;
     });
   }
   // a fan-out count sits once at the fork, just after the source
@@ -3172,7 +3228,7 @@ function drawNode(n) {
   if (m.inside) {
     const lines = m.lines, sub = m.sub;
     const total = lines.length * 16 + sub.length * 14;
-    let ty = cy - total / 2 + 12;
+    let ty = cy - total / 2 + (m.shape === 'cyl' ? 17 : 12); // clear of a cylinder's lid
     for (const l of lines) { s += `<text x="${f(tx)}" y="${f(ty)}" class="nl b">${esc(l)}</text>`; ty += 16; }
     for (const l of sub) { s += `<text x="${f(tx)}" y="${f(ty - 1)}" class="nl s">${esc(l)}</text>`; ty += 14; }
   } else {
@@ -3187,13 +3243,20 @@ function drawNode(n) {
   if (m.loop) {
     const lx = m.inside ? cx : x + w, ly = m.inside ? y + h : y + h - 4;
     const lp = n.el.loop || {};
-    const tip = [lp.until ? `until ${lp.until}` : '', lp.max != null ? `max ${lp.max}` : ''].filter(Boolean).join(', ');
-    s += `<g class="loop"><title>${esc('Loop' + (tip ? ': ' + tip : ''))}</title><circle cx="${f(lx)}" cy="${f(ly)}" r="10" class="paper" stroke="currentColor" stroke-width="1.4"/>` +
-      glyph('loop', lx, ly, 12, 1.5) + '</g>';
+    const tip = [lp.until ? `until ${lp.until}` : '', lp.max != null ? `max ${lp.max}` : '', lp.budget != null ? `budget ${lp.budget}` : ''].filter(Boolean).join(', ');
+    s += `<g class="loop"><title>${esc('Loop' + (tip ? ': ' + tip : ''))}</title>`;
+    if (m.loopText) {
+      const px = m.inside ? lx - m.loopW / 2 : lx - 10;
+      s += `<rect x="${f(px)}" y="${f(ly - 10)}" width="${f(m.loopW)}" height="20" rx="10" class="paper" stroke="currentColor" stroke-width="1.4"/>` +
+        glyph('loop', px + 11, ly, 11, 1.5) + `<text x="${f(px + 21)}" y="${f(ly + 3.8)}" class="lim">${esc(m.loopText)}</text></g>`;
+    } else {
+      s += `<circle cx="${f(lx)}" cy="${f(ly)}" r="10" class="paper" stroke="currentColor" stroke-width="1.4"/>` + glyph('loop', lx, ly, 12, 1.5) + '</g>';
+    }
   }
   if (m.lock) {
     s += `<circle cx="${f(x + 2)}" cy="${f(y + 2)}" r="10" class="paper" stroke="currentColor" stroke-width="1.4"/>` + glyph('lock', x + 2, y + 2.5, 11, 1.4);
   }
+  if (m.untrusted) s += warnMark(x + (m.lock || m.det ? 26 : 3), y + 2);
   if (m.det) {
     // on shapes without corners, put the mark at the top-left of the bounding box
     s += m.lock ? detMark(x + 2, y + h - 2) : detMark(x + (m.shape === 'oct' || m.shape === 'dia' ? 4 : 1), y + (m.shape === 'oct' || m.shape === 'dia' ? 4 : 1));
@@ -3283,7 +3346,7 @@ function toSVG(L, model, opts = {}) {
   for (const [id, ns] of Object.entries(es)) {
     const n = L.nodes[id];
     if (!n) continue;
-    out.push(`<g class="amn-el-steps" data-id="${esc(id)}">${ns.map((k, i) => stepBadge(n.x + 4 + i * 22, n.y - 2, k)).join('')}</g>`);
+    out.push(`<g class="amn-el-steps" data-id="${esc(id)}">${ns.map((k, i) => stepBadge(n.x + (n.m.untrusted ? 26 : 4) + i * 22, n.y - 2, k)).join('')}</g>`);
   }
   if (legend.svg) out.push(legend.svg);
   out.push('</svg>');
@@ -3324,7 +3387,7 @@ const __m11 = (function () {
  * @module parse
  */
 
-const AMN_VERSION = __m5.AMN_VERSION; const ARROWS = __m5.ARROWS; const CLAUSE_KEYWORDS = __m5.CLAUSE_KEYWORDS; const REF_CLAUSES = __m5.REF_CLAUSES; const SIMPLE_KEYWORDS = __m5.SIMPLE_KEYWORDS; const KEYWORD_TO_KIND = __m5.KEYWORD_TO_KIND; const ELEMENT_KINDS = __m5.ELEMENT_KINDS; const START_TRIGGERS = __m5.START_TRIGGERS; const TRIGGER_ALIASES = __m5.TRIGGER_ALIASES; const END_OUTCOMES = __m5.END_OUTCOMES; const OUTCOME_ALIASES = __m5.OUTCOME_ALIASES; const ENV_KINDS = __m5.ENV_KINDS; const ENV_ALIASES = __m5.ENV_ALIASES; const TRUST_LEVELS = __m5.TRUST_LEVELS; const SIDES = __m5.SIDES; const CONTEXT_KINDS = __m5.CONTEXT_KINDS; const coreKind = __m5.coreKind; const effectiveKind = __m5.effectiveKind;
+const AMN_VERSION = __m5.AMN_VERSION; const ARROWS = __m5.ARROWS; const CLAUSE_KEYWORDS = __m5.CLAUSE_KEYWORDS; const REF_CLAUSES = __m5.REF_CLAUSES; const SIMPLE_KEYWORDS = __m5.SIMPLE_KEYWORDS; const KEYWORD_TO_KIND = __m5.KEYWORD_TO_KIND; const ELEMENT_KINDS = __m5.ELEMENT_KINDS; const START_TRIGGERS = __m5.START_TRIGGERS; const TRIGGER_ALIASES = __m5.TRIGGER_ALIASES; const END_OUTCOMES = __m5.END_OUTCOMES; const OUTCOME_ALIASES = __m5.OUTCOME_ALIASES; const ENV_KINDS = __m5.ENV_KINDS; const ENV_ALIASES = __m5.ENV_ALIASES; const TRUST_LEVELS = __m5.TRUST_LEVELS; const SIDES = __m5.SIDES; const CONTEXT_KINDS = __m5.CONTEXT_KINDS; const CONTEXT_MODES = __m5.CONTEXT_MODES; const coreKind = __m5.coreKind; const effectiveKind = __m5.effectiveKind;
 
 /** A syntax error in AMN text, with a 1-based line and column. */
 class AmnSyntaxError extends SyntaxError {
@@ -3909,24 +3972,13 @@ class Parser {
     let lastMade = [];
     while (this.is('arrow')) {
       const arrow = this.next();
-      /** @type {{ returns?: boolean, count?: number | string, async?: boolean }} */
+      /** @type {{ returns?: boolean, count?: number | string, async?: boolean, context?: string }} */
       const fan = {};
       if (arrow.value === '=>>') fan.returns = false;
       if (this.is('punct', '[')) {
         if (arrow.value !== '=>' && arrow.value !== '=>>') this.fail("a fan-out '[n]' only follows a delegate arrow '=>'");
         this.next();
-        const n = this.peek();
-        if (n.type === 'number' && /^\d+$/.test(n.value) && Number(n.value) >= 1) fan.count = Number(n.value);
-        else if (n.type === 'punct' && n.value === '*') fan.count = '*';
-        else if (!(n.type === 'word' && n.value === 'async')) this.fail(`expected a count (a whole number from 1, or *) or 'async' in the fan-out, found ${describe(n)}`);
-        if (n.type !== 'word') this.next();
-        if (n.type !== 'word' && this.is('punct', ',')) this.next();
-        if (this.is('word')) {
-          const m = this.next();
-          if (m.value !== 'async') this.fail(`unknown mode '${m.value}'; expected async`, m);
-          fan.async = true;
-        }
-        this.expect('punct', ']', "']' to close the fan-out");
+        this.parseDelegateOptions(fan);
       }
       if (this.is('nl') || this.is('eof') || this.is('label')) this.fail(`expected an element after '${arrow.value}'`);
       const right = this.parseNodeList().flatMap((n) => n.ids);
@@ -3943,6 +3995,36 @@ class Parser {
       const label = this.next().value;
       for (const c of lastMade) c.label = label;
     }
+  }
+
+  /**
+   * The rest of `[count, async, context=full|brief]`, after the `[`. Each part is optional, in that order.
+   * @param {{ count?: number | string, async?: boolean, context?: string }} fan
+   */
+  parseDelegateOptions(fan) {
+    const n = this.peek();
+    if (n.type === 'number' && /^\d+$/.test(n.value) && Number(n.value) >= 1) fan.count = Number(n.value);
+    else if (n.type === 'punct' && n.value === '*') fan.count = '*';
+    else if (n.type !== 'word') this.fail(`expected a count (a whole number from 1, or *), 'async' or 'context=' in '[…]', found ${describe(n)}`);
+    if (fan.count !== undefined) {
+      this.next();
+      if (this.is('punct', ',')) this.next();
+    }
+    if (this.is('word') && !this.is('punct', '=', 1)) {
+      const m = this.next();
+      if (m.value !== 'async') this.fail(`unknown mode '${m.value}'; expected async`, m);
+      fan.async = true;
+      if (this.is('punct', ',')) this.next();
+    }
+    if (this.is('word')) {
+      const k = this.next();
+      if (k.value !== 'context' || !this.is('punct', '=')) this.fail(`unknown option '${k.value}'; expected context=full or context=brief`, k);
+      this.next();
+      const v = this.expect('value', undefined, 'full or brief');
+      if (!CONTEXT_MODES.includes(v.value)) this.fail(`unknown context '${v.value}'; expected one of ${CONTEXT_MODES.join(', ')}`, v);
+      fan.context = v.value;
+    }
+    this.expect('punct', ']', "']' to close the fan-out");
   }
 
   // -- clauses --------------------------------------------------------------
@@ -4152,8 +4234,8 @@ function orderElementKeys(el) {
 
 /** @param {Record<string, any>} c */
 function orderConnectorKeys(c) {
-  const { from, to, kind, label, returns, count, async: isAsync, ...rest } = c;
-  return strip({ from, to, kind, label, returns, count, async: isAsync, ...rest });
+  const { from, to, kind, label, returns, count, async: isAsync, context, ...rest } = c;
+  return strip({ from, to, kind, label, returns, count, async: isAsync, context, ...rest });
 }
 
 /**
@@ -4196,11 +4278,11 @@ const __m12 = (function () {
  * @module print
  */
 
-const KIND_TO_KEYWORD = __m5.KIND_TO_KEYWORD; const KIND_TO_ARROW = __m5.KIND_TO_ARROW; const ENV_KINDS = __m5.ENV_KINDS; const TRUST_LEVELS = __m5.TRUST_LEVELS; const SIDES = __m5.SIDES; const CONTEXT_KINDS = __m5.CONTEXT_KINDS; const START_TRIGGERS = __m5.START_TRIGGERS; const END_OUTCOMES = __m5.END_OUTCOMES; const ELEMENT_KINDS = __m5.ELEMENT_KINDS; const effectiveKind = __m5.effectiveKind; const CLAUSE_KEYWORDS = __m5.CLAUSE_KEYWORDS;
+const KIND_TO_KEYWORD = __m5.KIND_TO_KEYWORD; const KIND_TO_ARROW = __m5.KIND_TO_ARROW; const ENV_KINDS = __m5.ENV_KINDS; const TRUST_LEVELS = __m5.TRUST_LEVELS; const SIDES = __m5.SIDES; const CONTEXT_KINDS = __m5.CONTEXT_KINDS; const CONTEXT_MODES = __m5.CONTEXT_MODES; const START_TRIGGERS = __m5.START_TRIGGERS; const END_OUTCOMES = __m5.END_OUTCOMES; const ELEMENT_KINDS = __m5.ELEMENT_KINDS; const effectiveKind = __m5.effectiveKind; const CLAUSE_KEYWORDS = __m5.CLAUSE_KEYWORDS;
 
 const IDENT = /^[A-Za-z][A-Za-z0-9_-]*$/;
 const ELEMENT_ID = /^[A-Za-z][A-Za-z0-9_-]*(\.[A-Za-z][A-Za-z0-9_-]*)?$/;
-const BARE_VALUE = /^[A-Za-z0-9_.:/@+%-]+$/;
+const BARE_VALUE = /^[A-Za-z0-9_.:/@+%$-]+$/;
 const CLAUSE_KINDS = new Set(['read', 'write', 'read-write']);
 const CLAUSE_WORD = { read: 'reads', write: 'writes', 'read-write': 'readwrites' };
 
@@ -4431,6 +4513,7 @@ class Printer {
       const parts = [];
       if (c.count === '*' || (Number.isInteger(c.count) && c.count >= 1)) parts.push(String(c.count));
       if (c.async === true) parts.push('async');
+      if (CONTEXT_MODES.includes(c.context)) parts.push(`context=${c.context}`);
       if (parts.length) fan = `[${parts.join(', ')}]`;
     }
     const r = node(right);
@@ -5469,6 +5552,10 @@ function q(text) {
 /** @param {string} label */
 const modelShort = (label) => String(label).replace(/\s+model$/i, '');
 
+/** Untrusted text gets in here; an MCP server carries the mark for its tools. @param {any} el @param {Map<string, any[]>} toolsByServer */
+const isUntrusted = (el, toolsByServer) => el.untrusted === true
+  || (effectiveKind(el) === 'mcp-server' && (toolsByServer.get(el.id) ?? []).some((t) => t.untrusted === true));
+
 /**
  * @param {any} el
  * @param {Map<string, any[]>} toolsByServer
@@ -5497,9 +5584,15 @@ function nodeText(el, toolsByServer, byId) {
   } else if (kind === 'gate') {
     label = `${label}<br/>${GATE_WORD[gateBy(el)]}`;
   }
+  if (el.loop && typeof el.loop === 'object') {
+    const l = el.loop;
+    const limits = [l.max !== undefined ? `max ${l.max}` : '', l.budget !== undefined ? l.budget : ''].filter(Boolean);
+    label = `${label}<br/>↻ ${limits.join(', ') || 'loop'}`;
+  }
   const models = modelsOf(el).map((m) => modelShort(byId.get(m)?.label ?? m));
   if (models.length && familyOf(el) !== 'model') label = `${label}<br/>on ${models.join(', ')}`;
   if (isDeterministic(el)) label = `■ ${label}`;
+  if (isUntrusted(el, toolsByServer)) label = `⚠ ${label}`;
   return q(label);
 }
 
@@ -5561,7 +5654,7 @@ const KEY_CONNECTOR = {
 };
 
 /** A "Key" subgraph showing one sample of each element kind used, and what each line means. */
-function keyLines(elements, usedConnectors, toolsByServer) {
+function keyLines(elements, usedConnectors, toolsByServer, usedContext) {
   const seen = new Set();
   const out = ['  subgraph amn_key["Key: AMN symbols used here"]', '    direction LR'];
   const classes = [];
@@ -5580,6 +5673,9 @@ function keyLines(elements, usedConnectors, toolsByServer) {
     ...(envs.some(outside) ? ['Box with 🔒 and dash-dot border: someone else\'s system'] : []),
     ...[...usedConnectors].map((k) => KEY_CONNECTOR[k]).filter(Boolean),
     ...(elements.some((e) => isDeterministic(e)) ? ['■ before a name: deterministic, code not a model'] : []),
+    ...(elements.some((e) => isUntrusted(e, toolsByServer)) ? ['⚠ before a name: untrusted text gets in here'] : []),
+    ...(elements.some((e) => e.loop && typeof e.loop === 'object') ? ['↻ under a name: repeats, up to the limit shown'] : []),
+    ...(usedContext ? ['full context / brief only: what the caller passes on'] : []),
     ...(elements.some((e) => effectiveKind(e) === 'tool' && !e.server) || toolsByServer.size
       ? ['Tool labels say who provides it: built-in (agent harness), MCP (local or remote), API, own code'] : []),
   ];
@@ -5670,6 +5766,7 @@ function toMermaid(model, options = {}) {
   let index = 0;
   /** @type {Set<string>} */
   const usedConnectors = new Set();
+  let usedContext = false;
   for (const c of connectors) {
     const from = alias.get(c.from) ?? c.from;
     const to = alias.get(c.to) ?? c.to;
@@ -5682,6 +5779,7 @@ function toMermaid(model, options = {}) {
     if (c.label) parts.push(c.label);
     if (c.count !== undefined) parts.push(`×${c.count}`);
     if (c.async) parts.push('async');
+    if (c.context) { parts.push(c.context === 'full' ? 'full context' : 'brief only'); usedContext = true; }
     const text = parts.length ? `|"${q(parts.join(' · '))}"|` : '';
     lines.push(`  ${mid(from)} ${arrow}${text} ${mid(to)}`);
     usedConnectors.add(k);
@@ -5704,7 +5802,7 @@ function toMermaid(model, options = {}) {
     else styles.push(`  linkStyle ${index} stroke-width:1px`);
     index++;
   }
-  if (options.legend !== false) lines.push(...keyLines(elements.filter((e) => visited.has(e.id)), usedConnectors, toolsByServer));
+  if (options.legend !== false) lines.push(...keyLines(elements.filter((e) => visited.has(e.id)), usedConnectors, toolsByServer, usedContext));
   lines.push(...styles, ...containerStyles);
   if (options.legend !== false) lines.push('  style amn_key fill:none,stroke:#999,stroke-dasharray:2 3');
 

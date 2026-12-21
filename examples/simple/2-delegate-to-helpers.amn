@@ -4,5 +4,5 @@ amn "A lead agent with two helpers"
   agent lead "Research lead" on big
   agent web "Web researcher", docs "Docs researcher" on fast
   start -> lead
-  lead =>[async] web, docs
+  lead =>[async, context=brief] web, docs
   lead -> end artifact "Report"

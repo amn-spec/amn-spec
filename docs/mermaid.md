@@ -25,12 +25,14 @@ Mermaid has fewer outlines than AMN, so the export keeps meaning through the clo
 | Gate | Trapezoid; the label says who decides (person, code check, model check) |
 | Hook | Inverted trapezoid, joined to its agent by a dotted line with a circle end labelled `hook` |
 | Deterministic element (hooks, code gates, `deterministic=true`) | `■` before the name |
+| Untrusted input (`untrusted=true`) | `⚠` before the name |
+| Loop | `↻` under the name, with its `max` and `budget` |
 | Model an element uses | `on <model>` under its name; models sit in a "Model layer" subgraph as parallelograms |
 | Start | Circle with the trigger written under the label |
 | End | Double circle with the outcome |
 | Environment | Subgraph with a thick border; `third-party` or `untrusted` ones get 🔒 and a dash-dot border |
 | Sequence, invoke | Solid arrow (invoke thinner) |
-| Delegate | Thick arrow; a delegate with no return is labelled `handoff` |
+| Delegate | Thick arrow; a delegate with no return is labelled `handoff`, and `context` adds `full context` or `brief only` |
 | Read, write | Dotted arrows (both heads for read-write) |
 
 Inferred elements are drawn faded. Every export ends with a **Key** subgraph that shows one sample of each symbol the diagram uses and explains its line styles; pass `legend: false` (API) to leave it out.
@@ -44,7 +46,7 @@ The support agent from [`conformance/valid/01-support-agent.amn`](../conformance
 title: Support agent
 ---
 flowchart LR
-  start(("Customer writes<br/>person"))
+  start(("⚠ Customer writes<br/>person"))
   subgraph host["Support platform · vendor-hosted"]
     support("Support agent<br/>on General")
     support_policy>"support-policy"]
@@ -80,7 +82,7 @@ flowchart LR
     amn_key_5{{"MCP server"}}
     amn_key_6[/"Gate: must pass to go on"\]
     amn_key_7((("End event")))
-    amn_key_lines["Box with thick border: where it runs<br/>Box with 🔒 and dash-dot border: someone else's system<br/>dotted: reads<br/>dotted both ways: reads and writes<br/>solid arrow: then<br/>thin arrow: calls<br/>Tool labels say who provides it: built-in (agent harness), MCP (local or remote), API, own code"]
+    amn_key_lines["Box with thick border: where it runs<br/>Box with 🔒 and dash-dot border: someone else's system<br/>dotted: reads<br/>dotted both ways: reads and writes<br/>solid arrow: then<br/>thin arrow: calls<br/>⚠ before a name: untrusted text gets in here<br/>Tool labels say who provides it: built-in (agent harness), MCP (local or remote), API, own code"]
     amn_key_0 ~~~ amn_key_1 ~~~ amn_key_2 ~~~ amn_key_3 ~~~ amn_key_4 ~~~ amn_key_5 ~~~ amn_key_6 ~~~ amn_key_7 ~~~ amn_key_lines
   end
   class amn_key_0 model

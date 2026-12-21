@@ -153,6 +153,10 @@ export const TYPE_GLYPHS = {
   store: { memory: 'bookmark', knowledge: 'magnifier' },
   tool: { code: 'terminal', computer: 'pointer' },
 };
+/** Kinds that can carry `untrusted: true`: the places text written by outsiders gets in. */
+export const UNTRUSTED_KINDS = new Set(['start', 'tool', 'mcp-server', 'store', 'external-system']);
+/** How much of its own context a caller passes to the agent it delegates to. */
+export const CONTEXT_MODES = ['full', 'brief'];
 export const MODEL_HOSTING = ['vendor-api', 'cloud-marketplace', 'local'];
 export const STEP_STATUSES = ['ok', 'error', 'retried', 'skipped'];
 

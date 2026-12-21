@@ -9,7 +9,7 @@ import {
   AMN_VERSION, ARROWS, CLAUSE_KEYWORDS, REF_CLAUSES, SIMPLE_KEYWORDS,
   KEYWORD_TO_KIND, ELEMENT_KINDS, START_TRIGGERS, TRIGGER_ALIASES,
   END_OUTCOMES, OUTCOME_ALIASES, ENV_KINDS, ENV_ALIASES, TRUST_LEVELS, SIDES,
-  CONTEXT_KINDS, coreKind, effectiveKind,
+  CONTEXT_KINDS, CONTEXT_MODES, coreKind, effectiveKind,
 } from './catalogue.js';
 
 /** A syntax error in AMN text, with a 1-based line and column. */
@@ -595,24 +595,13 @@ class Parser {
     let lastMade = [];
     while (this.is('arrow')) {
       const arrow = this.next();
-      /** @type {{ returns?: boolean, count?: number | string, async?: boolean }} */
+      /** @type {{ returns?: boolean, count?: number | string, async?: boolean, context?: string }} */
       const fan = {};
       if (arrow.value === '=>>') fan.returns = false;
       if (this.is('punct', '[')) {
         if (arrow.value !== '=>' && arrow.value !== '=>>') this.fail("a fan-out '[n]' only follows a delegate arrow '=>'");
         this.next();
-        const n = this.peek();
-        if (n.type === 'number' && /^\d+$/.test(n.value) && Number(n.value) >= 1) fan.count = Number(n.value);
-        else if (n.type === 'punct' && n.value === '*') fan.count = '*';
-        else if (!(n.type === 'word' && n.value === 'async')) this.fail(`expected a count (a whole number from 1, or *) or 'async' in the fan-out, found ${describe(n)}`);
-        if (n.type !== 'word') this.next();
-        if (n.type !== 'word' && this.is('punct', ',')) this.next();
-        if (this.is('word')) {
-          const m = this.next();
-          if (m.value !== 'async') this.fail(`unknown mode '${m.value}'; expected async`, m);
-          fan.async = true;
-        }
-        this.expect('punct', ']', "']' to close the fan-out");
+        this.parseDelegateOptions(fan);
       }
       if (this.is('nl') || this.is('eof') || this.is('label')) this.fail(`expected an element after '${arrow.value}'`);
       const right = this.parseNodeList().flatMap((n) => n.ids);
@@ -629,6 +618,36 @@ class Parser {
       const label = this.next().value;
       for (const c of lastMade) c.label = label;
     }
+  }
+
+  /**
+   * The rest of `[count, async, context=full|brief]`, after the `[`. Each part is optional, in that order.
+   * @param {{ count?: number | string, async?: boolean, context?: string }} fan
+   */
+  parseDelegateOptions(fan) {
+    const n = this.peek();
+    if (n.type === 'number' && /^\d+$/.test(n.value) && Number(n.value) >= 1) fan.count = Number(n.value);
+    else if (n.type === 'punct' && n.value === '*') fan.count = '*';
+    else if (n.type !== 'word') this.fail(`expected a count (a whole number from 1, or *), 'async' or 'context=' in '[…]', found ${describe(n)}`);
+    if (fan.count !== undefined) {
+      this.next();
+      if (this.is('punct', ',')) this.next();
+    }
+    if (this.is('word') && !this.is('punct', '=', 1)) {
+      const m = this.next();
+      if (m.value !== 'async') this.fail(`unknown mode '${m.value}'; expected async`, m);
+      fan.async = true;
+      if (this.is('punct', ',')) this.next();
+    }
+    if (this.is('word')) {
+      const k = this.next();
+      if (k.value !== 'context' || !this.is('punct', '=')) this.fail(`unknown option '${k.value}'; expected context=full or context=brief`, k);
+      this.next();
+      const v = this.expect('value', undefined, 'full or brief');
+      if (!CONTEXT_MODES.includes(v.value)) this.fail(`unknown context '${v.value}'; expected one of ${CONTEXT_MODES.join(', ')}`, v);
+      fan.context = v.value;
+    }
+    this.expect('punct', ']', "']' to close the fan-out");
   }
 
   // -- clauses --------------------------------------------------------------
@@ -838,8 +857,8 @@ function orderElementKeys(el) {
 
 /** @param {Record<string, any>} c */
 function orderConnectorKeys(c) {
-  const { from, to, kind, label, returns, count, async: isAsync, ...rest } = c;
-  return strip({ from, to, kind, label, returns, count, async: isAsync, ...rest });
+  const { from, to, kind, label, returns, count, async: isAsync, context, ...rest } = c;
+  return strip({ from, to, kind, label, returns, count, async: isAsync, context, ...rest });
 }
 
 /**

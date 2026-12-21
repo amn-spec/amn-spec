@@ -205,6 +205,11 @@ def lint(model: Any) -> List[Finding]:
             bad('"inferred" must be true or false', element=i)
         if "deterministic" in el and not isinstance(el["deterministic"], bool):
             bad('"deterministic" must be true or false', element=i)
+        if "untrusted" in el:
+            if not isinstance(el["untrusted"], bool):
+                bad('"untrusted" must be true or false', element=i)
+            if el.get("kind") in cat.ELEMENT_KINDS and el["kind"] not in cat.UNTRUSTED_KINDS:
+                bad('"untrusted" belongs on a start, tool, MCP server, store or external system', element=i)
         if "model" in el:
             m = el["model"]
             if not isinstance(m, str) and not (isinstance(m, list) and m and all(isinstance(x, str) for x in m)):
@@ -212,8 +217,11 @@ def lint(model: Any) -> List[Finding]:
         if "loop" in el:
             if not isinstance(el["loop"], dict):
                 bad('"loop" must be an object', element=i)
-            elif "max" in el["loop"] and not _is_number(el["loop"]["max"]):
-                bad('"loop.max" must be a number', element=i)
+            else:
+                if "max" in el["loop"] and not _is_number(el["loop"]["max"]):
+                    bad('"loop.max" must be a number', element=i)
+                if "budget" in el["loop"] and not isinstance(el["loop"]["budget"], str):
+                    bad('"loop.budget" must be text with its unit, such as "$5"', element=i)
         if "side" in el:
             check_enum(el, i, "side", cat.SIDES)
         k = el.get("kind")
@@ -327,8 +335,10 @@ def lint(model: Any) -> List[Finding]:
         for f in ("returns", "async", "inferred"):
             if f in c and not isinstance(c[f], bool):
                 bad(f'"{f}" must be true or false', connector=i)
-        if ("returns" in c or "count" in c or "async" in c) and c.get("kind") != "delegate":
-            bad('"returns", "count" and "async" belong on a delegate connector', connector=i)
+        if "context" in c and c["context"] not in cat.CONTEXT_MODES:
+            bad(f'"context": {_j(c["context"])} is not one of {", ".join(cat.CONTEXT_MODES)}', connector=i)
+        if ("returns" in c or "count" in c or "async" in c or "context" in c) and c.get("kind") != "delegate":
+            bad('"returns", "count", "async" and "context" belong on a delegate connector', connector=i)
     for i, s in enumerate(steps):
         if not isinstance(s, dict):
             bad("run step is not an object", step=i)
@@ -479,8 +489,8 @@ def lint(model: Any) -> List[Finding]:
                    f"{label(id_)} is plain code (a hook, a code gate or deterministic=true) but names a model",
                    element=at)
         loop = el.get("loop")
-        if isinstance(loop, dict) and "until" not in loop and "max" not in loop:
-            report("loop-limit", f'the loop on "{id_}" has no stop condition (until) or maximum (max)', element=at)
+        if isinstance(loop, dict) and not {"until", "max", "budget"} & loop.keys():
+            report("loop-limit", f'the loop on "{id_}" has no stop condition (until), maximum (max) or budget', element=at)
 
     out.sort(key=lambda x: x[0])
     return [f for _, f in out]

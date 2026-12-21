@@ -19,14 +19,14 @@
  */
 
 import {
-  KIND_TO_KEYWORD, KIND_TO_ARROW, ENV_KINDS, TRUST_LEVELS, SIDES, CONTEXT_KINDS,
+  KIND_TO_KEYWORD, KIND_TO_ARROW, ENV_KINDS, TRUST_LEVELS, SIDES, CONTEXT_KINDS, CONTEXT_MODES,
   START_TRIGGERS, END_OUTCOMES, ELEMENT_KINDS, effectiveKind,
   CLAUSE_KEYWORDS,
 } from './catalogue.js';
 
 const IDENT = /^[A-Za-z][A-Za-z0-9_-]*$/;
 const ELEMENT_ID = /^[A-Za-z][A-Za-z0-9_-]*(\.[A-Za-z][A-Za-z0-9_-]*)?$/;
-const BARE_VALUE = /^[A-Za-z0-9_.:/@+%-]+$/;
+const BARE_VALUE = /^[A-Za-z0-9_.:/@+%$-]+$/;
 const CLAUSE_KINDS = new Set(['read', 'write', 'read-write']);
 const CLAUSE_WORD = { read: 'reads', write: 'writes', 'read-write': 'readwrites' };
 
@@ -257,6 +257,7 @@ class Printer {
       const parts = [];
       if (c.count === '*' || (Number.isInteger(c.count) && c.count >= 1)) parts.push(String(c.count));
       if (c.async === true) parts.push('async');
+      if (CONTEXT_MODES.includes(c.context)) parts.push(`context=${c.context}`);
       if (parts.length) fan = `[${parts.join(', ')}]`;
     }
     const r = node(right);

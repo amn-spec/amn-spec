@@ -175,7 +175,8 @@ class Lexer:
             self._add(ATTR, value, line, col, key=key, quoted=True)
             return
         start = self.pos
-        while self._peek() and self._peek() not in _VALUE_STOP:
+        in_options = self._in_brackets()
+        while self._peek() and self._peek() not in _VALUE_STOP and not (in_options and self._peek() == "]"):
             self._advance()
         raw = self.text[start:self.pos]
         trailing = 0
@@ -187,6 +188,13 @@ class Lexer:
         self._add(ATTR, typed_value(raw), line, col, key=key)
         for i in range(trailing):
             self._add(PUNCT, ",", self.line, self.col - trailing + i)
+
+    def _in_brackets(self) -> bool:
+        """True between a delegate's ``[`` and its ``]``."""
+        for t in reversed(self.tokens):
+            if t.type == NEWLINE or (t.type == PUNCT and t.value in "[]"):
+                return t.value == "["
+        return False
 
     def _label(self, line: int, col: int) -> None:
         """Text after a standalone ':' runs to the end of the line (or a '#')."""

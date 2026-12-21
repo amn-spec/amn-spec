@@ -133,11 +133,19 @@
             },
             "max": {
               "type": "number"
+            },
+            "budget": {
+              "type": "string",
+              "description": "A spend limit with its unit, such as \"$5\" or \"200k tokens\""
             }
           }
         },
         "deterministic": {
           "type": "boolean"
+        },
+        "untrusted": {
+          "type": "boolean",
+          "description": "On a start, tool, MCP server, store or external system: text written by outsiders gets in here"
         },
         "x": {
           "type": "number"
@@ -501,6 +509,13 @@
         },
         "async": {
           "type": "boolean"
+        },
+        "context": {
+          "enum": [
+            "full",
+            "brief"
+          ],
+          "description": "On a delegate: how much of its own context the caller passes on"
         },
         "inferred": {
           "type": "boolean"

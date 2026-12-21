@@ -160,7 +160,7 @@ function symbolCards(table, il) {
     const icon = iconFor(name, pool);
     if (type === 'element') {
       const info = icon && catalogue.ELEMENT_KINDS[icon];
-      kw = info ? info.keyword : icon === 'loop' ? 'loop until=… max=…' : null;
+      kw = info ? info.keyword : icon === 'loop' ? 'loop until=… max=… budget=…' : icon === 'untrusted' ? 'untrusted=true' : null;
     } else if (type === 'trigger') {
       const t = icon && (catalogue.TRIGGER_ALIASES[icon] || icon);
       kw = t && catalogue.START_TRIGGERS.includes(t) ? `start ${t}` : null;

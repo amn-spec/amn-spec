@@ -37,8 +37,8 @@ start -> a -> end returned : done`);
 models { model a "A"; model b "B" }
 start api s1 "S"
 start api
-tool t "T" side=read provider=builtin
-agent ag "Agent" on a, b reads x-ctx, skill:sk writes artifact:out
+tool t "T" side=read provider=builtin untrusted=true
+agent ag "Agent" on a, b loop max=30 budget=$5 reads x-ctx, skill:sk writes artifact:out
 prompt x-ctx "Ctx" version="4"
 env third-party { agent sub "Sub" on b }
 env g "G" trust=untrusted { tool u "U" side=write provider=custom }
@@ -48,6 +48,8 @@ s1 -> ag
 ag =>[*, async] sub : "has ; semicolon"
 ag =>> sub
 ag =>[3] sub
+ag =>[context=brief] sub
+ag =>>[2, async, context=full] sub
 ag ~> t
 sub ..> x-ctx
 x-ctx ..> sub

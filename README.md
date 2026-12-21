@@ -7,7 +7,7 @@
 
 <p align="center">
   <a href="spec/amn-spec-v0.2.md"><img alt="Spec: v0.2 draft" src="https://img.shields.io/badge/spec-v0.2%20draft-b8f5d0?style=flat-square&labelColor=111111"></a>
-  <a href="icons/"><img alt="Icons: 42 SVG" src="https://img.shields.io/badge/icons-42%20SVG-b8f5d0?style=flat-square&labelColor=111111"></a>
+  <a href="icons/"><img alt="Icons: 43 SVG" src="https://img.shields.io/badge/icons-43%20SVG-b8f5d0?style=flat-square&labelColor=111111"></a>
   <a href="LICENSE-CC-BY-4.0.md"><img alt="Spec and icons: CC BY 4.0" src="https://img.shields.io/badge/spec%20%2B%20icons-CC%20BY%204.0-111111?style=flat-square"></a>
   <a href="LICENSE"><img alt="Code: MIT" src="https://img.shields.io/badge/code-MIT-111111?style=flat-square"></a>
   <a href="CONTRIBUTING.md"><img alt="RFCs welcome" src="https://img.shields.io/badge/RFCs-welcome-111111?style=flat-square"></a>
@@ -46,16 +46,16 @@ Agent systems are being built faster than anyone can describe them. Every design
 
 ## Start simple
 
-Five small diagrams, each with its AMN text. Every rendered diagram ends with a **key** that explains exactly the symbols it uses, so you can read one without learning the notation first.
+Seven small diagrams, each with its AMN text. The last two are templates for bigger jobs. Every rendered diagram ends with a **key** that explains exactly the symbols it uses, so you can read one without learning the notation first.
 
-**1. An agent with two tools.** A person asks, the agent calls a read-only search tool that is built into its harness and a send tool on a local MCP server, and returns an answer. Every tool says where it comes from, and the badge on the agent names its model.
+**1. An agent with two tools.** A person asks, the agent calls a read-only search tool that is built into its harness and a send tool on a local MCP server, and returns an answer. Every tool says where it comes from, and the badge on the agent names its model. The warning triangle on the search tool marks **untrusted input**: a web page can say anything, including instructions meant to mislead the agent.
 
 ```text
 amn "An agent with two tools"
   models { model main "General model" }
   start human "User asks" via chat
   agent helper "Helper agent" on main
-  tool search "Web search" side=read provider=builtin
+  tool search "Web search" side=read provider=builtin untrusted=true
   mcp mail "Email server" transport=stdio tools send(write)
   start -> helper
   helper ~> search
@@ -65,7 +65,7 @@ amn "An agent with two tools"
 
 <p align="center"><img alt="An agent with two tools, drawn in AMN, with its key" src="examples/simple/1-agent-with-tools.svg" width="80%"></p>
 
-**2. A lead agent with two helpers.** `=>` is a delegate: the lead hands each helper a task. `[async]` says the lead does not wait for them. The dashed borders mark agents that run because another agent delegated to them, and the two models show that the lead and the helpers run on different ones.
+**2. A lead agent with two helpers.** `=>` is a delegate: the lead hands each helper a task. `async` says the lead does not wait for them, and `context=brief` says each helper starts fresh with only the task it is given (`context=full` would pass on everything the lead has seen). The dashed borders mark agents that run because another agent delegated to them, and the two models show that the lead and the helpers run on different ones.
 
 ```text
 amn "A lead agent with two helpers"
@@ -74,18 +74,18 @@ amn "A lead agent with two helpers"
   agent lead "Research lead" on big
   agent web "Web researcher", docs "Docs researcher" on fast
   start -> lead
-  lead =>[async] web, docs
+  lead =>[async, context=brief] web, docs
   lead -> end artifact "Report"
 ```
 
 <p align="center"><img alt="A lead agent delegating to two helper agents, drawn in AMN, with its key" src="examples/simple/2-delegate-to-helpers.svg" width="70%"></p>
 
-**3. Ask a person before an irreversible action.** The refund tool calls a payments provider's API in someone else's system and cannot be undone, so a person approves first at a gate. The linter's `unguarded-write` warning fires if no gate (or blocking hook) comes before such a call, and the renderer marks the call.
+**3. Ask a person before an irreversible action.** The refund tool calls a payments provider's API in someone else's system and cannot be undone, so a person approves first at a gate. The request itself comes from outside, so its start is marked untrusted. The linter's `unguarded-write` warning fires if no gate (or blocking hook) comes before such a call, and the renderer marks the call.
 
 ```text
 amn "Ask a person before an irreversible action"
   models { model main "General model" }
-  start human "Customer asks for a refund" via chat
+  start human "Customer asks for a refund" via chat untrusted=true
   agent support "Support agent" on main
   gate ok "Team lead approves"
   env third-party {
@@ -101,14 +101,14 @@ amn "Ask a person before an irreversible action"
 
 <p align="center"><img alt="A support agent that needs a team lead's approval before an irreversible refund, drawn in AMN, with its key" src="examples/simple/3-approval-before-irreversible.svg" width="80%"></p>
 
-**4. Show where it runs.** Environments are containers. This nightly job runs in a throwaway sandbox with limited network access and opens a pull request.
+**4. Show where it runs.** Environments are containers. This nightly job runs in a throwaway sandbox with limited network access and opens a pull request. The loop badge shows when the agent has to stop: after 30 rounds or $5, whichever comes first.
 
 ```text
 amn "A coding agent in a sandbox"
   models { model main "Coding model" }
   start schedule "Every night"
   env sandbox box "Sandbox VM" egress=allowlist lifetime=ephemeral {
-    agent coder "Coding agent" on main reads prompt:policy
+    agent coder "Coding agent" on main loop until="tests pass" max=30 budget=$5 reads prompt:policy
     tool shell "Shell" type=code side=write provider=builtin
   }
   start -> coder
@@ -131,7 +131,7 @@ amn "A coding agent with a hook, and where its tools come from"
     hook nopush "Block force push" at coder event=pre-tool matcher="Bash(git push --force*)" effect=block
   }
   env third-party {
-    mcp tracker "Issue tracker" transport=http tools search_issues(read)
+    mcp tracker "Issue tracker" transport=http untrusted=true tools search_issues(read)
   }
   start -> coder
   coder ~> bash
@@ -142,9 +142,43 @@ amn "A coding agent with a hook, and where its tools come from"
 
 <p align="center"><img alt="A coding agent with a hook that blocks force pushes, a built-in Bash tool, a local Git MCP server and a remote issue tracker MCP server, drawn in AMN, with its key" src="examples/simple/5-hooks-and-tool-providers.svg" width="80%"></p>
 
+**6. Template: a team working from one shared list.** The lead writes tasks to a shared store and starts three workers. Each takes a task, does it, marks it done and takes the next, until none are left. Workers never message each other; the store is the one place to look.
+
+```text
+amn "A team working from one shared task list"
+  models { model big "Large model"; model fast "Fast model" }
+  start human "User sets a goal" via chat
+  store tasks "Task list" type=database scope=shared
+  agent lead "Team lead" on big writes tasks
+  agent worker "Worker" on fast loop until="no open tasks" max=30 budget=$5
+    readwrites tasks
+  start -> lead
+  lead =>[3, async, context=brief] worker
+  lead -> end artifact "Finished work"
+```
+
+<p align="center"><img alt="A team lead that writes tasks to a shared list and starts three workers that read and update it, drawn in AMN, with its key" src="examples/simple/6-team-on-a-shared-list.svg" width="80%"></p>
+
+**7. Template: a long job, one session at a time.** Some jobs outlast one context window. A setup session writes a plan and hands over for good. Every work session after that starts fresh, reads the plan and progress, does one piece and writes down where it got to.
+
+```text
+amn "A long job, one session at a time"
+  models { model main "Coding model" }
+  start human "Project brief" via cli
+  store notes "Plan and progress" type=files scope=project
+  agent setup "Setup session" on main writes notes
+  agent work "Work session" on main loop until="every task done" max=20 budget=$50
+    readwrites notes
+  start -> setup
+  setup =>>[context=brief] work
+  work -> end artifact "Finished project"
+```
+
+<p align="center"><img alt="A setup session that writes a plan to a store and hands over to repeated work sessions that read and update it, drawn in AMN, with its key" src="examples/simple/7-long-job-across-sessions.svg" width="80%"></p>
+
 ## See it in action
 
-A code review agent, drawn in AMN. Two triggers lead through a code gate that scans for injection and secrets to a review lead. The lead delegates to three reviewers inside a sandbox, a model call on a separate judge model scores their findings, and the verdict routes to one of three outcomes. The badge on each element names its model.
+A code review agent, drawn in AMN. Two triggers lead through a code gate that scans for injection and secrets to a review lead. The lead delegates to three reviewers inside a sandbox, a model call on a separate judge model scores their findings, and the verdict routes to one of three outcomes. The badge on each element names its model. The warning triangles show the two ways outsiders' text gets in: the pull request itself, and what the review lead reads from GitHub.
 
 <p align="center">
   <img alt="A code review agent in AMN: webhook and chat triggers, an injection scan, a review lead delegating to three reviewers in a sandbox, a judge model call, and a verdict routing to request changes, approve or escalate, with a model layer underneath" src="examples/rendered/08-code-review.svg" width="100%">
@@ -168,6 +202,8 @@ Three ways in (an app, an email and a broker's agent over A2A), a code gate that
 - **Containers tell you where it runs.** A sandbox, a developer's laptop and a vendor's cloud each look different, and someone else's system is dashed with a lock.
 - **The badge on each element tells you its model.** The model band along the bottom lists them all, so multi-model systems are visible at a glance.
 - **A solid square on the corner means plain code.** Hooks and code gates behave the same way every time.
+- **A warning triangle means outsiders can write there.** Follow the arrows from it to see which agents read that text and what they can do.
+- **The loop badge tells you when it stops.** It shows the most rounds an agent may take and the most it may spend.
 - **Everything works in greyscale.** Colour is optional and never carries meaning.
 
 ## The symbols
@@ -194,7 +230,7 @@ Line style carries the relation and the arrowhead carries direction, so connecto
   </picture>
 </p>
 
-**Delegate or handoff?** One connector, two arrowheads. `=>` means the caller gets a result back; `=>>` means control leaves for good (a handoff). Mixing them up is the most common mistake in agent diagrams.
+**Delegate or handoff?** One connector, two arrowheads. `=>` means the caller gets a result back; `=>>` means control leaves for good (a handoff). Mixing them up is the most common mistake in agent diagrams. Either can say what the next agent starts with: `=>[context=brief]` for only the task it is given, `=>[context=full]` for everything the caller has seen.
 
 ## Write it as text
 
@@ -203,7 +239,7 @@ Every AMN diagram has a canonical text form. It diffs cleanly in Git, fits in a 
 ```text
 amn "Support agent"
   models { model main "General model" }
-  start human "Customer writes" via chat
+  start human "Customer writes" via chat untrusted=true
   env vendor-hosted host "Support platform" {
     agent support "Support agent" on main
       reads prompt:support-policy
@@ -228,6 +264,8 @@ amn "Support agent"
 | `~>` | invoke | | `start <trigger>` | human, a2a, mcp, parent, schedule, event, api |
 | `..>` | read / write | | `end <outcome>` | returned, artifact, handoff, escalated, failed, silent |
 | `=>[3]` | fan out to three | | `gate … by=` | human (default), code, model |
+| `=>[context=brief]` | pass on only the task (or `full`) | | `untrusted=true` | outsiders' text gets in here |
+| `loop max=30 budget=$5` | repeat, up to these limits | | `reads`, `writes` | the stores and documents it uses |
 
 The text parses one-to-one into a **JSON model**, which is the source of truth. Layout positions are optional, so an agent can emit a model with no coordinates and let the renderer lay it out.
 
@@ -240,7 +278,7 @@ The text parses one-to-one into a **JSON model**, which is the source of truth. 
   "meta": { "title": "Support agent" },
   "elements": [
     { "id": "main", "kind": "model", "label": "General model" },
-    { "id": "start", "kind": "start", "label": "Customer writes", "trigger": "human", "channel": "chat" },
+    { "id": "start", "kind": "start", "label": "Customer writes", "trigger": "human", "channel": "chat", "untrusted": true },
     { "id": "host", "kind": "environment", "label": "Support platform", "env": "vendor-hosted" },
     { "id": "support", "kind": "agent", "label": "Support agent", "in": "host", "model": "main" },
     { "id": "support-policy", "kind": "prompt", "label": "support-policy", "in": "host" },
@@ -279,7 +317,7 @@ The linter has one error (`invalid`: the document is malformed) and eight named 
 - **`tool-provider`**: every tool says what provides it: built into the harness, an MCP server, an API, or your own code.
 - **`model-stated`**: everything that uses a model says which one.
 - **`deterministic-no-model`**: a hook, a code gate or anything marked deterministic does not call a model.
-- **`loop-limit`**: every loop has a stop condition or a maximum.
+- **`loop-limit`**: every loop has a stop condition, a maximum or a budget.
 
 See [the linter](spec/amn-spec-v0.2.md#the-linter) in the spec, and [`docs/model.md`](docs/model.md#6-linter-rules-precisely) for the exact checks.
 
@@ -346,7 +384,7 @@ AMN/
 ├── skills/
 │   └── document-my-process/   Working agent skill: draw your own setup or run as an interactive page
 ├── libraries/             draw.io, Excalidraw and Lucid symbol libraries
-├── icons/                 42 standalone SVG icons, one per element and marker
+├── icons/                 43 standalone SVG icons, one per element and marker
 ├── examples/              simple/ (the README examples) and rendered/ (every conformance fixture)
 ├── tools/                 Generators for icons, README images, libraries and skill assets
 ├── CONTRIBUTING.md        How to propose a new element or change (RFC process)
@@ -360,6 +398,7 @@ AMN/
 - [x] **Tooling**: text-syntax parser (JavaScript and Python), linter, renderer with auto-layout and a key, web viewer, Mermaid export
 - [x] **Skill and importer**: `document-my-process` as a working open skill, Open Agent Spec importer (`amn import oas`)
 - [x] **v0.2 draft**: the simplicity cut, 17 kinds, 4 connectors, one diagram, named lint rules
+- [x] **Agent patterns**: untrusted input, context passed on a delegate, loop limits, and two starter templates
 - [ ] **v0.5 community**: a Mermaid plugin so `amn` code blocks render natively, a gallery of real systems
 - [ ] **v1.0**: frozen core after feedback from at least three teams using AMN on real systems
 

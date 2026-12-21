@@ -617,6 +617,7 @@ class _Parser:
         return w
 
     def fanout(self) -> Dict[str, Any]:
+        """``[count, async, context=full|brief]``: each part is optional, in that order."""
         self.next()  # '['
         out: Dict[str, Any] = {}
         t = self.peek()
@@ -628,8 +629,9 @@ class _Parser:
         elif t.type == PUNCT and t.value == "*":
             self.next()
             out["count"] = "*"
-        elif not (t.type == WORD and t.value == "async"):
-            raise self.error(f"expected a count (a number or '*') or 'async' in '[…]', found {t.describe()}", t)
+        elif t.type not in (WORD, ATTR):
+            raise self.error(
+                f"expected a count (a number or '*'), 'async' or 'context=' in '[…]', found {t.describe()}", t)
         if out and self.is_punct(","):
             self.next()
         m = self.peek()
@@ -638,6 +640,16 @@ class _Parser:
                 raise self.error(f"unknown mode '{m.value}'; expected async", m)
             self.next()
             out["async"] = True
+            if self.is_punct(","):
+                self.next()
+        a = self.peek()
+        if a.type == ATTR:
+            if a.key != "context":
+                raise self.error(f"unknown option '{a.key}'; expected context=full or context=brief", a)
+            if a.value not in cat.CONTEXT_MODES:
+                raise self.error(f"unknown context '{a.value}'; expected one of {', '.join(cat.CONTEXT_MODES)}", a)
+            self.next()
+            out["context"] = a.value
         self.expect_punct("]", " to close the fan-out")
         return out
 

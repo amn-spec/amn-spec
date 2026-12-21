@@ -1,0 +1,16 @@
+{
+  "amn": "0.2",
+  "meta": { "title": "Markers in the wrong place or of the wrong type" },
+  "elements": [
+    { "id": "m", "kind": "model", "label": "Model" },
+    { "id": "start", "kind": "start", "trigger": "api", "untrusted": "yes" },
+    { "id": "a", "kind": "agent", "label": "Lead", "model": "m", "untrusted": true, "loop": { "budget": 5 } },
+    { "id": "b", "kind": "agent", "label": "Helper", "model": "m" },
+    { "id": "end-returned", "kind": "end", "outcome": "returned" }
+  ],
+  "connectors": [
+    { "from": "start", "to": "a", "kind": "sequence", "context": "full" },
+    { "from": "a", "to": "b", "kind": "delegate", "context": "some" },
+    { "from": "a", "to": "end-returned", "kind": "sequence" }
+  ]
+}

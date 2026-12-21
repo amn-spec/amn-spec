@@ -50,3 +50,11 @@ test('mermaid export carries a key of the symbols used', () => {
   assert.doesNotMatch(out, /"Hook"/);
   assert.doesNotMatch(toMermaid(parse('amn\n  agent a "A"\n'), { legend: false }), /amn_key/);
 });
+
+test('untrusted input, loop limits and context show in labels and the key', () => {
+  const out = toMermaid(parse('amn\n  start event mail "Mail" untrusted=true\n  agent a "A" loop max=30 budget=$5\n  agent b "B"\n  mail -> a\n  a =>[context=brief] b\n'));
+  assert.match(out, /⚠ Mail/);
+  assert.match(out, /↻ max 30, \$5/);
+  assert.match(out, /"brief only"/);
+  assert.match(out, /⚠ before a name/);
+});

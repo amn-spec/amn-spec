@@ -1,6 +1,6 @@
 amn "Agent called by another organisation over A2A"
   models { model main "General model" }
-  start a2a "Partner agent request" caller=partner protocol=a2a
+  start a2a "Partner agent request" caller=partner protocol=a2a untrusted=true
   env self-hosted svc "Bookings service" {
     gate check "Injection and policy check" by=model on main
     agent booker "Booking agent" on main

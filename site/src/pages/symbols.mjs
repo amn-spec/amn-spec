@@ -29,7 +29,8 @@ const FAMILIES = [
     ['gate-model', 'Gate: a model check', 'gate … by=model on <model>', 'A model judges whether the flow may go on.'],
     ['hook', 'Hook', 'hook … at <agent> event= effect=', 'Code the harness runs at a fixed point in an agent\'s life. It can block, change, add context, allow or log.'],
     ['deterministic', 'Deterministic mark', 'deterministic=true', 'A solid square on the corner: plain code, not a model.'],
-    ['loop', 'Loop', 'loop max= until=', 'The element repeats until a condition or a maximum.'],
+    ['loop', 'Loop', 'loop until= max= budget=', 'The element repeats until a condition or a limit. The badge shows the maximum number of rounds and the budget.'],
+    ['untrusted', 'Untrusted input mark', 'untrusted=true', 'A warning triangle: text written by outsiders gets in here, such as an inbound email or a web page.'],
   ]],
   ['environments', 'Environments', 'Box with a thick top edge: where it runs.', [
     ['env-developer-machine', 'Developer machine', 'env developer-machine', 'A developer\'s own computer.'],

@@ -5,9 +5,9 @@ amn "Insurance claim processing agent"
   }
   env self-hosted insurer "Insurer cloud, EU" region=eu {
     models { model fraud_model "Fraud model" hosting=local }
-    start human app "Claim filed" via app
-    start event mail "Claim email" source=inbox
-    start a2a broker "Broker agent" protocol=a2a caller=broker
+    start human app "Claim filed" via app untrusted=true
+    start event mail "Claim email" source=inbox untrusted=true
+    start a2a broker "Broker agent" protocol=a2a caller=broker untrusted=true
     gate pii "PII redaction" by=code
     agent orch "Claims orchestrator" on large loop max=5
       reads store:policy type=knowledge
@@ -27,7 +27,7 @@ amn "Insurance claim processing agent"
     tool pay "Payments API" side=irreversible provider=api system=psp
   }
   app, mail, broker -> pii -> orch
-  orch => reader, coverage, fraud
+  orch =>[context=brief] reader, coverage, fraud
   reader ~> extract
   coverage ~> classify
   fraud ~> classify

@@ -6,7 +6,7 @@
 // visual language, so it works in greyscale and in both themes.
 
 import {
-  f, glyph, rrect, hexa, doc, cyl, diamond, octa, slab, circleEvent, esc, textWidth, hookBox, detMark,
+  f, glyph, rrect, hexa, doc, cyl, diamond, octa, slab, circleEvent, esc, textWidth, hookBox, detMark, warnMark,
   KIND_GLYPH, START_GLYPH, END_GLYPH, ENV_GLYPH, FAMILY_CLASS,
 } from './glyphs.js';
 import { effectiveKind, familyOf, GATE_GLYPHS, TYPE_GLYPHS, gateBy } from '../catalogue.js';
@@ -47,7 +47,7 @@ const SAMPLE_W = 50, SAMPLE_H = 26, ITEM_H = 36, COL_GAP = 18, PAD = 16, TITLE_H
 export function legendItems(L) {
   const items = new Map();
   const add = (key, item) => { if (!items.has(key)) items.set(key, item); };
-  let hasDet = false;
+  let hasDet = false, hasUntrusted = false, hasLimits = false, hasContext = false;
   let hasBadge = false, hasLoop = false, hasLock = false, hasInferred = false, hasGates = false, hasCard = false;
   for (const n of Object.values(L.nodes)) {
     const el = n.el;
@@ -56,6 +56,8 @@ export function legendItems(L) {
     if (el.inferred) hasInferred = true;
     if (n.m && n.m.badge) hasBadge = true;
     if (n.m && n.m.loop) hasLoop = true;
+    if (n.m && n.m.loopText) hasLimits = true;
+    if (n.m && n.m.untrusted) hasUntrusted = true;
     if (n.m && n.m.lock) hasLock = true;
     if (n.m && n.m.det) hasDet = true;
     if (kind === 'start') {
@@ -89,13 +91,16 @@ export function legendItems(L) {
     used.add(e.kind);
     if (e.gates && e.gates.length) hasGates = true;
     if (e.card != null) hasCard = true;
+    if (e.context) hasContext = true;
     if (e.connector && e.connector.inferred) hasInferred = true;
   }
   for (const k of CONNECTOR_ORDER) if (used.has(k)) add(`conn:${k}`, { group: 9, rank: CONNECTOR_ORDER.indexOf(k), conn: k, label: CONNECTOR_NAME[k] });
   if (hasGates) add('mark:gate', { group: 10, rank: 0, mark: 'gate', label: 'Risky call with no gate' });
   if (hasCard) add('mark:card', { group: 10, rank: 1, mark: 'card', label: 'How many run' });
+  if (hasContext) add('mark:context', { group: 10, rank: 1.5, mark: 'context', label: 'Context the caller passes on' });
+  if (hasUntrusted) add('mark:untrusted', { group: 10, rank: 0.5, mark: 'untrusted', label: 'Untrusted text gets in here' });
   if (hasBadge) add('mark:badge', { group: 10, rank: 2, mark: 'badge', label: 'Model it uses' });
-  if (hasLoop) add('mark:loop', { group: 10, rank: 3, mark: 'loop', label: 'Repeats in a loop' });
+  if (hasLoop) add('mark:loop', { group: 10, rank: 3, mark: hasLimits ? 'limits' : 'loop', label: hasLimits ? 'Repeats, up to a limit' : 'Repeats in a loop' });
   if (hasLock) add('mark:lock', { group: 10, rank: 4, mark: 'lock', label: 'Needs credentials' });
   if (hasDet) add('mark:det', { group: 10, rank: 6, mark: 'det', label: 'Deterministic: code, not a model' });
   if (hasInferred) add('mark:inferred', { group: 10, rank: 5, mark: 'inferred', label: 'Inferred, not observed' });
@@ -181,6 +186,14 @@ function sampleMark(mark, x, y) {
         `<text x="${f(cx)}" y="${f(cy + 3.5)}" text-anchor="middle" class="bl">Model</text>`;
     case 'loop':
       return `<circle cx="${f(cx)}" cy="${f(cy)}" r="10" class="paper" stroke="currentColor" stroke-width="1.4"/>` + glyph('loop', cx, cy, 12, 1.5);
+    case 'limits':
+      return `<rect x="${f(cx - 23)}" y="${f(cy - 10)}" width="46" height="20" rx="10" class="paper" stroke="currentColor" stroke-width="1.4"/>` +
+        glyph('loop', cx - 12, cy, 11, 1.5) + `<text x="${f(cx - 3)}" y="${f(cy + 3.8)}" class="lim">max</text>`;
+    case 'untrusted':
+      return warnMark(cx, cy, 22);
+    case 'context':
+      return `<path d="M${f(x + 2)} ${f(cy)}H${f(x + SAMPLE_W - 2)}" stroke="currentColor" stroke-width="1.7"/>` +
+        `<rect x="${f(cx - 15)}" y="${f(cy - 8)}" width="30" height="16" class="paper"/><text x="${f(cx)}" y="${f(cy + 4)}" text-anchor="middle" class="el i">brief</text>`;
     case 'lock':
       return `<circle cx="${f(cx)}" cy="${f(cy)}" r="10" class="paper" stroke="currentColor" stroke-width="1.4"/>` + glyph('lock', cx, cy + 0.5, 11, 1.4);
     case 'det':
