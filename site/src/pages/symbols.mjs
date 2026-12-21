@@ -28,7 +28,7 @@ const FAMILIES = [
     ['gate-code', 'Gate: a code check', 'gate … by=code', 'A plain-code check, such as a secret scan.'],
     ['gate-model', 'Gate: a model check', 'gate … by=model on <model>', 'A model judges whether the flow may go on.'],
     ['hook', 'Hook', 'hook … at <agent> event= effect=', 'Code the harness runs at a fixed point. It can block, change, add context, allow or log.'],
-    ['deterministic', 'Deterministic mark', 'deterministic=true', 'Plain code, not a model.'],
+    ['deterministic', 'Deterministic mark', 'deterministic=true', 'Plain code, not a model. On a box: a script runs the steps inside.'],
     ['loop', 'Loop', 'loop until= max= budget=', 'Repeats until a condition or a limit. The badge shows the most rounds and the budget.'],
     ['untrusted', 'Untrusted input mark', 'untrusted=true', 'Outsiders\' text gets in here, such as an email or a web page.'],
   ]],
