@@ -7,7 +7,7 @@
 
 <p align="center">
   <a href="spec/amn-spec-v0.2.md"><img alt="Spec: v0.2 draft" src="https://img.shields.io/badge/spec-v0.2%20draft-b8f5d0?style=flat-square&labelColor=111111"></a>
-  <a href="icons/"><img alt="Icons: 43 SVG" src="https://img.shields.io/badge/icons-43%20SVG-b8f5d0?style=flat-square&labelColor=111111"></a>
+  <a href="icons/"><img alt="Icons: 44 SVG" src="https://img.shields.io/badge/icons-44%20SVG-b8f5d0?style=flat-square&labelColor=111111"></a>
   <a href="LICENSE-CC-BY-4.0.md"><img alt="Spec and icons: CC BY 4.0" src="https://img.shields.io/badge/spec%20%2B%20icons-CC%20BY%204.0-111111?style=flat-square"></a>
   <a href="LICENSE"><img alt="Code: MIT" src="https://img.shields.io/badge/code-MIT-111111?style=flat-square"></a>
   <a href="CONTRIBUTING.md"><img alt="RFCs welcome" src="https://img.shields.io/badge/RFCs-welcome-111111?style=flat-square"></a>
@@ -132,11 +132,11 @@ Three hooks protect `.env` files, format edits and stop it finishing while tests
   <img alt="Claude Code on a developer laptop, drawn in AMN: a slash command starts it, it reads CLAUDE.md, a skill and its memory, delegates to an Explore subagent and a code reviewer subagent, has three hooks, and needs the developer's approval for its plan and for opening a pull request through the GitHub MCP server" src="examples/rendered/15-claude-code.svg" width="100%">
 </p>
 
-More full-size systems: [code review agent](examples/rendered/08-code-review.svg), [insurance claims agent](examples/rendered/09-insurance-claims.svg), and the [full gallery](https://amn-three.vercel.app/examples/).
+More full-size systems: [code review agent](examples/rendered/08-code-review.svg), [insurance claims agent](examples/rendered/09-insurance-claims.svg), [Agentforce missing-order agent](examples/rendered/16-agentforce-support.svg), and the [full gallery](https://amn-three.vercel.app/examples/).
 
 ## The symbols
 
-AMN has **17 kinds of element in seven families**, plus start and end markers. The outline names the family and the glyph inside names the kind. Colour never carries meaning, so everything works in greyscale.
+AMN has **18 kinds of element in seven families**, plus start and end markers. The outline names the family and the glyph inside names the kind. Colour never carries meaning, so everything works in greyscale.
 
 <p align="center">
   <picture>
@@ -237,7 +237,7 @@ amn page support.json -o support.html
 | [`conformance/`](conformance/) | Fixtures every implementation must match |
 | [`packages/`](packages/) | [JavaScript](packages/js/) (with renderer and viewer) and [Python](packages/python/) (with Open Agent Spec importer) |
 | [`skills/`](skills/document-my-process/) | The `document-my-process` skill |
-| [`libraries/`](libraries/), [`icons/`](icons/) | Editor libraries and 43 SVG icons |
+| [`libraries/`](libraries/), [`icons/`](icons/) | Editor libraries and 44 SVG icons |
 | [`examples/`](examples/) | The diagrams on this page and every rendered fixture |
 | [`site/`](site/) | The website |
 | [`tools/`](tools/) | Generators: `generator/build.py` for icons, `generator/readme_assets.py` for the images here, `libraries/` for the editor libraries |

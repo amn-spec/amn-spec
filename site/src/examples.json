@@ -15,6 +15,7 @@
   "code-review": "Reviewers in a sandbox, a code gate, MCP tools and several models.",
   "insurance-claims": "A code gate, a person's approval with a timeout, and an escalation path.",
   "deployment": "A local coding agent calling a reviewer hosted by a vendor, with models running in different places.",
+  "agentforce-support": "An Agentforce agent handles a missing order: its own tools for order data, an MCP server for shipping, and every model call through the Einstein Trust Layer.",
   "claude-code": "Claude Code fixing a GitHub issue, with subagents, hooks, and a developer who approves the plan and the pull request.",
   "untrusted-context-limits": "Where outsiders' text gets in, what context each helper is given, and the limits on every loop.",
   "build-session": "One working session, drawn by the agent itself with the document-my-process skill.",

@@ -15,7 +15,7 @@ const KIND_NAME = {
   agent: 'Agent', human: 'Human', 'external-system': 'External system',
   tool: 'Tool', 'mcp-server': 'MCP server', 'model-call': 'Model call', prompt: 'Prompt', skill: 'Skill',
   store: 'Store: memory or data', artifact: 'Artifact', decision: 'Decision',
-  hook: 'Hook: script at a lifecycle point', model: 'Model',
+  hook: 'Hook: script at a lifecycle point', gateway: 'Gateway in front of a model', model: 'Model',
 };
 const TYPE_NAME = {
   store: { memory: "Store: the agent's own memory", knowledge: 'Store: knowledge base it searches' },
@@ -88,7 +88,7 @@ export function legendItems(L) {
   }
   const used = new Set();
   for (const e of L.edges) {
-    used.add(e.kind);
+    used.add(e.kind === 'runs-on' ? 'invoke' : e.kind);
     if (e.gates && e.gates.length) hasGates = true;
     if (e.card != null) hasCard = true;
     if (e.context) hasContext = true;
@@ -146,7 +146,7 @@ function sampleShape(item, x, y) {
       }
       return diamond(cx - 13, y, 26, 26, fc, 1.5);
     case 'model':
-      return slab(x + 2, y + 4, w - 4, h - 8, 'f-model', 1.5);
+      return slab(x + 2, y + 4, w - 4, h - 8, 'f-model', 1.5) + (kind === 'gateway' ? glyph(g, cx, cy, 11, 1.4) : '');
     default:
       return rrect(x + 2, y + 2, w - 4, h - 4, fc, 1.5, 7);
   }

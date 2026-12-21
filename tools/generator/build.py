@@ -124,7 +124,7 @@ CR_STEPS = [("Two ways in", "A GitHub event or a maintainer typing /review. Both
             ("One lead, three reviewers", "The review lead reads its prompt and checklist skill, keeps repo conventions in a project store through its memory tool, fetches the diff through the third-party GitHub MCP server, then delegates to three agents. They are dashed because something delegates to them."),
             ("Each reviewer has one tool", "Security searches advisories, correctness runs the tests, style runs a linter. Every tool says what it does (reads) and what provides it."),
             ("An independent judge", "A model call on a different vendor's model dedupes and scores the findings. The decision ends one of three ways: request changes, approve, or hand to a maintainer."),
-            ("Models without the lines", "Each element names its model in a green badge, and the model band lists them. There are no lines to the models.")]
+            ("Models without the lines", "Each element names its model in a green badge, and the model band lists them. There are no lines to the models, except through a gateway.")]
 IC_STEPS = [("Three channels, one intake", "A policyholder in the app, an inbound email and a broker's agent over A2A all start the same flow. A code gate redacts PII before anything reaches the orchestrator."),
             ("Data goes through tools", "The orchestrator searches the policy store and updates the claim history by calling two tools."),
             ("Three specialists", "A document reader extracts fields with a vision model call, a coverage check looks up the policy admin API, and a fraud screen calls a local classifier."),

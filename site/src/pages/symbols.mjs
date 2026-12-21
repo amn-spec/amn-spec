@@ -41,6 +41,7 @@ const FAMILIES = [
     ['env-third-party', 'Someone else\'s system', 'env third-party', 'A place you do not run and cannot see into.'],
   ]],
   ['models', 'Models', 'Slab: the model an element uses.', [
+    ['gateway', 'Gateway', 'gateway … (model … gateway=)', 'Stands in front of models, such as a trust layer or an LLM proxy.'],
     ['model', 'Model', 'models { model … }', 'Declared once. Elements name it with on, shown as a badge.'],
   ]],
 ];

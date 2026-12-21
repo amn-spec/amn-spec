@@ -189,6 +189,7 @@ function subLabel(el, kind, tools) {
     case 'start': return el.channel ? `via ${el.channel}` : str(el.caller) || str(el.source) || '';
     case 'decision': return str(el.condition);
     case 'gate': return [GATE_WORD[gateBy(el)], str(el.approver), el.timeout ? `timeout ${el.timeout}` : ''].filter(Boolean).join(' · ');
+    case 'gateway': return 'model gateway';
     case 'model': return [str(el.provider), str(el.hosting) || str(el.modelId)].filter(Boolean).join(' · ');
     default: return '';
   }
@@ -417,9 +418,32 @@ function buildGraph(model, vf) {
   }
   // who uses each model, for placing models under their users
   const modelUsers = new Map();
+  const uses = (m, id) => {
+    if (!modelUsers.has(m)) modelUsers.set(m, []);
+    if (!modelUsers.get(m).includes(id)) modelUsers.get(m).push(id);
+  };
+  // A model reached through a gateway is the one case with lines to the models:
+  // from each user to the gateway, and from the gateway to the model.
+  const gatewayOf = (m) => {
+    const g = byId.has(m) ? byId.get(m).gateway : null;
+    return nodes.has(m) && nodes.has(g) && kind.get(g) === 'gateway' ? g : null;
+  };
+  const viaGateway = (from, to) => {
+    if (linked(from, to)) return;
+    synth += 1;
+    edges.push({ idx: -synth, c: { kind: 'invoke', from, to, synthetic: true }, kind: 'runs-on', from, to, label: '', synthetic: true });
+  };
   for (const e of els) {
     if (!nodes.has(e.id)) continue;
-    for (const m of modelsOf(e)) { if (!modelUsers.has(m)) modelUsers.set(m, []); modelUsers.get(m).push(e.id); }
+    for (const m of modelsOf(e)) {
+      uses(m, e.id);
+      const g = gatewayOf(m);
+      if (g) { uses(g, e.id); viaGateway(e.id, g); }
+    }
+  }
+  for (const m of nodes.keys()) {
+    const g = gatewayOf(m);
+    if (g) viaGateway(g, m);
   }
   // several calls along the same line (one agent, two tools of one MCP server) share one label
   const sameLine = new Map();
@@ -1386,6 +1410,9 @@ export function layout(model, opts = {}) {
       const stub = Math.max(0, a.fp.y + a.fp.h - p1.y) + 12;
       const r = astar({ start: { x: p1.x, y: p1.y, dir: 'd' }, end: { x: tb.x, y: tb.y, dir: 'd' }, startStub: stub, endStub: 12,
         obstacles, borders, occupied: occ, group: groupOf(e), bounds, extraXs: [p1.x], shareDiscount: 0.7 });
+      // keep off the ports the satellite lines use, and do not start outside one and cross it
+      const clash = (u) => Math.abs(u - f) < 0.11 || (f < u && u < 0.5) || (f > u && u > 0.5);
+      if (r && ((used.get(a.id) || {}).d || []).some(clash)) r.cost += 80;
       if (r && (!best || r.cost < best.cost - 0.5)) best = { ...r, f };
       if (!a.m.inside) break;
     }

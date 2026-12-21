@@ -13,7 +13,7 @@ The six facts are the things a reviewer needs and an ordinary flowchart leaves o
 5. **What each tool does and who provides it**: read, write or irreversible; built into the harness, an MCP server, an outside API or your own code.
 6. **Where something must say yes, and what is plain code**: gates (a person, a check or a model approves) and hooks (code the harness runs).
 
-> **What changed from v0.1.** An adversarial review found v0.1 too heavy. v0.2 keeps the six facts and cuts everything else: 36 element kinds became 17, nine connectors became four, five views became one diagram (plus a run mode), and fourteen numbered rules became one error and nine named warnings. The [model reference](../docs/model.md#removed-kinds) lists every removed kind and what to write instead; the parsers say the same in their error messages.
+> **What changed from v0.1.** An adversarial review found v0.1 too heavy. v0.2 keeps the six facts and cuts everything else: 36 element kinds became 17 (18 since the gateway was added), nine connectors became four, five views became one diagram (plus a run mode), and fourteen numbered rules became one error and nine named warnings. The [model reference](../docs/model.md#removed-kinds) lists every removed kind and what to write instead; the parsers say the same in their error messages.
 
 ## Why AMN
 
@@ -23,7 +23,7 @@ AMN is deliberately small. If a diagram would read the same in plain boxes and a
 
 | Layer | What it is |
 | --- | --- |
-| **Notation** | 17 kinds of element, 4 connectors, readable in greyscale and sketchable by hand. Every diagram carries a key |
+| **Notation** | 18 kinds of element, 4 connectors, readable in greyscale and sketchable by hand. Every diagram carries a key |
 | **Model** | A JSON format and a text syntax, defined precisely in [`docs/model.md`](../docs/model.md) |
 | **Tooling** | Parser, linter, renderer and viewer (JavaScript and Python), icons, editor libraries, and the `document-my-process` skill that lets an agent draw its own run |
 
@@ -49,7 +49,7 @@ Seven families. The outline names the family; the glyph inside names the kind.
 | **Control**: order of work | diamond, octagon, notched block | `decision` (diamond), `gate` (octagon), `hook` (notched block) |
 | **Events**: start and end | circle | `start <trigger>` (thin), `end <outcome>` (thick) |
 | **Environments**: where it runs | box with a thick top edge | `env <kind>`; `env third-party` is dashed with a lock |
-| **Models** | slab | `model`, declared in a `models { }` block |
+| **Models** | slab | `model`, declared in a `models { }` block, and `gateway`, a checkpoint in front of models (see [Models](#models)) |
 
 Three markers add a fact to a symbol:
 
@@ -145,7 +145,19 @@ agent lead "Lead" on large
 agent cheap "Helper" on fast, large   # fast first, large as fallback
 ```
 
-The renderer puts the model's name in a badge on the element and lists the models in a band along the bottom. There are no lines to the models.
+The renderer puts the model's name in a badge on the element and lists the models in a band along the bottom. There are no lines to the models, except through a gateway.
+
+**Gateways.** Many companies let agents reach models only through a gateway: a trust layer or an LLM proxy that applies policy, checks and logging to every call. Declare the `gateway` where it runs, and name it on each model behind it:
+
+```amn
+models { model gpt "GPT model" gateway=trust }
+env vendor-hosted org "Salesforce org" {
+  agent service "Service agent" on gpt
+  gateway trust "Einstein Trust Layer"
+}
+```
+
+The agent still names its model. The renderer draws a line from the agent to the gateway and from the gateway to the model, so a reviewer can see which agents go through it and which do not.
 
 ## Connectors
 
@@ -350,7 +362,7 @@ step        := "step" id [arrow id] [string] attr*
 ref         := [keyword ":"] id
 attr        := key "=" (number | string | word | "true" | "false")
 keyword     := "agent" | "human" | "system" | "tool" | "mcp" | "modelcall" | "prompt" | "skill"
-             | "store" | "artifact" | "decision" | "gate" | "hook" | "start" trigger
+             | "store" | "artifact" | "decision" | "gate" | "hook" | "gateway" | "start" trigger
 ```
 
 `start <trigger> [id] ["Label"] [via <channel>]` declares a start event; `end <outcome> ["Label"]` is written inside a flow statement. [`docs/model.md`](../docs/model.md) gives the exact mapping from text to JSON.
@@ -414,6 +426,7 @@ Spec and icons under CC BY 4.0, code under MIT. Semantic versions: v0.x may brea
 | Delegate | Passing a task to another agent; by default the caller waits for the result |
 | Deterministic | Plain code, not a model: the same input always gives the same result |
 | Environment | Where something runs; `third-party` means a place you do not control |
+| Gateway | A checkpoint, such as a trust layer or LLM proxy, that agents reach their models through |
 | Gate | A point where a person, a code check or a model must say yes |
 | Handoff | A delegate with no return: control passes for good |
 | Hook | Code the agent harness runs at a fixed point in an agent's life |

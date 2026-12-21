@@ -40,6 +40,7 @@ export const ELEMENT_KINDS = {
   start: { family: 'event', keyword: 'start' },
   end: { family: 'event', keyword: 'end' },
   environment: { family: 'environment', keyword: 'env', container: true },
+  gateway: { family: 'model', keyword: 'gateway' },
   model: { family: 'model', keyword: 'model' },
 };
 
@@ -61,7 +62,7 @@ export const KIND_TO_KEYWORD = Object.fromEntries(
  * <clauses…>` form (not containers, events or models).
  */
 export const SIMPLE_KEYWORDS = Object.entries(ELEMENT_KINDS)
-  .filter(([, info]) => !info.container && info.family !== 'event' && info.family !== 'model')
+  .filter(([, info]) => !info.container && info.family !== 'event' && info.keyword !== 'model')
   .map(([, info]) => info.keyword);
 
 // ---------------------------------------------------------------------------
@@ -75,7 +76,7 @@ export const CONTEXT_KINDS = new Set(['prompt', 'skill', 'store', 'artifact']);
 export const CONTAINER_KINDS = new Set(['environment']);
 export const CONTROL_KINDS = new Set(['decision', 'gate', 'hook']);
 export const EVENT_KINDS = new Set(['start', 'end']);
-export const MODEL_KINDS = new Set(['model']);
+export const MODEL_KINDS = new Set(['gateway', 'model']);
 /** Flow kinds: events, actors, decisions and gates (plus anything a sequence touches). */
 export const FLOW_KINDS = new Set([...EVENT_KINDS, ...ACTOR_KINDS, 'decision', 'gate']);
 
@@ -256,6 +257,7 @@ const KIND_GLYPHS = {
   artifact: 'lines',
   decision: null,
   hook: 'hook',
+  gateway: 'passage',
   model: null,
 };
 

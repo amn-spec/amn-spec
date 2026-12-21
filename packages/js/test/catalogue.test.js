@@ -8,7 +8,7 @@ test('every kind has a family and a keyword that maps back', () => {
     assert.ok(families.has(info.family), kind);
     assert.equal(catalogue.KEYWORD_TO_KIND[info.keyword], kind);
   }
-  assert.equal(catalogue.CORE_KINDS.length, 17);
+  assert.equal(catalogue.CORE_KINDS.length, 18);
   assert.equal(catalogue.AMN_VERSION, '0.2');
 });
 
@@ -39,7 +39,7 @@ test('glyphFor', () => {
     [{ kind: 'model-call' }, 'chip'], [{ kind: 'prompt' }, 'slash'], [{ kind: 'store' }, null],
     [{ kind: 'artifact' }, 'lines'], [{ kind: 'decision' }, null], [{ kind: 'hook' }, 'hook'],
     [{ kind: 'gate' }, 'person'], [{ kind: 'gate', by: 'code' }, 'shield'], [{ kind: 'gate', by: 'model' }, 'spark'],
-    [{ kind: 'model' }, null],
+    [{ kind: 'model' }, null], [{ kind: 'gateway' }, 'passage'],
     [{ kind: 'environment', env: 'developer-machine' }, 'laptop'], [{ kind: 'environment', env: 'sandbox' }, 'sandbox'],
     [{ kind: 'environment', env: 'vendor-hosted' }, 'cloud'], [{ kind: 'environment', env: 'self-hosted' }, 'server'],
     [{ kind: 'environment', env: 'client-device' }, 'window'], [{ kind: 'environment', env: 'client' }, 'window'],

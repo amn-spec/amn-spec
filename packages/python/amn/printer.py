@@ -389,7 +389,7 @@ class _Printer:
             self.stack.append(id_)
             return i + 1, j
 
-        if kind in cat.MODEL_KINDS:
+        if kind == "model":
             attrs, lost = self.attrs(el, skip, explicit_in)
             self.emitted.add(id_)
             clauses, j = self.take_clauses(el, j)

@@ -15,7 +15,7 @@ Thanks for helping shape AMN. The notation is a v0.2 draft, so feedback from peo
 
 ## Proposing a new element or change
 
-Changes to the catalogue go through a lightweight RFC, so the notation stays small and every symbol earns its place. v0.2 cut AMN from 36 kinds to 17; a kind comes back only when plain boxes and arrows cannot say what it says.
+Changes to the catalogue go through a lightweight RFC, so the notation stays small and every symbol earns its place. v0.2 cut AMN from 36 kinds to 17, and has added one since (`gateway`); a kind comes back only when plain boxes and arrows cannot say what it says.
 
 1. **Open an issue** with the *RFC: new element or change* template.
 2. **Include three things:**

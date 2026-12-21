@@ -293,6 +293,14 @@ def lint(model: Any) -> List[Finding]:
         for f in ("in", "server", "attachedTo", "system"):
             if f in el and not known(el[f]):
                 bad(f'"{f}": "{el[f]}" names no element', element=i)
+        if "gateway" in el:
+            g = el["gateway"]
+            if el.get("kind") != "model":
+                bad('"gateway" belongs on a model', element=i)
+            elif not known(g):
+                bad(f'"gateway": "{g}" names no element', element=i)
+            elif kind(g) != "gateway":
+                bad(f'"gateway": "{g}" is not a gateway', element=i)
         for m in cat.models_of(el):
             if m not in by_id:
                 bad(f'"model": "{m}" names no element', element=i)

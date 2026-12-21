@@ -182,7 +182,7 @@ const KEY_NAME = {
   agent: 'Agent', human: 'Human', 'external-system': 'External system',
   tool: 'Tool', 'mcp-server': 'MCP server', 'model-call': 'Model call', prompt: 'Prompt', skill: 'Skill',
   store: 'Store', artifact: 'Artifact', decision: 'Decision', gate: 'Gate: must pass to go on',
-  hook: '■ Hook: script at a lifecycle point', start: 'Start event', end: 'End event', model: 'Model',
+  hook: '■ Hook: script at a lifecycle point', start: 'Start event', end: 'End event', gateway: 'Gateway in front of a model', model: 'Model',
 };
 const KEY_CONNECTOR = {
   sequence: 'solid arrow: then', delegate: 'thick arrow: delegate, waits for result', handoff: 'thick arrow labelled handoff: control leaves',
@@ -324,13 +324,23 @@ export function toMermaid(model, options = {}) {
     else if (c.kind === 'invoke') styles.push(`  linkStyle ${index} stroke-width:1px`);
     index++;
   }
-  // Lines the model implies: hooks to what they attach to, tools and MCP servers to their system.
+  // Lines the model implies: hooks to what they attach to, tools and MCP servers
+  // to their system, and each user of a model behind a gateway to the gateway, then on to the model.
+  /** @type {Array<[string, string, string]>} */
+  const implied = [];
+  const gatewayOf = (/** @type {string} */ m) => {
+    const g = byId.get(m)?.gateway;
+    return effectiveKind(byId.get(g)) === 'gateway' ? g : null;
+  };
   for (const el of elements) {
     const kind = effectiveKind(el);
-    let from = null, to = null, k = null;
-    if (kind === 'hook' && byId.has(el.attachedTo)) { from = alias.get(el.attachedTo) ?? el.attachedTo; to = el.id; k = 'attach'; }
-    else if ((kind === 'tool' || kind === 'mcp-server') && byId.has(el.system)) { from = el.id; to = el.system; k = 'invoke'; }
-    if (!k || hidden.has(from) || hidden.has(to) || !visited.has(from) || !visited.has(to)) continue;
+    if (kind === 'hook' && byId.has(el.attachedTo)) implied.push([alias.get(el.attachedTo) ?? el.attachedTo, el.id, 'attach']);
+    else if ((kind === 'tool' || kind === 'mcp-server') && byId.has(el.system)) implied.push([el.id, el.system, 'invoke']);
+    else if (kind === 'model' && gatewayOf(el.id)) implied.push([gatewayOf(el.id), el.id, 'invoke']);
+    for (const g of new Set(modelsOf(el).map(gatewayOf))) if (g) implied.push([el.id, g, 'invoke']);
+  }
+  for (const [from, to, k] of implied) {
+    if (hidden.has(from) || hidden.has(to) || !visited.has(from) || !visited.has(to)) continue;
     if (connectors.some((c) => (c.from === from && c.to === to) || (c.from === to && c.to === from))) continue;
     const [arrow, prefix, dash] = EDGE[k];
     lines.push(`  ${mid(from)} ${arrow}${prefix ? `|"${prefix}"|` : ''} ${mid(to)}`);

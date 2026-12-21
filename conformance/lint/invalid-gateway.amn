@@ -1,0 +1,12 @@
+amn "Gateway used wrongly"
+  models {
+    model a "Good" gateway=proxy
+    model b "Missing" gateway=nowhere
+    model c "Not a gateway" gateway=helper
+  }
+  gateway proxy "LLM proxy"
+  start human "Ask" via chat
+  agent helper "Helper" on a gateway=proxy
+  start -> helper
+  helper ~> proxy
+  helper -> end returned

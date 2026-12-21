@@ -183,6 +183,11 @@ export function lint(model) {
     if (el.server !== undefined && byId.has(el.server) && kind(el.server) !== 'mcp-server') {
       bad(`"server": "${el.server}" is not an MCP server`, { element: i });
     }
+    if (el.gateway !== undefined) {
+      if (el.kind !== 'model') bad('"gateway" belongs on a model', { element: i });
+      else if (typeof el.gateway !== 'string' || !byId.has(el.gateway)) bad(`"gateway": "${el.gateway}" names no element`, { element: i });
+      else if (kind(el.gateway) !== 'gateway') bad(`"gateway": "${el.gateway}" is not a gateway`, { element: i });
+    }
     if (el.kind === 'hook' && el.attachedTo !== undefined && byId.has(el.attachedTo) && kind(el.attachedTo) !== 'agent') {
       bad(`hook "${el.id}" is attached to ${label(el.attachedTo)}; hooks attach to an agent`, { element: i });
     }
