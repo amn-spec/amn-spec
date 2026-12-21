@@ -40,7 +40,7 @@ Every element has `id` (unique; a letter, then letters, digits, `-` or `_`, with
 | `badge` | Short text for the top-right badge (by default the name of the model in `model`) |
 | `loop` | `{ "until": "…", "max": n, "budget": "$5" }`: the element repeats. `max` is a number of rounds; `budget` is text with its unit (`"$5"`, `"200k tokens"`). Renderers write `max` and `budget` on the loop badge |
 | `side` | `read`, `write` or `irreversible`: what a call does to the world |
-| `deterministic` | `true` when the element is plain code, not a model: the same input always gives the same result. Drawn as a solid square on the top-left corner. Implied for `hook` and for a gate with `by: "code"` |
+| `deterministic` | `true` when the element is plain code, not a model: the same input always gives the same result. Drawn as a solid square on the top-left corner. Implied for `hook` and for a gate with `by: "code"`. On an `environment`, plain code such as a script runs the steps inside it, in the order of the arrows; the agents inside still use their models |
 | `untrusted` | `true` where text written by outsiders gets in: an inbound email, a web page, a file someone uploaded. Only on `start`, `tool`, `mcp-server`, `store` and `external-system`. Drawn as a warning triangle. An MCP server also carries the mark when one of its tools has it. This is not the same as an environment's `trust`, which says who owns a place |
 | `inferred` | `true` when the author (usually an agent) guessed the element rather than observed it. Viewers draw it faded |
 | `x`, `y`, `w`, `h` | Optional layout hints. Renderers may ignore them |

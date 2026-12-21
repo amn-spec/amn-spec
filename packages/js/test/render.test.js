@@ -291,3 +291,12 @@ test('a gateway sits between the users of a model and the model', () => {
   assert.match(svg, /Gateway in front of a model/);
   assert.equal(layout(parse(text(''))).edges.some((e) => e.kind === 'runs-on'), false);
 });
+
+test('a box marked deterministic carries the square and its own key line', () => {
+  const box = (attrs) => render(parse(`amn\n  models { model m "M" }\n  start api "Go"\n  env self-hosted d "Driver"${attrs} {\n    agent a "A" on m\n  }\n  start -> a -> end returned\n`));
+  const marked = box(' deterministic=true');
+  checkXml(marked);
+  assert.equal((marked.match(/class="amn-det"/g) || []).length, 2, 'the box and its key sample');
+  assert.match(marked, /Code runs the steps inside/);
+  assert.doesNotMatch(box(''), /amn-det"|Code runs the steps inside/);
+});

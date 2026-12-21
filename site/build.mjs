@@ -38,7 +38,7 @@ const EXAMPLE_SOURCES = [
 ];
 
 /** Fixtures big enough to be whole systems, in display order; the rest are patterns. */
-const SYSTEMS = ['claude-code', 'code-review', 'insurance-claims', 'agentforce-support'];
+const SYSTEMS = ['claude-code', 'sdk-pipeline', 'code-review', 'insurance-claims', 'agentforce-support'];
 
 const BLURBS = JSON.parse(fs.readFileSync(path.join(SRC, 'examples.json'), 'utf8'));
 

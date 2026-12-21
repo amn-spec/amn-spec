@@ -50,6 +50,8 @@ A hook is a script your harness runs at a fixed point (session start, before or 
 
 Hooks are not steps in the flow: give them no connectors. Other checks that the flow must pass are `gate`s: `by: code` for plain code (a regex filter, a schema validator), `by: model` for a model judge, and no `by` for a person's approval. Never give a hook or a code gate a `model`.
 
+If a script starts you and other agents in a fixed order, draw the script as the `environment` around you with `deterministic: true`. It means plain code runs the steps inside, in the order of the arrows.
+
 ## 5. Context
 
 What shaped your answer: a `prompt` (by name only, never pasted), `store`s you read or wrote (`type=memory` for your own notes and instruction files, `type=knowledge` for shared documents you search, `database`, `files`; `scope`: turn, session, user, project or shared), `skill`s you loaded.

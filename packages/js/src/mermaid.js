@@ -175,7 +175,7 @@ const outside = (el) => el.trust === 'third-party' || el.trust === 'untrusted';
 function containerTitle(el) {
   const name = el.label ?? el.id;
   const kind = el.env ?? (outside(el) ? '' : 'environment');
-  return `${outside(el) ? '🔒 ' : ''}${name}${kind && kind !== name ? ` · ${kind}` : ''}`;
+  return `${isDeterministic(el) ? '■ ' : ''}${outside(el) ? '🔒 ' : ''}${name}${kind && kind !== name ? ` · ${kind}` : ''}`;
 }
 
 const KEY_NAME = {
@@ -209,7 +209,8 @@ function keyLines(elements, usedConnectors, toolsByServer, usedContext) {
     ...(envs.some((e) => !outside(e)) ? ['Box with thick border: where it runs'] : []),
     ...(envs.some(outside) ? ['Box with 🔒 and dash-dot border: someone else\'s system'] : []),
     ...[...usedConnectors].map((k) => KEY_CONNECTOR[k]).filter(Boolean),
-    ...(elements.some((e) => isDeterministic(e)) ? ['■ before a name: deterministic, code not a model'] : []),
+    ...(envs.some((e) => isDeterministic(e)) ? ['■ on a box: plain code runs the steps inside'] : []),
+    ...(elements.some((e) => isDeterministic(e) && !envs.includes(e)) ? ['■ before a name: deterministic, code not a model'] : []),
     ...(elements.some((e) => isUntrusted(e, toolsByServer)) ? ['⚠ before a name: untrusted text gets in here'] : []),
     ...(elements.some((e) => e.loop && typeof e.loop === 'object') ? ['↻ under a name: repeats, up to the limit shown'] : []),
     ...(usedContext ? ['full context / brief only: what the caller passes on'] : []),

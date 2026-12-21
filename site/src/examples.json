@@ -17,6 +17,7 @@
   "deployment": "A local coding agent calling a reviewer hosted by a vendor, with models running in different places.",
   "agentforce-support": "An Agentforce agent handles a missing order: its own tools for order data, an MCP server for shipping, and every model call through the Einstein Trust Layer.",
   "claude-code": "Claude Code fixing a GitHub issue, with subagents, hooks, and a developer who approves the plan and the pull request.",
+  "sdk-pipeline": "Six Claude SDK agents run in order by a Python script, with a code check before the last one.",
   "untrusted-context-limits": "Where outsiders' text gets in, what context each helper is given, and the limits on every loop.",
   "build-session": "One working session, drawn by the agent itself with the document-my-process skill.",
   "hooks-and-tool-providers": "A hook that blocks force pushes, and the three places a tool can come from.",

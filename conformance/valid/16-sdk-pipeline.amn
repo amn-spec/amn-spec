@@ -1,0 +1,28 @@
+amn "Six Claude SDK agents run in order by a Python driver"
+  models {
+    model opus "Claude Opus"
+    model sonnet "Claude Sonnet"
+  }
+  start human "Runs the script" via cli
+  env self-hosted driver "Python driver: run_pipeline.py" deterministic=true {
+    agent plan "1 Plan" on opus
+    agent research "2 Research" on sonnet
+    agent analyse "3 Analyse" on opus
+    agent draft "4 Draft" on opus
+    agent check "5 Fact-check" on sonnet
+    gate ok "All claims sourced?" by=code
+    agent edit "6 Edit" on opus
+    tool web "WebSearch" side=read provider=builtin untrusted=true
+    tool fetch "WebFetch" side=read provider=builtin untrusted=true
+  }
+  start -> plan : topic
+  plan -> research : plan
+  research -> analyse : sources
+  analyse -> draft : findings
+  draft -> check : draft
+  check -> ok
+  ok -> edit : yes
+  ok -> end failed "Stops the run" : no
+  research ~> web
+  check ~> fetch
+  edit -> end artifact "Report"

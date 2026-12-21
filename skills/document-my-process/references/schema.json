@@ -142,7 +142,8 @@
           }
         },
         "deterministic": {
-          "type": "boolean"
+          "type": "boolean",
+          "description": "Plain code, not a model. On an environment: plain code runs the steps inside, in arrow order"
         },
         "untrusted": {
           "type": "boolean",

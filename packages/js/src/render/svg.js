@@ -272,6 +272,8 @@ function drawContainer(c) {
   s += `<path d="M${f(x)} ${f(y)}V${f(y - 24)}Q${f(x)} ${f(y - 28)} ${f(x + 4)} ${f(y - 28)}H${f(x + tabw - 4)}Q${f(x + tabw)} ${f(y - 28)} ${f(x + tabw)} ${f(y - 24)}V${f(y)}" class="paper" stroke="currentColor" stroke-width="1.6"/>` +
     glyph(g, x + 16, y - 14, 15, 1.6) + `<text x="${f(x + 30)}" y="${f(y - 9.5)}" class="nl b">${esc(c.label)}</text>`;
   if (outside && ENV_GLYPH[c.el.env]) s += glyph('lock', x + tabw - 14, y - 14, 12, 1.5);
+  // plain code runs the steps inside: the same corner square, on the tab
+  if (c.el && c.el.deterministic === true) s += detMark(x + 1, y - 27);
   if (c.sub) s += `<text x="${f(x + 12)}" y="${f(y + 24)}" class="nl s">${esc(c.sub)}</text>`;
   return s;
 }

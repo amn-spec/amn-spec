@@ -70,3 +70,10 @@ test('a model gateway is linked to the users of the model and to the model', () 
   assert.match(out, /^ {2}a --> g$/m);
   assert.match(out, /^ {2}g --> m$/m);
 });
+
+test('a box marked deterministic shows the square on its title and in the key', () => {
+  const out = toMermaid(parse('amn\n  env self-hosted d "Driver" deterministic=true {\n    agent a "A"\n  }\n'));
+  assert.match(out, /■ Driver/);
+  assert.match(out, /■ on a box: plain code runs the steps inside/);
+  assert.doesNotMatch(out, /■ before a name/);
+});
