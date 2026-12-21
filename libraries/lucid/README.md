@@ -1,6 +1,6 @@
 # AMN shapes for Lucid
 
-All 49 AMN symbols as SVG files ready to import into a custom shape library in Lucidchart or Lucidspark.
+All 51 AMN symbols as SVG files ready to import into a custom shape library in Lucidchart or Lucidspark.
 
 ## Import
 

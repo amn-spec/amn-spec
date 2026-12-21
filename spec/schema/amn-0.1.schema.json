@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/joebaldwin95/AMN/spec/schema/amn-0.1.schema.json",
   "title": "AMN document (Agent Modelling Notation) v0.1",
-  "description": "Structural schema for an AMN JSON model. Semantic rules W2 to W12 are checked by the linter, not by this schema. See docs/model.md.",
+  "description": "Structural schema for an AMN JSON model. Semantic rules W2 to W14 are checked by the linter, not by this schema. See docs/model.md.",
   "type": "object",
   "required": [
     "amn",
@@ -152,6 +152,7 @@
                 "guardrail",
                 "approval",
                 "evaluator",
+                "hook",
                 "trust-boundary",
                 "group",
                 "start",
@@ -216,6 +217,10 @@
         },
         "extends": {
           "type": "string"
+        },
+        "deterministic": {
+          "type": "boolean",
+          "description": "True when the element is plain code, not a model: same input, same result. Always implied for hooks."
         }
       },
       "allOf": [
@@ -441,6 +446,83 @@
             "required": [
               "extends"
             ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "hook"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "required": [
+              "attachedTo"
+            ],
+            "properties": {
+              "attachedTo": {
+                "$ref": "#/$defs/elementId"
+              },
+              "event": {
+                "enum": [
+                  "session-start",
+                  "user-prompt",
+                  "pre-tool",
+                  "post-tool",
+                  "pre-response",
+                  "stop",
+                  "subagent-stop",
+                  "pre-compact",
+                  "notification"
+                ]
+              },
+              "matcher": {
+                "type": "string"
+              },
+              "effect": {
+                "enum": [
+                  "block",
+                  "modify",
+                  "inject",
+                  "allow",
+                  "log"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "tool"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "properties": {
+              "provider": {
+                "enum": [
+                  "builtin",
+                  "mcp",
+                  "api",
+                  "custom"
+                ]
+              },
+              "system": {
+                "$ref": "#/$defs/elementId"
+              },
+              "server": {
+                "$ref": "#/$defs/elementId"
+              }
+            }
           }
         }
       ]

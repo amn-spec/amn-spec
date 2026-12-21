@@ -1,7 +1,7 @@
 // Draw a laid-out AMN model as a standalone SVG string.
 
 import {
-  f, glyph, rrect, hexa, doc, cyl, diamond, octa, slab, circleEvent, esc, textWidth,
+  f, glyph, rrect, hexa, doc, cyl, diamond, octa, slab, circleEvent, esc, textWidth, hookBox, detMark,
   KIND_GLYPH, START_GLYPH, END_GLYPH, ENV_GLYPH, FAMILY_CLASS,
 } from './glyphs.js';
 import { drawLegend } from './legend.js';
@@ -47,6 +47,7 @@ const STY = {
   message: ['1.5', '7 4', 'open', null],
   produces: ['1.7', '0.1 4', 'fill', null],
   'runs-on': ['1.4', '12 6', 'bar', null],
+  attach: ['1.4', '2 3', 'sq', null],
 };
 
 function defs(P) {
@@ -59,6 +60,7 @@ function defs(P) {
     m('dopen', 15, 14, '<path d="M1 1L9 5L1 9M6 1L14 5L6 9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>') +
     m('dot', 10, 5, '<circle cx="5" cy="5" r="3.4" class="paper" stroke="currentColor" stroke-width="1.6"/>') +
     m('bar', 10, 5, '<path d="M5 0V10" stroke="currentColor" stroke-width="3"/>') +
+    m('sq', 9, 7, '<rect x="1" y="1.5" width="7" height="7" fill="currentColor"/>') +
     '</defs>';
 }
 
@@ -221,6 +223,10 @@ function drawNode(n) {
       s += diamond(x, y, w, h, fc, 1.8, dash);
       if (kind !== 'decision') s += glyph(KIND_GLYPH[kind], cx, cy, 17, kind === 'parallel' ? 2.4 : 1.9);
       break;
+    case 'hook':
+      s += hookBox(x, y, w, h, fc, 1.8, dash) + glyph(KIND_GLYPH.hook, x + 24, cy, 16);
+      tx = x + m.tx;
+      break;
     case 'oct':
       s += octa(x, y, w, h, fc, 1.8, dash) + glyph(KIND_GLYPH[kind], cx, cy, 18);
       break;
@@ -260,6 +266,10 @@ function drawNode(n) {
   }
   if (m.lock) {
     s += `<circle cx="${f(x + 2)}" cy="${f(y + 2)}" r="10" class="paper" stroke="currentColor" stroke-width="1.4"/>` + glyph('lock', x + 2, y + 2.5, 11, 1.4);
+  }
+  if (m.det) {
+    // on shapes without corners, put the mark at the top-left of the bounding box
+    s += m.lock ? detMark(x + 2, y + h - 2) : detMark(x + (m.shape === 'oct' || m.shape === 'dia' ? 4 : 1), y + (m.shape === 'oct' || m.shape === 'dia' ? 4 : 1));
   }
   return s;
 }
@@ -335,6 +345,11 @@ export function toSVG(L, model, opts = {}) {
     out.push(`<g class="${cls}"${attrList({ 'data-id': c.virtual ? null : c.id, 'data-kind': c.kind, 'data-virtual': c.virtual ? 'true' : null })}>${drawContainer(c)}</g>`);
   }
   for (const e of L.edges) {
+    if (e.connector && e.connector.synthetic) {
+      // implied by the model (hook attachment, API tool to its system): not a connector, so no index
+      out.push(`<g class="amn-implied" data-kind="${esc(e.kind)}" data-from="${esc(e.from)}" data-to="${esc(e.to)}">${drawEdge(P, e)}</g>`);
+      continue;
+    }
     out.push(`<g class="amn-conn" data-index="${e.connectorIndex}" data-kind="${esc(e.kind)}" data-from="${esc(e.connector.from)}" data-to="${esc(e.connector.to)}">${drawEdge(P, e)}</g>`);
   }
   const nodes = Object.values(L.nodes).sort((a, b) => (a.kind === 'error') - (b.kind === 'error'));
@@ -343,6 +358,7 @@ export function toSVG(L, model, opts = {}) {
     out.push(`<g class="${cls}" data-id="${esc(n.id)}" data-kind="${esc(n.el.kind)}" data-family="${esc(n.family)}">${drawNode(n)}</g>`);
   }
   for (const e of L.edges) {
+    if (e.connector && e.connector.synthetic) continue;
     const t = drawEdgeText(e);
     if (t) out.push(`<g class="amn-conn-label" data-index="${e.connectorIndex}">${t}</g>`);
   }

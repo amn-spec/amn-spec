@@ -457,6 +457,10 @@ class _Printer:
                 head.append(id_)
         else:
             head.append(id_)
+            at = el.get("attachedTo")
+            if kind == "hook" and isinstance(at, str) and _is_element_id(at):
+                tail.append(f"at {at}")
+                skip.add("attachedTo")
 
         if kind == "start" and isinstance(el.get("channel"), str):
             ch = el["channel"]

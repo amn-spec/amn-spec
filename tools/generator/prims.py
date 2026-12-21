@@ -35,6 +35,7 @@ GLYPHS = {
     "frame": '<path d="M-4 -8H-7.5V8H-4M4 -8H7.5V8H4"/><circle class="gf" cx="-2.5" cy="0" r="1.2"/><circle class="gf" cx="0" cy="0" r="1.2"/><circle class="gf" cx="2.5" cy="0" r="1.2"/>',
     "plus": '<path d="M0 -6.5V6.5M-6.5 0H6.5"/>',
     "check": '<path d="M-6 0L-2 4.5L6 -4.5"/>',
+    "hook": '<circle cx="2.5" cy="-6" r="2"/><path d="M2.5 -4V2.5A4.5 4.5 0 0 1 -6.5 2.5V-1.5M-6.5 -1.5L-4 1"/>',
     "shield": '<path d="M0 -8L7 -5.2V-.5C7 4 4 6.8 0 8C-4 6.8 -7 4 -7 -.5V-5.2Z"/>',
     "loop": '<path d="M6.4 -1.5A6.6 6.6 0 1 0 5.8 3.6"/><path d="M7.2 -6.4L6.4 -1.5L1.8 -2.9"/>',
     "lock": '<rect x="-5.5" y="-1" width="11" height="8.5" rx="1.6"/><path d="M-3.2 -1V-3.8A3.2 3.2 0 0 1 3.2 -3.8V-1"/>',
@@ -176,6 +177,8 @@ ICONS = [
     ("parallel", "control", "Parallel", "plus", "Fan-out to branches that run at once, and the join that waits", "join rule (all, first, quorum)"),
     ("loop", "control", "Loop", "loop", "Badge on an actor or group: repeat until a condition or limit", "until, max iterations"),
     ("guardrail", "control", "Guardrail", "shield", "A check that can block or rewrite input or output", "type (policy, schema, PII, injection)"),
+    ("hook", "control", "Hook", "hook", "Deterministic code that runs at a fixed point in an agent's lifecycle (session start, before or after a tool call, before a reply) and can block, change or add context", "attached to, event, matcher, effect (block, modify, inject, allow, log)"),
+    ("deterministic", "control", "Deterministic mark", "none", "Solid square on an element's top-left corner: it is plain code, not a model, so it gives the same result every time", "deterministic=true (always on for hooks)"),
     ("approval", "control", "Approval", "person", "A human-in-the-loop gate; flow pauses until a person decides", "approver, timeout, default"),
     ("evaluator", "control", "Evaluator", "check", "A model or rule that scores output and routes on the score", "criteria, threshold"),
     # boundaries
@@ -259,6 +262,12 @@ def icon_body(iid, fam, g):
             return octa(4, 4, 40, 40, c) + glyph(g, 24, 24, 16)
         if iid == "loop":
             return glyph(g, 24, 24, 30, 2.4)
+        if iid == "hook":
+            return (f'<polygon points="{p((4,10),(44,10),(44,38),(4,38),(4,30),(10,24),(4,18))}" {_a(c, 2)}/>'
+                    + glyph(g, 25, 24, 16) + '<rect x="1" y="7" width="8" height="8" class="gf"/>')
+        if iid == "deterministic":
+            return (f'<rect x="8" y="12" width="34" height="26" rx="2" {_a(c, 2)}/>'
+                    '<rect x="3" y="7" width="11" height="11" class="gf"/>')
         if iid == "parallel":
             return diamond(3, 3, 42, 42, c) + glyph(g, 24, 24, 16, 2.6)
         return diamond(3, 3, 42, 42, c) + glyph(g, 24, 24, 15)

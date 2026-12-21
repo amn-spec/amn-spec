@@ -6,7 +6,7 @@
 // visual language, so it works in greyscale and in both themes.
 
 import {
-  f, glyph, rrect, hexa, doc, cyl, diamond, octa, slab, circleEvent, esc, textWidth,
+  f, glyph, rrect, hexa, doc, cyl, diamond, octa, slab, circleEvent, esc, textWidth, hookBox, detMark,
   KIND_GLYPH, START_GLYPH, END_GLYPH, ENV_GLYPH, FAMILY_CLASS,
 } from './glyphs.js';
 import { effectiveKind, familyOf } from '../catalogue.js';
@@ -16,7 +16,7 @@ const KIND_NAME = {
   tool: 'Tool', 'mcp-server': 'MCP server', skill: 'Skill', 'code-execution': 'Code execution', retrieval: 'Retrieval',
   'model-call': 'Model call', 'system-prompt': 'System prompt', 'few-shot': 'Few-shot examples', memory: 'Memory',
   'knowledge-source': 'Knowledge source', artifact: 'Artifact', decision: 'Decision', parallel: 'Parallel split / join',
-  guardrail: 'Guardrail', approval: 'Human approval', evaluator: 'Evaluator', model: 'Model', 'model-router': 'Model router',
+  guardrail: 'Guardrail', hook: 'Hook: script at a lifecycle point', approval: 'Human approval', evaluator: 'Evaluator', model: 'Model', 'model-router': 'Model router',
 };
 const TRIGGER_NAME = {
   human: 'a person', a2a: 'another agent (A2A)', mcp: 'an MCP or tool call', parent: 'a parent agent', schedule: 'a schedule',
@@ -34,8 +34,14 @@ const CONNECTOR_NAME = {
   sequence: 'Sequence: then', delegate: 'Delegate: waits for result', handoff: 'Handoff: control leaves',
   return: 'Return: result comes back', invoke: 'Invoke: calls', read: 'Read: loads context', write: 'Write: saves state',
   'read-write': 'Read and write', message: 'Message: asynchronous', produces: 'Produces', 'runs-on': 'Runs on a model',
+  attach: 'Hook attached to',
 };
-const CONNECTOR_ORDER = ['sequence', 'delegate', 'handoff', 'return', 'invoke', 'read', 'write', 'read-write', 'message', 'produces', 'runs-on'];
+const CONNECTOR_ORDER = ['sequence', 'delegate', 'handoff', 'return', 'invoke', 'read', 'write', 'read-write', 'message', 'produces', 'runs-on', 'attach'];
+const PROVIDER_NAME = {
+  builtin: 'Tool built into the agent harness', mcp: 'Tool served by an MCP server', api: 'Tool that calls an outside API',
+  custom: 'Tool written as your own code',
+};
+const PROVIDER_ORDER = ['builtin', 'mcp', 'api', 'custom'];
 const FAMILY_ORDER = ['event', 'actor', 'capability', 'context', 'control', 'model'];
 
 const SAMPLE_W = 50, SAMPLE_H = 26, ITEM_H = 36, COL_GAP = 18, PAD = 16, TITLE_H = 30;
@@ -44,6 +50,8 @@ const SAMPLE_W = 50, SAMPLE_H = 26, ITEM_H = 36, COL_GAP = 18, PAD = 16, TITLE_H
 export function legendItems(L) {
   const items = new Map();
   const add = (key, item) => { if (!items.has(key)) items.set(key, item); };
+  let hasDet = false;
+  const providers = new Set(), transports = new Set();
   let hasBadge = false, hasLoop = false, hasLock = false, hasInferred = false, hasGates = false, hasCard = false;
   for (const n of Object.values(L.nodes)) {
     const el = n.el;
@@ -53,6 +61,9 @@ export function legendItems(L) {
     if (n.m && n.m.badge) hasBadge = true;
     if (n.m && n.m.loop) hasLoop = true;
     if (n.m && n.m.lock) hasLock = true;
+    if (n.m && n.m.det) hasDet = true;
+    if (kind === 'tool' && el.provider) providers.add(el.provider);
+    if (kind === 'mcp-server') { providers.add('mcp'); const t = String(el.transport || '').toLowerCase(); if (t) transports.add(t === 'stdio' ? 'local' : 'remote'); }
     if (kind === 'start' || kind === 'intermediate') {
       const t = el.trigger || (kind === 'start' ? '' : 'timer');
       const head = kind === 'start' ? 'Start' : 'Wait';
@@ -91,6 +102,12 @@ export function legendItems(L) {
   if (hasBadge) add('mark:badge', { group: 10, rank: 2, mark: 'badge', label: 'Model it runs on' });
   if (hasLoop) add('mark:loop', { group: 10, rank: 3, mark: 'loop', label: 'Repeats in a loop' });
   if (hasLock) add('mark:lock', { group: 10, rank: 4, mark: 'lock', label: 'Needs credentials' });
+  if (hasDet) add('mark:det', { group: 10, rank: 6, mark: 'det', label: 'Deterministic: code, not a model' });
+  for (const p of PROVIDER_ORDER) {
+    if (providers.has(p)) add(`prov:${p}`, { group: 11, rank: PROVIDER_ORDER.indexOf(p), mark: 'prov', text: p === 'builtin' ? 'built-in' : p === 'custom' ? 'own code' : p.toUpperCase(), label: PROVIDER_NAME[p] });
+  }
+  if (transports.has('local')) add('prov:local', { group: 11, rank: 5, mark: 'prov', text: 'local', label: 'MCP server on this machine (stdio)' });
+  if (transports.has('remote')) add('prov:remote', { group: 11, rank: 6, mark: 'prov', text: 'remote', label: 'MCP server over the network (HTTP)' });
   if (hasInferred) add('mark:inferred', { group: 10, rank: 5, mark: 'inferred', label: 'Inferred, not observed' });
   return [...items.values()].sort((a, b) => a.group - b.group || a.rank - b.rank);
 }
@@ -99,6 +116,7 @@ function sampleShape(item, x, y) {
   const w = SAMPLE_W, h = SAMPLE_H, cx = x + w / 2, cy = y + h / 2;
   const kind = item.kind;
   if (item.conn) return sampleConnector(item.conn, x, cy);
+  if (item.mark === 'prov') return `<text x="${f(cx)}" y="${f(cy + 4)}" text-anchor="middle" class="el s">${esc(item.text)}</text>`;
   if (item.mark) return sampleMark(item.mark, x, y);
   if (kind === 'start' || kind === 'intermediate' || kind === 'end') {
     const g = kind === 'end' ? (END_GLYPH[item.el.outcome] || 'none') : (START_GLYPH[item.el.trigger] || (kind === 'start' ? 'none' : 'clock'));
@@ -143,6 +161,7 @@ function sampleShape(item, x, y) {
       return (kind === 'few-shot' ? doc(x + 10, y + 1, w - 18, h - 5, fc, 1.1) : '') +
         doc(x + 7, y + 3, w - 18, h - 5, fc, 1.5, kind === 'artifact') + glyph(g || 'lines', cx - 2, cy, 10, 1.4);
     case 'control':
+      if (kind === 'hook') return hookBox(x + 2, y + 3, w - 4, h - 6, fc, 1.5) + glyph(g || 'hook', x + 14, cy, 11, 1.4) + detMark(x + 3, y + 4, 7);
       if (kind === 'guardrail' || kind === 'approval') return octa(cx - 13, y, 26, 26, fc, 1.5) + glyph(g, cx, cy, 12, 1.5);
       return diamond(cx - 13, y, 26, 26, fc, 1.5) + (kind === 'decision' ? '' : glyph(g, cx, cy, 11, kind === 'parallel' ? 2 : 1.6));
     case 'model':
@@ -157,7 +176,7 @@ const STY = {
   sequence: ['1.7', null, 'fill', null], delegate: ['1.7', null, 'open', 'dot'], handoff: ['1.7', null, 'dopen', null],
   return: ['1.5', '6 4', 'open', null], invoke: ['1.2', null, 'small', null], read: ['1.7', '0.1 4', 'open', null],
   write: ['1.7', '0.1 4', 'open', null], 'read-write': ['1.7', '0.1 4', 'open', 'open'], message: ['1.5', '7 4', 'open', null],
-  produces: ['1.7', '0.1 4', 'fill', null], 'runs-on': ['1.4', '12 6', 'bar', null],
+  produces: ['1.7', '0.1 4', 'fill', null], 'runs-on': ['1.4', '12 6', 'bar', null], attach: ['1.4', '2 3', 'sq', null],
 };
 
 let markerPrefix = 'amn';
@@ -194,6 +213,10 @@ function sampleMark(mark, x, y) {
       return `<circle cx="${f(cx)}" cy="${f(cy)}" r="10" class="paper" stroke="currentColor" stroke-width="1.4"/>` + glyph('loop', cx, cy, 12, 1.5);
     case 'lock':
       return `<circle cx="${f(cx)}" cy="${f(cy)}" r="10" class="paper" stroke="currentColor" stroke-width="1.4"/>` + glyph('lock', cx, cy + 0.5, 11, 1.4);
+    case 'det':
+      return rrect(x + 6, y + 3, SAMPLE_W - 12, SAMPLE_H - 6, 'f-ctl', 1.5, 2) + detMark(x + 7, y + 4, 8);
+    case 'prov':
+      return '';
     case 'inferred':
       return `<g class="inferred">${rrect(x + 2, y + 2, SAMPLE_W - 4, SAMPLE_H - 4, 'f-actor', 1.5, 7, '4 3')}</g>`;
     default:

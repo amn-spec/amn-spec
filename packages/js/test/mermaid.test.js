@@ -18,7 +18,7 @@ for (const f of fixtures) {
     const opens = (out.match(/^\s*subgraph /gm) || []).length;
     const closes = (out.match(/^\s*end$/gm) || []).length;
     assert.equal(opens, closes, 'balanced subgraphs');
-    const edges = out.split('\n').filter((l) => /^\s+\S+ (-->|==>|-\.->|<-\.->|-\.-)/.test(l)).length;
+    const edges = out.split('\n').filter((l) => /^\s+\S+ (-->|==>|-\.->|<-\.->|-\.-|--o)/.test(l)).length;
     for (const m of out.matchAll(/linkStyle (\d+)/g)) assert.ok(Number(m[1]) < edges, 'linkStyle index in range');
     assert.doesNotMatch(out, /^\s+end[("[]/m, 'reserved word end is never a node id');
   });

@@ -40,6 +40,7 @@ ELEMENT_FAMILIES: Dict[str, str] = {
     "guardrail": "control",
     "approval": "control",
     "evaluator": "control",
+    "hook": "control",
     "trust-boundary": "boundary",
     "group": "boundary",
     "start": "event",
@@ -77,6 +78,7 @@ KEYWORD_TO_KIND: Dict[str, str] = {
     "guardrail": "guardrail",
     "approval": "approval",
     "evaluator": "evaluator",
+    "hook": "hook",
     "boundary": "trust-boundary",
     "group": "group",
     "start": "start",
@@ -97,7 +99,7 @@ PLAIN_DECLARATION_KEYWORDS: FrozenSet[str] = frozenset(
         "agent", "orchestrator", "subagent", "human", "system",
         "tool", "mcp", "skill", "exec", "retrieval", "modelcall",
         "prompt", "fewshot", "memory", "knowledge", "artifact",
-        "decision", "parallel", "guardrail", "approval", "evaluator",
+        "decision", "parallel", "guardrail", "approval", "evaluator", "hook",
     }
 )
 
@@ -215,6 +217,11 @@ MODEL_KINDS: FrozenSet[str] = frozenset({"model", "model-router"})
 
 #: Kinds whose ``..>`` arrows read *from* them.
 READ_SOURCE_KINDS: FrozenSet[str] = CONTEXT_KINDS | {"skill"}
+
+TOOL_PROVIDERS: Tuple[str, ...] = ("builtin", "mcp", "api", "custom")
+HOOK_EVENTS: Tuple[str, ...] = ("session-start", "user-prompt", "pre-tool", "post-tool", "pre-response", "stop",
+                                "subagent-stop", "pre-compact", "notification")
+HOOK_EFFECTS: Tuple[str, ...] = ("block", "modify", "inject", "allow", "log")
 
 ERROR_RULES: FrozenSet[str] = frozenset({"W1", "W2", "W3", "W4", "W5", "W6", "W7"})
 
