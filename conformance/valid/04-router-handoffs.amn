@@ -1,7 +1,7 @@
-amn flow "Router with handoffs"
+amn "Router with handoffs"
   models { model main "General model"; model small "Small model" }
   start human "Customer writes" via chat
-  orchestrator triage "Triage" on small strategy=router
+  agent triage "Triage" on small
   agent billing "Billing agent" on main
   agent tech "Tech support agent" on main
   start -> triage

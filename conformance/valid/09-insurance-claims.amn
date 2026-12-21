@@ -1,4 +1,4 @@
-amn flow "Insurance claim processing agent"
+amn "Insurance claim processing agent"
   models {
     model large "Large model" hosting=vendor-api region=eu
     model vision "Vision model" hosting=vendor-api region=eu
@@ -8,32 +8,32 @@ amn flow "Insurance claim processing agent"
     start human app "Claim filed" via app
     start event mail "Claim email" source=inbox
     start a2a broker "Broker agent" protocol=a2a caller=broker
-    guardrail pii "PII redaction" type=pii
-    orchestrator orch "Claims orchestrator" on large loop max=5
-      reads knowledge:policy
-      readwrites memory:history scope=project
-    subagent reader "Document reader" on vision
-    subagent coverage "Coverage check", fraud "Fraud screen" on large
+    gate pii "PII redaction" by=code
+    agent orch "Claims orchestrator" on large loop max=5
+      reads store:policy type=knowledge
+      readwrites store:history scope=project
+    agent reader "Document reader" on vision
+    agent coverage "Coverage check", fraud "Fraud screen" on large
     modelcall extract "Extract fields" on vision
     system pas "Policy admin API" owner=insurer
+    tool lookup "Policy lookup" side=read provider=api system=pas
     modelcall classify "Fraud classifier" on fraud_model
-    evaluator score "Confidence + amount" on large threshold=0.9
-    approval handler "Claims handler" approver=claims-handler timeout=48h
+    modelcall score "Confidence + amount" on large
+    gate handler "Claims handler" approver=claims-handler timeout=48h
     decision route "Route"
   }
-  boundary third-party {
+  env third-party {
     system psp "Payment provider"
     tool pay "Payments API" side=irreversible provider=api system=psp
   }
   app, mail, broker -> pii -> orch
-  orch =>[3, parallel] reader, coverage, fraud
+  orch => reader, coverage, fraud
   reader ~> extract
   coverage ~> classify
   fraud ~> classify
-  coverage --> pas : policy lookup
-  reader, coverage, fraud -> score
-  score -> end handoff "SIU agent" : fraud signal
-  score -> route
+  coverage ~> lookup
+  reader, coverage, fraud -> score -> route
+  route -> end handoff "SIU agent" : fraud signal
   route -> pay : auto, >= 0.9 and < 5000 GBP
   route -> handler : refer
   handler -> pay : approved

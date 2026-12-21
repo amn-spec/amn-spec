@@ -13,9 +13,9 @@ const fixtures = fs.readdirSync(dir).filter((f) => f.endsWith('.amn')).sort();
 for (const f of fixtures) {
   test(`every diagram has a key: ${f}`, () => {
     const model = parse(fs.readFileSync(path.join(dir, f), 'utf8'));
-    for (const view of ['flow', 'structure', 'deployment']) {
+    for (const view of ['diagram', 'run']) {
       const svg = render(model, { view });
-      assert.match(svg, /class="amn-legend"/, `${view} view has a legend`);
+      assert.match(svg, /class="amn-legend"/, `${view} has a legend`);
       const items = (svg.match(/class="amn-legend-item"/g) || []).length;
       assert.ok(items > 0, 'legend lists items');
       const L = layout(model, { view });
@@ -25,19 +25,19 @@ for (const f of fixtures) {
 }
 
 test('legend lists only what the diagram uses', () => {
-  const model = parse('amn flow\n  models { model m "M" }\n  start human "Ask"\n  agent a "A" on m\n  tool t "T" side=read\n  start -> a\n  a ~> t\n  a -> end returned\n');
-  const labels = legendItems(layout(model, { view: 'flow' })).map((i) => i.label);
+  const model = parse('amn\n  models { model m "M" }\n  start human "Ask"\n  agent a "A" on m\n  tool t "T" side=read\n  start -> a\n  a ~> t\n  a -> end returned\n');
+  const labels = legendItems(layout(model)).map((i) => i.label);
   assert.ok(labels.includes('Agent'));
   assert.ok(labels.includes('Tool'));
   assert.ok(labels.includes('Start: by a person'));
   assert.ok(labels.includes('End: result returned'));
-  assert.ok(labels.includes('Invoke: calls'));
-  assert.ok(!labels.includes('Subagent'));
+  assert.ok(labels.includes('Calls'));
+  assert.ok(!labels.includes('Agent run by a delegate'));
   assert.ok(!labels.includes('Delegate: waits for result'));
 });
 
 test('legend can be turned off and grows the canvas when on', () => {
-  const model = parse('amn flow\n  start api "Go"\n  agent a "A"\n  start -> a -> end returned\n');
+  const model = parse('amn\n  start api "Go"\n  agent a "A"\n  start -> a -> end returned\n');
   const off = render(model, { legend: false });
   const on = render(model);
   assert.doesNotMatch(off, /amn-legend/);
@@ -54,4 +54,15 @@ test('key is never more than 4 rows deep; extra entries add columns', async () =
     const ys = new Set([...svg.matchAll(/y="([\d.]+)" class="el">[^<]*<\/text><\/g>/g)].map((m) => m[1]));
     assert.ok(ys.size <= 4, `${f}: key has ${ys.size} rows`);
   }
+});
+
+test('store and tool types get their own key entries', () => {
+  const model = parse('amn\n  models { model m "M" }\n  start human "Ask"\n  agent a "A" on m reads store:notes, store:kb, store:db\n' +
+    '  store notes "Notes" type=memory\n  store kb "Docs" type=knowledge\n  store db "Orders" type=database\n' +
+    '  tool run "Run" type=code side=write provider=builtin\n  tool web "Browse" type=computer side=write provider=builtin\n' +
+    '  start -> a\n  a ~> run\n  a ~> web\n  a -> end returned\n');
+  const labels = legendItems(layout(model)).map((i) => i.label);
+  for (const want of ["Store: the agent's own memory", 'Store: knowledge base it searches', 'Store: memory or data',
+    'Tool: runs code', 'Tool: drives a screen (computer use)']) assert.ok(labels.includes(want), want);
+  assert.ok(!labels.includes('Tool'), 'no plain tool entry when every tool has a type');
 });

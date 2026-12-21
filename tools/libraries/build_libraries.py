@@ -45,9 +45,9 @@ def fmt(v):
 
 
 # =====================================================================
-# 1. Catalogue: 51 symbols + 10 connectors
+# 1. Catalogue: 42 symbols + 5 connectors
 # =====================================================================
-FAMILY_ORDER = ["actor", "capability", "context", "control", "event", "boundary", "environment", "model"]
+FAMILY_ORDER = ["actor", "capability", "context", "control", "event", "environment", "model"]
 
 
 def catalogue():
@@ -60,16 +60,9 @@ def catalogue():
     for iid, name, g, meaning, _a in prims.START:
         items.append(dict(id=f"start-{iid}", fam="event", ev="start", name=name, title=f"Start event: {name}",
                           glyph=g, meaning=meaning))
-    for iid, name, g, meaning in [("timer", "Wait: timer", "clock", "Flow waits for a time or timeout"),
-                                  ("a2a", "Wait: A2A reply", "a2a", "Flow waits for another agent to answer"),
-                                  ("human", "Wait: person", "person", "Flow waits for a person's answer")]:
-        items.append(dict(id=f"mid-{iid}", fam="event", ev="mid", name=name, title=f"Intermediate event: {name[6:]}",
-                          glyph=g, meaning=meaning))
     for iid, name, g, meaning in prims.END:
         items.append(dict(id=f"end-{iid}", fam="event", ev="end", name=name, title=f"End event: {name}",
                           glyph=g, meaning=meaning))
-    items.append(dict(id="error", fam="event", ev="error", name="Error", title="Error boundary event", glyph="bolt",
-                      meaning="Sits on an element's edge; leads to retry, fallback or escalation"))
     items.sort(key=lambda it: FAMILY_ORDER.index(it["fam"]))  # stable: keeps prims order inside a family
     return items
 
@@ -80,22 +73,12 @@ CONNECTORS = [
      "endArrow=block;endFill=1;strokeWidth=1.7;", ("solid", 2, None, "triangle")),
     ("delegate", "Delegate", "Hands a task down and waits for a result; caller keeps control",
      "endArrow=open;endFill=0;startArrow=oval;startFill=0;startSize=7;strokeWidth=1.7;", ("solid", 2, "circle_outline", "arrow")),
-    ("handoff", "Handoff", "Transfers control of the conversation; caller does not get it back",
+    ("delegate-no-return", "Delegate, no return", "Hands the task over for good; the caller does not get it back",
      "endArrow=doubleBlock;endFill=0;strokeWidth=1.7;", ("solid", 2, None, "triangle_outline")),
-    ("return", "Return", "Result coming back from a delegation",
-     "endArrow=open;endFill=0;dashed=1;dashPattern=6 4;strokeWidth=1.5;", ("dashed", 2, None, "arrow")),
     ("invoke", "Invoke", "Calls a tool, MCP server, skill or model",
      "endArrow=block;endFill=1;endSize=4;strokeWidth=1.2;", ("solid", 1, None, "triangle")),
     ("read-write", "Read / write", "Loads context or persists state; the arrow points the way data moves",
      "endArrow=open;endFill=0;dashed=1;dashPattern=1 3;strokeWidth=1.7;", ("dotted", 2, None, "arrow")),
-    ("message", "Message", "Asynchronous message across lanes or to humans",
-     "endArrow=open;endFill=0;dashed=1;dashPattern=7 4;strokeWidth=1.5;", ("dashed", 2, None, "arrow")),
-    ("produces", "Produces", "Creates or updates an output",
-     "endArrow=block;endFill=1;dashed=1;dashPattern=1 3;strokeWidth=1.7;", ("dotted", 2, None, "triangle")),
-    ("runs-on", "Runs on", "The model this element uses; bar at the model end",
-     "startArrow=none;endArrow=baseDash;endFill=0;endSize=12;dashed=1;dashPattern=8 4;strokeWidth=1.4;", ("dashed", 1, None, "bar")),
-    ("attach", "Hook attached to", "Joins a hook to the agent it guards; square at the hook end",
-     "startArrow=none;endArrow=box;endFill=1;endSize=6;dashed=1;dashPattern=2 3;strokeWidth=1.4;", ("dotted", 1, None, "bar")),
 ]
 
 
@@ -443,9 +426,7 @@ def drawio_symbol(it):
     if fam == "actor":
         w, h = SZ["actor"]
         st = NODE + LEFT + "rounded=1;absoluteArcSize=1;arcSize=24;strokeWidth=1.8;spacingLeft=40;spacingRight=8;"
-        if iid == "orchestrator":
-            st = st.replace("rounded=1;", "shape=ext;double=1;rounded=1;").replace("strokeWidth=1.8", "strokeWidth=1.5")
-        if iid == "subagent":
+        if iid == "agent-delegated":
             st += "dashed=1;dashPattern=5 3;"
         if iid == "external-system":
             st = st.replace("fillColor=#FFFFFF", "fillColor=#ECECEC")
@@ -470,19 +451,14 @@ def drawio_symbol(it):
         e.glyph(g, p, 16, (0, 0.5), (30, 0))
         return e, w, h
     if fam == "context":
-        if iid in ("memory", "knowledge-source"):
+        if iid.startswith("store"):
             w, h = SZ["cyl"]
             st = NODE + LEFT + "shape=cylinder3;boundedLbl=1;backgroundOutline=1;size=7;strokeWidth=1.8;spacingLeft=34;spacingTop=4;"
+            if g == "none":
+                st = st.replace("spacingLeft=34", "spacingLeft=10")
             p = e.vertex(st, 0, 0, w, h, label, amn=amn)
-            e.glyph(g, p, 15, (0, 0.5), (20, 3))
-            return e, w, h
-        if iid == "context-window":
-            w, h = 220, 130
-            sten = outline_stencil("context-window", w, h, [
-                ("stroke", parse_path(f"M28 0H0V{h}H28M{w-28} 0H{w}V{h}H{w-28}"))])
-            st = (FONT + f"strokeColor={INK};fillColor=none;shape=stencil({drawio_compress(sten)});strokeWidth=2.4;"
-                  "container=1;collapsible=0;verticalAlign=top;align=center;spacingTop=4;")
-            e.vertex(st, 0, 0, w, h, label, amn=amn)
+            if g != "none":
+                e.glyph(g, p, 15, (0, 0.5), (20, 3))
             return e, w, h
         w, h = SZ["doc"]
         if iid == "artifact":
@@ -492,16 +468,6 @@ def drawio_symbol(it):
             p = e.vertex(st, 0, 0, w, h, label, amn=amn)
             e.glyph(g, p, 15, (0, 0.5), (20, -3))
             return e, w, h
-        if iid == "few-shot":
-            d = 6
-            back, _ = doc_subs(d, 0, w, h)
-            front, _ = doc_subs(0, d, w, h)
-            sten = outline_stencil("few-shot", w + d, h + d, [("fill", back), ("fill", front)])
-            st = (NODE + LEFT + f"shape=stencil({drawio_compress(sten)});strokeWidth=1.8;spacingLeft=34;"
-                  f"spacingRight=10;spacingTop={d};spacingBottom=6;")
-            p = e.vertex(st, 0, 0, w + d, h + d, label, amn=amn)
-            e.glyph(g, p, 15, (0, 0.5), (20, d / 2 - 3))
-            return e, w + d, h + d
         st = NODE + LEFT + "shape=document;size=0.2;boundedLbl=1;strokeWidth=1.8;spacingLeft=34;spacingRight=8;"
         p = e.vertex(st, 0, 0, w, h, label, amn=amn)
         e.glyph(g, p, 15, (0, 0.5), (20, -3))
@@ -526,51 +492,42 @@ def drawio_symbol(it):
             w = h = 12
             p = e.vertex(f"rounded=0;fillColor={INK};strokeColor=none;html=1;" + BELOW, 0, 0, w, h, label, amn=amn)
             return e, w, h
-        if iid in ("guardrail", "approval"):
+        if iid.startswith("gate"):
             w, h = SZ["oct"]
             sten = outline_stencil("octagon", w, h, [("fill", [poly(*octagon_pts(0, 0, w, h))])])
             st = NODE.replace("whiteSpace=wrap;", "") + BELOW + f"shape=stencil({drawio_compress(sten)});strokeWidth=1.8;"
             p = e.vertex(st, 0, 0, w, h, label, amn=amn)
             e.glyph(g, p, 18, (0.5, 0.5), (0, 0))
+            if iid == "gate-code":
+                e.vertex(f"rounded=0;fillColor={INK};strokeColor=none;movable=0;resizable=0;connectable=0;html=1;", -4.5, -4.5, 9, 9, parent=p)
             return e, w, h
         w, h = SZ["dia"]
         st = NODE.replace("whiteSpace=wrap;", "") + BELOW + "rhombus;strokeWidth=1.8;"
         p = e.vertex(st, 0, 0, w, h, label, amn=amn)
         if g != "none":
-            e.glyph(g, p, 17, (0.5, 0.5), (0, 0), sw=2.4 if iid == "parallel" else 1.9)
+            e.glyph(g, p, 17, (0.5, 0.5), (0, 0), sw=1.9)
         return e, w, h
     if fam == "event":
         ev = it["ev"]
-        if ev == "error":
-            w = h = 26
-            st = NODE.replace("whiteSpace=wrap;", "") + BELOW + "ellipse;shape=doubleEllipse;aspect=fixed;strokeWidth=1.4;"
-            p = e.vertex(st, 0, 0, w, h, label, amn=amn)
-            e.glyph(g, p, 12, (0.5, 0.5), (0, 0), sw=1.6)
-            return e, w, h
         w, h = SZ["ev"]
-        sw = {"start": 1.5, "mid": 1.5, "end": 4}[ev]
-        shape = "ellipse;shape=doubleEllipse;" if ev == "mid" else "ellipse;"
+        sw = {"start": 1.5, "end": 4}[ev]
+        shape = "ellipse;"
         st = NODE.replace("whiteSpace=wrap;", "") + BELOW + f"{shape}aspect=fixed;strokeWidth={fmt(sw)};"
         p = e.vertex(st, 0, 0, w, h, label, amn=amn)
         if g != "none":
             e.glyph(g, p, 15 if ev == "end" else 16, (0.5, 0.5), (0, 0))
         return e, w, h
-    if fam in ("boundary", "environment"):
+    if fam == "environment":
         w, h = SZ["box"]
         tab_h = 26
         y0 = tab_h
-        if fam == "environment":
+        if iid == "env-third-party":
+            st = (FONT + f"rounded=0;dashed=1;dashPattern=9 4 2 4;strokeWidth=1.6;"
+                  f"strokeColor={INK};fillColor=none;container=1;collapsible=0;")
+        else:
             st = (FONT + f"swimlane;startSize=6;horizontal=1;fillColor={INK};swimlaneFillColor=none;strokeColor={INK};"
                   "strokeWidth=1.8;collapsible=0;swimlaneLine=0;container=1;rounded=0;")
-            tab_text = it["name"]
-        elif iid == "trust-boundary":
-            st = (FONT + f"rounded=1;absoluteArcSize=1;arcSize=12;dashed=1;dashPattern=9 4 2 4;strokeWidth=1.6;"
-                  f"strokeColor={INK};fillColor=none;container=1;collapsible=0;")
-            tab_text = "Trust boundary"
-        else:
-            st = (FONT + f"rounded=1;absoluteArcSize=1;arcSize=12;dashed=1;dashPattern=6 4;strokeWidth=1.6;"
-                  f"strokeColor={INK};fillColor=none;container=1;collapsible=0;")
-            tab_text = "Group"
+        tab_text = it["name"]
         p = e.vertex(st, 0, y0, w, h, "", amn=amn)
         has_g = g != "none"
         tab_w = max(120, len(tab_text) * 8 + (40 if has_g else 20))
@@ -578,7 +535,7 @@ def drawio_symbol(it):
                   f"spacingLeft={30 if has_g else 8};fontSize=12;movable=1;resizable=1;connectable=0;")
         tab = e.vertex(tab_st, 0, -tab_h, tab_w, tab_h, tab_text, parent=p)
         if has_g:
-            e.glyph(g, tab, 15 if fam == "environment" else 13, (0, 0.5), (16, 0), sw=1.6)
+            e.glyph(g, tab, 15, (0, 0.5), (16, 0), sw=1.6)
         return e, w, h + y0
     if fam == "model":
         w, h = SZ["slab"]
@@ -590,21 +547,12 @@ def drawio_symbol(it):
     raise ValueError(iid)
 
 
-ENVELOPE = ('<shape name="amn-envelope" w="16" h="12" aspect="fixed" strokewidth="inherit"><foreground>'
-            '<roundrect x="0.5" y="0.5" w="15" h="11" arcsize="14"/><fillstroke/>'
-            '<path><move x="0.5" y="1.5"/><line x="8" y="7"/><line x="15.5" y="1.5"/></path><stroke/>'
-            '</foreground></shape>')
-
-
 def drawio_connector(cid, name, style):
     e = DrawioEntry()
     w = 160
     st = (f"edgeStyle=orthogonalEdgeStyle;rounded=1;arcSize=12;html=1;strokeColor={INK};fontColor=#111111;"
           "fontSize=11;labelBackgroundColor=#FFFFFF;endSize=10;" + style)
     eid = e.edge(st, w, cid)
-    if cid == "message":
-        e.vertex(f"shape=stencil({drawio_compress(ENVELOPE)});strokeColor={INK};fillColor=#FFFFFF;strokeWidth=1.3;"
-                 "connectable=0;movable=0;resizable=0;editable=0;html=1;", -8, -6, 16, 12, parent=eid, rel=(0, 0))
     return e, w, 20
 
 
@@ -762,20 +710,16 @@ def wrap2(label, limit):
 def ex_symbol(it):
     g = ExGroup(it["id"])
     fam, iid, gl, label = it["fam"], it["id"], it["glyph"], it["name"]
-    if fam in ("actor", "capability", "context") and iid != "context-window":
+    if fam in ("actor", "capability", "context"):
         label = wrap2(label, 11)
     if fam == "actor":
         w, h = 180, 64
-        if iid == "orchestrator":
-            g.rect(0, 0, w, h)
-            g.rect(6, 6, w - 12, h - 12)
-        else:
-            kw = {}
-            if iid == "subagent":
-                kw["style"] = "dashed"
-            if iid == "external-system":
-                kw.update(bg="#e9ecef", fill="solid")
-            g.rect(0, 0, w, h, **kw)
+        kw = {}
+        if iid == "agent-delegated":
+            kw["style"] = "dashed"
+        if iid == "external-system":
+            kw.update(bg="#e9ecef", fill="solid")
+        g.rect(0, 0, w, h, **kw)
         g.glyph(gl, 30, h / 2, 22)
         g.text(54, h / 2, label, valign="middle")
     elif fam == "capability":
@@ -801,27 +745,18 @@ def ex_symbol(it):
         g.text(56, h / 2, label, valign="middle")
     elif fam == "context":
         w, h = 150, 64
-        if iid in ("memory", "knowledge-source"):
+        if iid.startswith("store"):
             ry = 8
             g.ellipse(0, 0, w, 2 * ry)
             arc = [(0, ry)] + [(w / 2 - w / 2 * math.cos(math.pi * k / 16), h - ry + ry * math.sin(math.pi * k / 16))
                                for k in range(17)] + [(w, ry)]
             g.line(arc)
-            g.glyph(gl, 24, h / 2 + 4, 18)
-            g.text(42, h / 2 + 4, label, valign="middle")
-        elif iid == "context-window":
-            w, h = 240, 140
-            g.line([(30, 0), (0, 0), (0, h), (30, h)], sw=3)
-            g.line([(w - 30, 0), (w, 0), (w, h), (w - 30, h)], sw=3)
-            g.text(w / 2, 8, label, align="center")
+            if gl != "none":
+                g.glyph(gl, 24, h / 2 + 4, 18)
+                g.text(42, h / 2 + 4, label, valign="middle")
+            else:
+                g.text(14, h / 2 + 4, label, valign="middle")
         else:
-            if iid == "few-shot":
-                d = 7
-                back, _ = doc_subs(d, -d, w, h)
-                pts, _ = flatten(back[0])
-                # keep the top and right edges of the back document (the part not hidden by the front one)
-                right = [p for p in pts if p[0] >= w - 0.01 and p[1] < h - 6]
-                g.line([(d, 0), (d, -d), (w + d, -d)] + right[1:] + [(w, right[-1][1])])
             main, fold = doc_subs(0, 0, w, h, fold=(iid == "artifact"))
             pts, _ = flatten(main[0])
             g.line(pts, closed=True)
@@ -845,51 +780,40 @@ def ex_symbol(it):
         elif iid == "deterministic":
             w = h = 16
             g.rect(0, 0, w, h, rounded=False, bg=EX_INK, sw=1, rough=0)
-        elif iid in ("guardrail", "approval"):
+        elif iid.startswith("gate"):
             w = h = 64
             pts = octagon_pts(0, 0, w, h)
             g.line(pts + [pts[0]], closed=True)
             g.glyph(gl, w / 2, h / 2, 24)
+            if iid == "gate-code":
+                g.rect(-6, -6, 12, 12, rounded=False, bg=EX_INK, sw=1, rough=0)
         else:
             w = h = 64
             g.diamond(0, 0, w, h)
             if gl != "none":
-                g.glyph(gl, w / 2, h / 2, 22, sw=2.5 if iid == "parallel" else 1.8)
+                g.glyph(gl, w / 2, h / 2, 22, sw=1.8)
         g.text(w / 2, h + 6, label, align="center")
     elif fam == "event":
         ev = it["ev"]
-        if ev == "error":
-            w = h = 34
-            g.ellipse(0, 0, w, h, sw=1)
-            g.ellipse(4, 4, w - 8, h - 8, sw=1)
-            g.glyph(gl, w / 2, h / 2, 16)
-        else:
-            w = h = 48
-            if ev == "start":
-                g.ellipse(0, 0, w, h, sw=1)
-            elif ev == "mid":
-                g.ellipse(0, 0, w, h, sw=1)
-                g.ellipse(5, 5, w - 10, h - 10, sw=1)
-            else:
-                g.ellipse(0, 0, w, h, sw=4)
-            if gl != "none":
-                g.glyph(gl, w / 2, h / 2, 20 if ev != "end" else 18)
+        w = h = 48
+        g.ellipse(0, 0, w, h, sw=1 if ev == "start" else 4)
+        if gl != "none":
+            g.glyph(gl, w / 2, h / 2, 20 if ev != "end" else 18)
         g.text(w / 2, h + 6, label, align="center")
-    elif fam in ("boundary", "environment"):
+    elif fam == "environment":
         w, h = 320, 190
         tab_h = 30
         has_g = gl != "none"
-        name = {"trust-boundary": "Trust boundary", "group": "Group"}.get(iid, label)
+        name = label
         tab_w = max(130, len(name) * 9 + (44 if has_g else 22))
-        if fam == "environment":
+        if iid == "env-third-party":
+            g.rect(0, 0, w, h, rounded=False, style="dashed")
+        else:
             g.rect(0, 0, w, h, rounded=False)
             g.line([(0, 0), (w, 0)], sw=4)
-            g.rect(0, -tab_h, tab_w, tab_h, rounded=False)
-        else:
-            g.rect(0, 0, w, h, style="dashed")
-            g.rect(0, -tab_h, tab_w, tab_h, rounded=False)
+        g.rect(0, -tab_h, tab_w, tab_h, rounded=False)
         if has_g:
-            g.glyph(gl, 18, -tab_h / 2, 18 if fam == "environment" else 16)
+            g.glyph(gl, 18, -tab_h / 2, 18)
         g.text(36 if has_g else 10, -tab_h / 2, name, valign="middle")
     elif fam == "model":
         w, h = 230, 46
@@ -907,10 +831,7 @@ def ex_connector(cid, name, ex):
     g = ExGroup("connector:" + cid)
     w = 220
     g.line([(0, 0), (w, 0)], typ="arrow", style=style, sw=sw, start=start, end=end, roundness={"type": 2})
-    if cid == "message":
-        g.rect(w / 2 - 10, -7, 20, 14, rounded=False, sw=1.5, rough=0, bg="#ffffff")
-        g.line([(w / 2 - 10, -7), (w / 2, 1), (w / 2 + 10, -7)], sw=1.5, rough=0)
-    g.text(0, -34 if cid == "message" else -28, name, size=16)
+    g.text(0, -28, name, size=16)
     return g
 
 
@@ -966,11 +887,11 @@ def validate_excalidraw(text, expected):
 def main():
     check = "--check" in sys.argv
     items = catalogue()
-    assert len(items) == 51, len(items)
+    assert len(items) == 42, len(items)
     drawio, meta = build_drawio(items)
-    validate_drawio(drawio, 51 + len(CONNECTORS))
+    validate_drawio(drawio, 42 + len(CONNECTORS))
     exc = build_excalidraw(items)
-    validate_excalidraw(exc, 51 + len(CONNECTORS))
+    validate_excalidraw(exc, 42 + len(CONNECTORS))
     files = {os.path.join(OUT, "drawio", "amn.drawio.xml"): drawio,
              os.path.join(OUT, "excalidraw", "amn.excalidrawlib"): exc}
     stale = []

@@ -14,12 +14,12 @@ Draw the outermost place first, as an `environment`:
 | On the team's own cloud, Kubernetes or servers | `self-hosted` |
 | In a browser or app on the end user's device | `client-device` |
 
-Put everything you can touch directly inside it. Services you reach over the network go outside, usually inside a `trust-boundary` with `level: third-party`.
+Put everything you can touch directly inside it. Services you reach over the network that someone else runs go in their own environment with `trust: third-party` (text: `env third-party { … }`).
 
 ## 2. Who you are and what you run on
 
-- You are an `agent` (or an `orchestrator` if your main job is handing work to others). Give yourself a `runs-on` connector to a `model` declared outside every container, unless the weights run inside your environment.
-- Anything you spawned is a `subagent`, joined to you by a `delegate` connector (you waited for it) or a `handoff` (you gave control away).
+- You are an `agent`. Set your `model` to the id of a `model` declared outside every environment, unless the weights run inside your environment.
+- Any agent you spawned is also an `agent`, joined to you by a `delegate` connector. Set `returns: false` if you gave control away for good, and `async: true` if you did not wait.
 - The person who asked is a `start` event with `trigger: human`. Another agent calling you is `trigger: a2a`; a scheduler is `schedule`; a webhook is `event`.
 
 ## 3. Your tools, and where each comes from
@@ -44,19 +44,19 @@ A hook is a script your harness runs at a fixed point (session start, before or 
   "event": "pre-tool", "matcher": "Bash(git push --force*)", "effect": "block" }
 ```
 
-Hooks are not steps in the flow: give them no connectors. Other checks that are plain code (a regex filter, a schema validator) are `guardrail`s with `deterministic: true`. Never give a deterministic element a `runs-on` connector.
+Hooks are not steps in the flow: give them no connectors. Other checks that the flow must pass are `gate`s: `by: code` for plain code (a regex filter, a schema validator), `by: model` for a model judge, and no `by` for a person's approval. Never give a hook or a code gate a `model`.
 
 ## 5. Context
 
-What shaped your answer: a `system-prompt` (by name only, never pasted), `memory` you read or wrote (`scope`: turn, session, user or project), `knowledge-source`s you searched, `skill`s you loaded. Connect them with `read`, `write` or `read-write`.
+What shaped your answer: a `prompt` (by name only, never pasted), `store`s you read or wrote (`type=memory` for your own notes and instruction files, `type=knowledge` for shared documents you search, `database`, `files`; `scope`: turn, session, user, project or shared), `skill`s you loaded. Connect them with `read`, `write` or `read-write`.
 
 ## 6. A run
 
-For a run report, add `run.steps`: one per meaningful action, in order, each with `from`, `to` (when something was called), `kind`, a past-tense one-line `summary`, and `status`. Group long runs by `phase`. Mark anything you are reconstructing rather than reading from your transcript `inferred: true`.
+For a run report, set `mode: "run"` and add `run.steps`: one per meaningful action, in order, each with `from`, `to` (when something was called), `kind`, a past-tense one-line `summary`, and `status`. Group long runs by `phase`. Mark anything you are reconstructing rather than reading from your transcript `inferred: true`.
 
 ## Checklist
 
-- One outer environment, models outside it.
+- One outer environment, models outside it, and every agent and model call names its `model`.
 - Every tool has `side` and a provider (or sits under an MCP server with a `transport`).
 - Every hook has `attachedTo`, `event` and `effect`.
 - Nothing secret: summaries only.

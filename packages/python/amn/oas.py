@@ -10,25 +10,25 @@ AMN conservatively:
 =========================  ==========================================
 Agent Spec                 AMN
 =========================  ==========================================
-Agent                      agent (orchestrator when it manages workers)
-  llm_config               model + runs-on
-  system_prompt            system-prompt (named only; text not copied)
+Agent                      agent
+  llm_config               model, named in the agent's ``model`` field
+  system_prompt            prompt (named only; text not copied)
   tools                    tool + invoke; MCP tools under an mcp-server
-  human_in_the_loop        human + message
-ManagerWorkers             orchestrator delegating to subagents
-Swarm                      agents with handoffs between them
+  human_in_the_loop        human, reached by a sequence labelled "asks"
+ManagerWorkers             agent delegating to agents
+Swarm                      agents handing off to each other (=>>)
 A2AAgent / RemoteAgent /   agent marked remote (badge), no model
 OciAgent
-Flow                       flow view: nodes and control-flow edges
+Flow                       nodes and control-flow edges
   StartNode / EndNode      start (api) / end (returned)
-  LlmNode                  model-call + runs-on
+  LlmNode                  model-call naming its model
   AgentNode                the node's agent
   ToolNode / ApiNode       tool (sequence touches it)
   BranchingNode            decision, branch names as labels
-  InputMessageNode         wait (intermediate, human)
-  OutputMessageNode        wait (intermediate, human) labelled as output
-  MapNode / Parallel*      parallel
-  FlowNode                 group holding the sub-flow
+  InputMessageNode         human (the user answers)
+  OutputMessageNode        human labelled as output
+  MapNode / Parallel*      decision, original type kept
+  FlowNode                 the sub-flow's nodes, inline
   anything else            external-system, inferred, original type kept
 =========================  ==========================================
 
@@ -154,14 +154,20 @@ class _Importer:
             self.by_component[comp["id"]] = eid
         return eid
 
-    def connect(self, frm: str, to: str, kind: str, label: Optional[str] = None) -> None:
+    def connect(self, frm: str, to: str, kind: str, label: Optional[str] = None, **extra: Any) -> None:
         for c in self.connectors:
             if c["from"] == frm and c["to"] == to and c["kind"] == kind and c.get("label") == label:
                 return
         con: Dict[str, Any] = {"from": frm, "to": to, "kind": kind}
         if label:
             con["label"] = label
+        con.update(extra)
         self.connectors.append(con)
+
+    def set_model(self, eid: str, mid: str) -> None:
+        for el in self.elements:
+            if el["id"] == eid:
+                el["model"] = mid
 
     # ----- components -----
     def model(self, cfg: Any) -> Optional[str]:
@@ -253,9 +259,9 @@ class _Importer:
         if llm:
             mid = self.model(llm)
             if mid:
-                self.connect(aid, mid, "runs-on")
+                self.set_model(aid, mid)
         if comp.get("system_prompt"):
-            pid = self.add("system-prompt", f"{name} prompt", None, id_hint=f"{aid}-prompt",
+            pid = self.add("prompt", f"{name} prompt", None, id_hint=f"{aid}-prompt",
                            description="Named only: the prompt text is not copied")
             self.connect(pid, aid, "read")
         for t in comp.get("tools") or []:
@@ -271,7 +277,7 @@ class _Importer:
                 self.connect(aid, sid, "invoke")
         if comp.get("human_in_the_loop"):
             hid = self.user()
-            self.connect(aid, hid, "message", "asks")
+            self.connect(aid, hid, "sequence", "asks")
         return aid
 
     def user(self) -> str:
@@ -281,16 +287,13 @@ class _Importer:
         return self.add("human", "User", None, id_hint="user", role="end user")
 
     def manager_workers(self, comp: Dict[str, Any]) -> str:
-        mgr = self.agent(comp.get("group_manager"), kind="orchestrator")
+        mgr = self.agent(comp.get("group_manager"))
         if mgr is None:
-            mgr = self.add("orchestrator", comp.get("name") or "Manager", None)
-        for el in self.elements:
-            if el["id"] == mgr and el["kind"] == "agent":
-                el["kind"] = "orchestrator"
+            mgr = self.add("agent", comp.get("name") or "Manager", None)
         if comp.get("id"):
             self.by_component.setdefault(comp["id"], mgr)
         for w in comp.get("workers") or []:
-            wid = self.agent(w, kind="subagent")
+            wid = self.agent(w)
             if wid:
                 self.connect(mgr, wid, "delegate")
         return mgr
@@ -301,25 +304,18 @@ class _Importer:
             if isinstance(pair, (list, tuple)) and len(pair) == 2:
                 a, b = self.agent(pair[0]), self.agent(pair[1])
                 if a and b:
-                    self.connect(a, b, "handoff")
+                    self.connect(a, b, "delegate", returns=False)
         if comp.get("id") and first:
             self.by_component.setdefault(comp["id"], first)
         return first or self.add("agent", comp.get("name") or "Swarm", comp)
 
     def flow(self, comp: Dict[str, Any], group: bool = False) -> str:
-        container = None
-        if group:
-            container = self.add("group", comp.get("name") or "Sub-flow", comp)
         node_ids: Dict[str, str] = {}
         for raw in comp.get("nodes") or []:
             node = self.resolve(raw)
             if not isinstance(node, dict):
                 continue
             nid = self.node(node)
-            if nid and container:
-                for el in self.elements:
-                    if el["id"] == nid and "in" not in el:
-                        el["in"] = container
             if nid:
                 node_ids[node.get("id")] = nid
         for raw in comp.get("control_flow_connections") or []:
@@ -331,11 +327,9 @@ class _Importer:
             if a and b:
                 branch = edge.get("from_branch")
                 self.connect(a, b, "sequence", branch if branch and branch != "next" else None)
-        if container:
-            return container
         if node_ids:
             return next(iter(node_ids.values()))
-        return self.add("group", comp.get("name") or "Flow", comp)
+        return self.add("external-system", comp.get("name") or "Flow", comp, inferred=True, oasType="Flow")
 
     def node(self, node: Dict[str, Any]) -> Optional[str]:
         ctype = node.get("component_type", "")
@@ -349,7 +343,7 @@ class _Importer:
             if node.get("llm_config"):
                 mid = self.model(node["llm_config"])
                 if mid:
-                    self.connect(nid, mid, "runs-on")
+                    self.set_model(nid, mid)
             return nid
         if ctype == "AgentNode":
             aid = self.agent(node.get("agent"))
@@ -367,9 +361,10 @@ class _Importer:
             return self.add("decision", name, node)
         if ctype in ("InputMessageNode", "OutputMessageNode"):
             label = name if ctype == "InputMessageNode" else f"{name} (to user)"
-            return self.add("intermediate", label, node, trigger="human", oasType=ctype)
+            return self.add("human", label, node, oasType=ctype)
         if ctype in PARALLEL_NODES:
-            return self.add("parallel", name, node, oasType=ctype)
+            return self.add("decision", name, node, oasType=ctype,
+                            description=f"Agent Spec {ctype}: runs its branches in parallel")
         if ctype == "FlowNode":
             sub = self.resolve(node.get("subflow"))
             if isinstance(sub, dict):
@@ -394,7 +389,6 @@ def from_open_agent_spec(doc: Any) -> Dict[str, Any]:
     ctype = root.get("component_type")
     if ctype == "Flow":
         imp.flow(root)
-        view = "flow"
     else:
         entry = imp.agent(root)
         start = imp.add("start", "User asks", None, id_hint="start", trigger="human")
@@ -402,12 +396,10 @@ def from_open_agent_spec(doc: Any) -> Dict[str, Any]:
             imp.connect(start, entry, "sequence")
             end = imp.add("end", "Answer", None, id_hint="end", outcome="returned")
             imp.connect(entry, end, "sequence")
-        view = "flow"
     meta: Dict[str, Any] = {"title": root.get("name") or "Imported agent", "generatedBy": "amn import oas"}
     if root.get("agentspec_version"):
         meta["source"] = f"Open Agent Spec {root['agentspec_version']}"
     if isinstance(root.get("description"), str) and root["description"].strip():
         meta["description"] = root["description"].strip()
     # Elements must precede nothing in particular, but keep events first for readability.
-    return {"amn": "0.1", "meta": meta, "views": [{"type": view}],
-            "elements": imp.elements, "connectors": imp.connectors}
+    return {"amn": "0.2", "meta": meta, "elements": imp.elements, "connectors": imp.connectors}

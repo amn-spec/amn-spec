@@ -7,15 +7,16 @@ re-parsing reproduces both orders exactly:
 
 * elements are declared in model order, nested inside their containers,
   with models inside ``models { }`` blocks;
-* ``runs-on``, ``read``, ``write``, ``read-write`` and ``produces``
-  connectors become clauses on the declaration of the element that owns
-  them, when that keeps the connector order;
+* an element's ``model`` becomes its ``on`` clause;
+* ``read``, ``write`` and ``read-write`` connectors become clauses on the
+  declaration of the element that owns them, when that keeps the connector
+  order;
 * every other connector becomes a one-connector flow statement;
 * ``end`` events are written inline in the flow statement that first
   reaches them, as the text syntax requires.
 
-Anything a JSON model can hold that the text syntax cannot express (several
-views, extra ``meta`` keys, extra connector fields, nested values) is listed
+Anything a JSON model can hold that the text syntax cannot express (extra
+``meta`` keys, extra connector fields, nested values) is listed
 in a ``#`` comment so that nothing disappears silently.
 """
 
@@ -27,7 +28,7 @@ from typing import Any, Dict, List, Optional, Set, Tuple
 
 from . import catalogue as cat
 from .lexer import kebab_to_camel, typed_value
-from .parser import _is_element_id, _is_ident, _is_profile_kind, core_kind
+from .parser import _is_element_id, _is_ident, core_kind
 
 __all__ = ["print_text"]
 
@@ -239,7 +240,7 @@ class _Printer:
     def clause_owner(self, c: Dict[str, Any]) -> Optional[str]:
         """Element whose declaration should carry ``c`` as a clause, if any."""
         k = c.get("kind")
-        if k in ("runs-on", "read-write", "produces"):
+        if k == "read-write":
             return c.get("from")
         if k in ("read", "write") and (not self.extras(c, set()) or self.arrow_for(c) is None):
             return c.get("to") if k == "read" else c.get("from")
@@ -282,27 +283,6 @@ class _Printer:
         while i < len(picked):
             c = picked[i]
             k = c["kind"]
-            if k == "runs-on":
-                # "on a, b, c" when the orders are 1, 2, 3 …
-                group = [c]
-                if c.get("order") == 1:
-                    while i + len(group) < len(picked):
-                        d = picked[i + len(group)]
-                        if d.get("kind") == "runs-on" and d.get("order") == len(group) + 1:
-                            group.append(d)
-                        else:
-                            break
-                lost: List[str] = []
-                if "order" in c and len(group) == 1:
-                    lost.append("order")
-                for g in group:
-                    lost += self.extras(g, {"order"})
-                if lost:
-                    self.note(f"connector {id_} runs-on {c['to']}: fields not representable in text: "
-                              f"{', '.join(sorted(set(lost)))}")
-                out.append("on " + ", ".join(g["to"] for g in group))
-                i += len(group)
-                continue
             other_key = "from" if k == "read" else "to"
             refs = []
             while i < len(picked) and picked[i]["kind"] == k:
@@ -320,20 +300,23 @@ class _Printer:
         arrow = self.arrow_for(c)
         assert arrow is not None
         fan = ""
-        card, mode = c.get("cardinality"), c.get("mode")
-        lost = self.extras(c, {"label", "cardinality", "mode"})
-        card_ok = card == "*" or (isinstance(card, int) and not isinstance(card, bool) and card >= 1)
-        if card is not None and not card_ok:
-            lost.append("cardinality")
-        mode_ok = mode in cat.CONNECTOR_MODES
-        if mode is not None and not mode_ok:
-            lost.append("mode")
-        if card_ok and mode_ok:
-            fan = f"[{card}, {mode}]"
-        elif card_ok:
-            fan = f"[{card}]"
-        elif mode_ok:
-            fan = f"[{mode}]"
+        if c.get("kind") == "delegate":
+            lost = self.extras(c, {"label", "returns", "count", "async"})
+            if c.get("returns") is False:
+                arrow = "=>>"
+            elif "returns" in c and c.get("returns") is not True:
+                lost.append("returns")
+            count, is_async = c.get("count"), c.get("async")
+            count_ok = count == "*" or (isinstance(count, int) and not isinstance(count, bool) and count >= 1)
+            if count is not None and not count_ok:
+                lost.append("count")
+            if is_async is not None and not isinstance(is_async, bool):
+                lost.append("async")
+            parts = ([str(count)] if count_ok else []) + (["async"] if is_async is True else [])
+            if parts:
+                fan = "[" + ", ".join(parts) + "]"
+        else:
+            lost = self.extras(c, {"label"})
         text = f"{left or c['from']} {arrow}{fan} {right or c['to']}"
         label = c.get("label")
         if label is not None:
@@ -358,8 +341,6 @@ class _Printer:
             return None  # "agent on" would read as a clause
         if kind in cat.KIND_TO_KEYWORD:
             return cat.KIND_TO_KEYWORD[kind]
-        if isinstance(kind, str) and _is_profile_kind(kind):
-            return kind
         return None
 
     def declare(self, el: Dict[str, Any], i: int, j: int, inline_end: bool = False) -> Tuple[int, int]:
@@ -378,28 +359,24 @@ class _Printer:
 
         if kind in cat.CONTAINER_KINDS:
             head = [kw]
-            if kind == "environment":
-                env = el.get("env")
+            env = el.get("env")
+            if env is not None:
                 if env not in cat.ENV_KINDS:
-                    self.note(f"element {id_}: environment kind {env!r} is not valid; written as 'sandbox'")
-                    env = "sandbox"
-                head.append(env)
+                    self.note(f"element {id_}: environment kind {env!r} is not valid; left out")
+                else:
+                    head.append(env)
                 skip.add("env")
-                head.append(id_)
-            elif kind == "trust-boundary":
-                written = id_
-                m = re.fullmatch(r"(.+)-(\d+)", id_)
-                if m and m.group(1) in self.emitted and self.alloc(m.group(1)) == id_:
-                    written = m.group(1)
-                level = el.get("level")
-                if written in cat.TRUST_LEVELS:
-                    if level == written:
-                        skip.add("level")
-                    elif level is None:
-                        self.note(f"element {id_}: boundary will read back with level={written}")
-                head.append(written)
-            else:
-                head.append(id_)
+            written = id_
+            m = re.fullmatch(r"(.+)-(\d+)", id_)
+            if m and m.group(1) in cat.TRUST_LEVELS and m.group(1) in self.emitted and self.alloc(m.group(1)) == id_:
+                written = m.group(1)
+            trust = el.get("trust")
+            if written in cat.TRUST_LEVELS and written != "internal":
+                if trust == written:
+                    skip.add("trust")
+                elif trust is None:
+                    self.note(f"element {id_}: environment will read back with trust={written}")
+            head.append(written)
             attrs, lost = self.attrs(el, skip, explicit_in)
             self.write_decl(" ".join(head + label_part + attrs), [], lost + (["loop"] if "loop" in el else []), what)
             self.lines[-1] += " {"
@@ -430,22 +407,6 @@ class _Printer:
             skip.add("trigger")
             if self.alloc("start") != id_:
                 head.append(id_)
-        elif kind == "intermediate":
-            trig = el.get("trigger")
-            if trig not in cat.WAIT_TRIGGERS:
-                self.note(f"element {id_}: wait trigger {trig!r} is not valid; written as 'event'")
-                trig = "event"
-            head.append(trig)
-            skip.add("trigger")
-            if self.alloc("wait") != id_:
-                head.append(id_)
-        elif kind == "error":
-            if self.alloc("error") != id_:
-                head.append(id_)
-            at = el.get("attachedTo")
-            if isinstance(at, str) and _is_element_id(at):
-                tail.append(f"at {at}")
-                skip.add("attachedTo")
         elif kind == "end":
             outcome = el.get("outcome")
             if outcome not in cat.END_OUTCOMES:
@@ -473,6 +434,14 @@ class _Printer:
             tools, consumed = self.tool_entries(el, i)
             for t in self.elements[i + 1:i + 1 + consumed]:
                 self.emitted.add(t["id"])
+        models = el.get("model")
+        model_list = [models] if isinstance(models, str) else models if isinstance(models, list) else None
+        on_part: List[str] = []
+        if model_list and all(isinstance(x, str) and _is_ident(x) for x in model_list):
+            on_part = ["on " + ", ".join(model_list)]
+            skip.add("model")
+        else:
+            on_part = []
         attrs, lost = self.attrs(el, skip, explicit_in)
         self.emitted.add(id_)
         clauses = []
@@ -481,7 +450,7 @@ class _Printer:
         more, j = self.take_clauses(el, j) if not inline_end else ([], j)
         clauses += more
         clauses += self.loop_part(el, lost)
-        self.write_decl(" ".join(head + label_part + tail + attrs), clauses, lost, what)
+        self.write_decl(" ".join(head + label_part + tail + attrs + on_part), clauses, lost, what)
         return i + 1 + consumed, j
 
     def tool_entries(self, server: Dict[str, Any], i: int) -> Tuple[List[str], int]:
@@ -534,25 +503,14 @@ class _Printer:
     # ------------------------------------------------------------------
     def run(self) -> str:
         m = self.model
-        views = m.get("views") if isinstance(m.get("views"), list) else []
-        view_types = [v.get("type") for v in views if isinstance(v, dict)]
-        view = view_types[0] if view_types and view_types[0] in cat.VIEWS else "structure"
         meta = m.get("meta") if isinstance(m.get("meta"), dict) else {}
-        header = f"amn {view}"
+        header = "amn run" if m.get("mode") == "run" else "amn"
         if isinstance(meta.get("title"), str):
             header += " " + quote(meta["title"])
         out_head = [header]
         lost_meta = [k for k in meta if k != "title"]
         for k in lost_meta:
             out_head.append(f"{_INDENT}# meta.{k}: {str(meta[k])}".replace("\n", " "))
-        if len(view_types) > 1 or any(len(v) > 1 for v in views if isinstance(v, dict)):
-            out_head.append(f"{_INDENT}# views: {', '.join(str(t) for t in view_types)} (the text form keeps only the first)")
-        for p in m.get("profiles") or []:
-            if isinstance(p, dict) and isinstance(p.get("prefix"), str):
-                line = f"{_INDENT}profile {p['prefix']}"
-                if p.get("version") is not None:
-                    line += " " + quote(str(p["version"]))
-                out_head.append(line)
         self.lines = out_head
 
         i = j = 0

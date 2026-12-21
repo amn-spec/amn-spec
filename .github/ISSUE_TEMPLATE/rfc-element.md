@@ -29,10 +29,10 @@ Show the concept in at least two frameworks or products, so it isn't specific to
 How would it be written? For example:
 
 ```text
-amn flow
+amn
   ...
 ```
 
-## Could this be a profile instead?
+## Why not an existing kind?
 
-If the concept belongs to one framework or protocol, explain why it should still be in the core.
+v0.2 keeps the catalogue small on purpose. Explain why an existing kind with an attribute, or plain boxes and arrows, cannot say this.

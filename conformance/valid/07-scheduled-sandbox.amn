@@ -1,14 +1,14 @@
-amn flow "Scheduled agent in a sandbox"
+amn "Scheduled agent in a sandbox"
   models { model main "General model" }
   start schedule "Nightly at 02:00"
   env sandbox ci "CI sandbox" isolation=container egress=allowlist lifetime=ephemeral {
     agent fixer "Dependency updater" on main
-    exec tests "Test runner" side=read
+    tool tests "Test runner" side=read provider=builtin
   }
   mcp repo "Git host" tools open_pr(write)
   start -> fixer
   fixer ~> tests
   fixer ~> repo.open_pr
-  fixer -> approval review "Maintainer reviews PR"
+  fixer -> gate review "Maintainer reviews PR"
   review -> end artifact "Merged PR" : approved
   review -> end failed "PR closed" : rejected

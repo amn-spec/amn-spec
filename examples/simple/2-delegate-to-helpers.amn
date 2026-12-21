@@ -1,0 +1,8 @@
+amn "A lead agent with two helpers"
+  models { model big "Large model"; model fast "Fast model" }
+  start human "User asks" via chat
+  agent lead "Research lead" on big
+  agent web "Web researcher", docs "Docs researcher" on fast
+  start -> lead
+  lead =>[async] web, docs
+  lead -> end artifact "Report"

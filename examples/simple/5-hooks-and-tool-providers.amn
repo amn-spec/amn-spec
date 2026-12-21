@@ -1,13 +1,13 @@
-amn flow "A coding agent with a hook, and where its tools come from"
+amn "A coding agent with a hook, and where its tools come from"
   models { model main "Coding model" }
   start human "Developer asks" via cli
   env developer-machine laptop "Developer laptop" {
     agent coder "Coding agent" on main
-    tool bash "Bash" side=write provider=builtin
+    tool bash "Bash" type=code side=write provider=builtin
     mcp git "Git server" transport=stdio tools commit(write)
     hook nopush "Block force push" at coder event=pre-tool matcher="Bash(git push --force*)" effect=block
   }
-  boundary third-party {
+  env third-party {
     mcp tracker "Issue tracker" transport=http tools search_issues(read)
   }
   start -> coder

@@ -3,38 +3,32 @@
 // and orthogonal connector routing. Pure and deterministic.
 
 import {
-  FAMILY, CONTAINER_KINDS, CONTEXT_KINDS, CAPABILITY_KINDS, ACTOR_KINDS, REASONING_KINDS,
-  FLOW_CONNECTORS, VIEW_TYPES, coreKind,
+  FAMILY, CONTAINER_KINDS, CONTEXT_KINDS, CAPABILITY_KINDS,
+  FLOW_CONNECTORS, coreKind,
 } from './kinds.js';
+import { modelsOf, gateBy } from '../catalogue.js';
+import { unguardedWrites } from '../lint.js';
 import { textWidth, wrapText } from './glyphs.js';
 import { astar, occupy, simplify, pathHits } from './route.js';
 
-// ---------------------------------------------------------------- views
+// ---------------------------------------------------------------- mode
 
-/** Normalise a view argument (string, object or nothing) against the model. */
+/**
+ * The drawing mode: `run` (numbered steps from `run.steps`) when asked for, or
+ * when the document says `mode: "run"`; otherwise the one AMN diagram.
+ * @param {object} model @param {string|object} [view] `'run'`, `{ type: 'run' }` or nothing
+ */
 export function normView(model, view) {
-  const views = Array.isArray(model && model.views) ? model.views : [];
-  let v = view;
-  if (!v) v = views[0] || { type: 'flow' };
-  if (typeof v === 'string') {
-    const found = views.find((x) => x && x.type === v);
-    v = { ...(found || {}), type: v };
-  }
-  if (!VIEW_TYPES.includes(v.type)) v = { ...v, type: 'flow' };
-  return v;
-}
-
-function firstReasoning(els) {
-  for (const k of ['agent', 'orchestrator', 'subagent', 'evaluator', 'model-call']) {
-    const e = els.find((x) => coreKind(x) === k);
-    if (e) return e.id;
-  }
-  return null;
+  const asked = typeof view === 'string' ? view : view && typeof view === 'object' ? view.type : undefined;
+  const run = asked === 'run' || (asked === undefined && model && model.mode === 'run');
+  const opts = view && typeof view === 'object' ? view : {};
+  return { ...opts, type: run ? 'run' : 'diagram' };
 }
 
 /**
- * Decide which elements and connectors a view shows. Pure.
- * @returns {{type, view, elements: string[], connectors: number[], band: boolean, focus: string|null,
+ * Decide what to draw. Every element and connector is drawn; this works out
+ * the model band and, in run mode, which steps number which lines. Pure.
+ * @returns {{type, view, elements: string[], connectors: number[], band: boolean,
  *   steps: object[], connectorSteps: Object<number, number[]>, elementSteps: Object<string, number[]>}}
  */
 export function viewFilter(model, view) {
@@ -42,59 +36,14 @@ export function viewFilter(model, view) {
   const els = (model && Array.isArray(model.elements) ? model.elements : []).filter((e) => e && e.id != null);
   const cons = model && Array.isArray(model.connectors) ? model.connectors : [];
   const byId = new Map(els.map((e) => [e.id, e]));
-  const kindOf = (id) => coreKind(byId.get(id));
-  const famOf = (id) => FAMILY[kindOf(id)];
+  const famOf = (id) => FAMILY[coreKind(byId.get(id))];
   const type = v.type;
-  const show = new Set();
-  let focus = null;
-  let conShow = (c) => true;
+  const show = new Set(els.map((e) => e.id));
 
-  if (type === 'flow' || type === 'run') {
-    for (const e of els) show.add(e.id);
-  } else if (type === 'structure') {
-    for (const e of els) {
-      const fam = FAMILY[coreKind(e)];
-      if ((fam !== 'event' && fam !== 'control') || coreKind(e) === 'hook') show.add(e.id);
-    }
-    conShow = (c) => c.kind !== 'sequence';
-  } else if (type === 'deployment') {
-    const msg = new Set();
-    for (const c of cons) if (c.kind === 'message') { msg.add(c.from); msg.add(c.to); }
-    const runsFrom = new Set(cons.filter((c) => c.kind === 'runs-on').map((c) => c.from));
-    for (const e of els) {
-      const k = coreKind(e), fam = FAMILY[k];
-      if ((CONTAINER_KINDS.has(k) && k !== 'context-window') || fam === 'actor' || fam === 'model' ||
-          fam === 'capability' || k === 'memory' || (fam === 'event' && msg.has(e.id)) ||
-          ((k === 'evaluator' || k === 'guardrail') && runsFrom.has(e.id))) show.add(e.id);
-    }
-    const keep = new Set(['invoke', 'runs-on', 'delegate', 'handoff', 'message', 'return', 'sequence', 'read-write', 'write', 'read']);
-    conShow = (c) => keep.has(c.kind);
-  } else if (type === 'context') {
-    focus = v.focus && byId.has(v.focus) ? v.focus : firstReasoning(els);
-    if (focus) {
-      show.add(focus);
-      for (const c of cons) {
-        if (c.kind === 'read' && c.to === focus) show.add(c.from);
-        if (c.kind === 'read-write' && c.from === focus) show.add(c.to);
-      }
-      // the context windows holding them
-      for (const id of [...show]) {
-        let p = byId.get(id) && byId.get(id).in;
-        const seen = new Set();
-        while (p && byId.has(p) && !seen.has(p)) {
-          seen.add(p);
-          if (kindOf(p) === 'context-window') show.add(p);
-          p = byId.get(p).in;
-        }
-      }
-    }
-    conShow = (c) => (c.kind === 'read' && c.to === focus) || (c.kind === 'read-write' && c.from === focus);
-  }
-
-  // containers with nothing visible inside are dropped
+  // environments with nothing inside are dropped
   const hasContent = new Set();
   for (const e of els) {
-    if (!show.has(e.id) || CONTAINER_KINDS.has(coreKind(e))) continue;
+    if (CONTAINER_KINDS.has(coreKind(e))) continue;
     let p = e.in;
     const seen = new Set();
     while (p && byId.has(p) && !seen.has(p)) { seen.add(p); hasContent.add(p); p = byId.get(p).in; }
@@ -103,11 +52,11 @@ export function viewFilter(model, view) {
 
   const connectors = [];
   cons.forEach((c, i) => {
-    if (c && show.has(c.from) && show.has(c.to) && conShow(c)) connectors.push(i);
+    if (c && show.has(c.from) && show.has(c.to)) connectors.push(i);
   });
 
   const topModels = els.some((e) => show.has(e.id) && famOf(e.id) === 'model' && !containerChain(byId, e.id).some((p) => show.has(p)));
-  const band = topModels && v.modelLayer !== false && (type !== 'context');
+  const band = topModels && v.modelLayer !== false;
 
   // run steps
   const steps = [];
@@ -132,7 +81,7 @@ export function viewFilter(model, view) {
   });
 
   return {
-    type, view: v, focus,
+    type, view: v, focus: null,
     elements: els.filter((e) => show.has(e.id)).map((e) => e.id),
     connectors, band, steps, connectorSteps, elementSteps,
   };
@@ -156,15 +105,18 @@ const START_WORD = { human: 'Person starts', a2a: 'A2A request', mcp: 'MCP call'
   event: 'Event', api: 'API call' };
 const END_WORD = { returned: 'Result returned', artifact: 'Artifact delivered', handoff: 'Handoff', escalated: 'Escalated',
   failed: 'Failed', silent: 'Silent', result: 'Result returned' };
-const SIDE_MARK = { read: ' (r)', write: ' (w)', irreversible: ' (!)' };
+// What a tool does, in plain words.
+export const SIDE_WORD = { read: 'reads', write: 'writes', irreversible: "can't undo" };
 // Who provides a tool, as shown under its name.
 export const PROVIDER_WORD = { builtin: 'built-in', mcp: 'MCP', api: 'API', custom: 'own code' };
+export const TOOL_TYPE_WORD = { code: 'runs code', computer: 'computer use' };
+export const STORE_TYPE_WORD = { memory: 'agent memory', knowledge: 'knowledge base', database: 'database', files: 'files' };
 // MCP transports: stdio runs a local process, the rest go over the network.
 export function transportWord(t) {
   if (t == null || t === '') return '';
   const s = String(t).toLowerCase();
-  if (s === 'stdio') return 'local · stdio';
-  if (/http|sse|ws/.test(s)) return 'remote · HTTP';
+  if (s === 'stdio') return 'local';
+  if (/http|sse|ws/.test(s)) return 'remote';
   return String(t);
 }
 export const HOOK_EVENT_WORD = {
@@ -173,9 +125,14 @@ export const HOOK_EVENT_WORD = {
   'pre-compact': 'before compaction', notification: 'on notification',
 };
 export const HOOK_EFFECT_WORD = { block: 'blocks', modify: 'changes', inject: 'adds context', allow: 'allows', log: 'logs' };
+const GATE_WORD = { human: 'person approves', code: 'code check', model: 'model check' };
 /** True for elements drawn with the deterministic (code, not a model) corner mark. */
 export function isDeterministic(el, kind) {
-  return kind === 'hook' || (!!el && el.deterministic === true);
+  return kind === 'hook' || (kind === 'gate' && !!el && el.by === 'code') || (!!el && el.deterministic === true);
+}
+/** An environment that belongs to someone else: drawn with a dash-dot border and a lock. */
+export function isOutside(el) {
+  return !!el && (el.trust === 'third-party' || el.trust === 'untrusted');
 }
 
 function str(v) {
@@ -189,53 +146,41 @@ export function displayLabel(el) {
   const k = coreKind(el);
   if (k === 'start') return START_WORD[el.trigger] || 'Start';
   if (k === 'end') return END_WORD[el.outcome] || 'End';
-  if (k === 'intermediate') return 'Wait';
-  if (k === 'error') return 'Error';
   return String(el.id);
 }
 
 function subLabel(el, kind, tools) {
-  const k = kind;
-  if (el.kind !== k && typeof el.kind === 'string' && el.kind.includes(':')) return el.kind;
-  switch (k) {
+  switch (kind) {
     case 'mcp-server':
     {
       const tw = transportWord(el.transport);
-      if (tools && tools.length) return [tw, tools.map((t) => displayLabel(t) + (SIDE_MARK[t.side] || '')).join(' · ')].filter(Boolean).join(' · ');
+      if (tools && tools.length) {
+        return [tw, tools.map((t) => displayLabel(t) + (SIDE_WORD[t.side] ? ` (${SIDE_WORD[t.side]})` : '')).join(' · ')].filter(Boolean).join(' · ');
+      }
       return tw || 'MCP server';
     }
     case 'tool': {
-      const side = el.side === 'read' ? 'read-only' : el.side === 'write' ? 'writes' : el.side === 'irreversible' ? 'irreversible' : '';
       const prov = PROVIDER_WORD[el.provider] || '';
-      return [prov, side].filter(Boolean).join(' · ') || 'tool';
+      return [TOOL_TYPE_WORD[el.type] || '', prov, SIDE_WORD[el.side] || ''].filter(Boolean).join(' · ') || 'tool';
     }
     case 'hook': {
       const parts = [HOOK_EFFECT_WORD[el.effect] || str(el.effect), HOOK_EVENT_WORD[el.event] || str(el.event)].filter(Boolean);
       if (el.matcher != null && el.matcher !== '') parts.push(String(el.matcher));
       return parts.join(' · ') || 'hook';
     }
-    case 'code-execution': return str(el.runtime) || (el.side === 'read' ? 'read-only' : el.side ? str(el.side) : 'code execution');
-    case 'retrieval': return str(el.index) || 'retrieval';
     case 'skill': return 'skill';
     case 'model-call': return str(el.purpose) || 'model call';
-    case 'system-prompt': return el.version != null ? `system prompt v${el.version}` : 'system prompt';
-    case 'few-shot': return el.count != null ? `${el.count} examples` : 'few-shot examples';
-    case 'memory': return el.scope ? `${el.scope} memory` : 'memory';
-    case 'knowledge-source': return str(el.type) || 'knowledge';
+    case 'prompt': return el.version != null ? `prompt v${el.version}` : 'prompt';
+    case 'store':
+      if (STORE_TYPE_WORD[el.type]) return [STORE_TYPE_WORD[el.type], str(el.scope)].filter(Boolean).join(' · ');
+      return el.scope ? `${el.scope} store` : 'store';
     case 'artifact': return str(el.format) || 'artifact';
-    case 'orchestrator': return str(el.strategy) || 'orchestrator';
-    case 'subagent': return 'subagent';
     case 'human': return str(el.role);
     case 'external-system': return str(el.owner) || 'external system';
     case 'start': return el.channel ? `via ${el.channel}` : str(el.caller) || str(el.source) || '';
-    case 'intermediate': return str(el.trigger);
     case 'decision': return str(el.condition);
-    case 'guardrail': return str(el.type);
-    case 'approval': return [str(el.approver), el.timeout ? `timeout ${el.timeout}` : ''].filter(Boolean).join(' · ');
-    case 'evaluator': return [str(el.criteria), el.threshold != null ? `≥ ${el.threshold}` : ''].filter(Boolean).join(' ');
-    case 'parallel': return el.join ? `join ${el.join}` : '';
+    case 'gate': return [GATE_WORD[gateBy(el)], str(el.approver), el.timeout ? `timeout ${el.timeout}` : ''].filter(Boolean).join(' · ');
     case 'model': return [str(el.provider), str(el.hosting) || str(el.modelId)].filter(Boolean).join(' · ');
-    case 'model-router': return str(el.strategy) ? `${el.strategy} router` : 'model router';
     default: return '';
   }
 }
@@ -243,6 +188,7 @@ function subLabel(el, kind, tools) {
 export function containerSub(el, kind) {
   if (kind === 'environment') {
     const parts = [];
+    if (isOutside(el) && (el.label != null || el.id !== el.trust)) parts.push(String(el.trust).replace(/-/g, ' '));
     if (el.isolation) parts.push(String(el.isolation));
     if (el.lifetime) parts.push(String(el.lifetime));
     if (el.egress) parts.push(`egress ${el.egress}`);
@@ -252,8 +198,6 @@ export function containerSub(el, kind) {
     if (el.os) parts.push(String(el.os));
     return parts.join(' · ');
   }
-  if (kind === 'trust-boundary') return el.level && el.level !== el.id ? String(el.level) : '';
-  if (kind === 'context-window') return el.budget != null ? `budget ${Number(el.budget).toLocaleString('en-US')} tokens` : '';
   return '';
 }
 
@@ -281,12 +225,11 @@ function shapeOf(kind) {
   const fam = FAMILY[kind];
   if (fam === 'actor') return 'act';
   if (fam === 'capability') return 'cap';
-  if (kind === 'memory' || kind === 'knowledge-source') return 'cyl';
+  if (kind === 'store') return 'cyl';
   if (fam === 'context') return 'doc';
   if (kind === 'hook') return 'hook';
-  if (kind === 'guardrail' || kind === 'approval') return 'oct';
+  if (kind === 'gate') return 'oct';
   if (fam === 'control') return 'dia';
-  if (kind === 'error') return 'error';
   if (fam === 'event') return 'ev';
   if (fam === 'model') return 'slab';
   return 'act';
@@ -308,8 +251,6 @@ function metrics(el, kind, extra) {
     m.h = d.h + Math.max(0, nl - 2) * 14;
     m.inside = true;
     m.tx = d.tx;
-  } else if (shape === 'error') {
-    m.w = 22; m.h = 22; m.lines = [label]; m.sub = []; m.inside = false;
   } else {
     const size = shape === 'ev' ? 38 : 54;
     m.w = size; m.h = size;
@@ -334,8 +275,7 @@ function metrics(el, kind, extra) {
   if (extra.loop) { m.loop = true; m.fp.b = Math.max(m.fp.b, m.inside ? 10 : m.fp.b); }
   if (extra.lock) { m.lock = true; m.fp.l = Math.max(m.fp.l, 8); m.fp.t = Math.max(m.fp.t, 8); }
   if (extra.det) { m.det = true; m.fp.l = Math.max(m.fp.l, 5); m.fp.t = Math.max(m.fp.t, 5); }
-  if (kind === 'mcp-server' || kind === 'few-shot') { m.stacked = true; m.fp.t = Math.max(m.fp.t, 5); m.fp.r = Math.max(m.fp.r, 5); }
-  if (extra.errors) m.fp.b = Math.max(m.fp.b, 12);
+  if (kind === 'mcp-server') { m.stacked = true; m.fp.t = Math.max(m.fp.t, 5); m.fp.r = Math.max(m.fp.r, 5); }
   return m;
 }
 
@@ -357,15 +297,7 @@ function buildGraph(model, vf) {
   const kind = new Map(els.map((e) => [e.id, coreKind(e)]));
   const isCont = (id) => CONTAINER_KINDS.has(kind.get(id));
 
-  // virtual context window for the context view
-  let virtualWindow = null;
-  if (vf.type === 'context' && vf.focus && !vf.elements.some((id) => kind.get(id) === 'context-window')) {
-    const fe = byId.get(vf.focus);
-    virtualWindow = { id: '__context', kind: 'context-window', label: `${displayLabel(fe)} context` };
-    byId.set(virtualWindow.id, virtualWindow);
-    kind.set(virtualWindow.id, 'context-window');
-    shown.add(virtualWindow.id);
-  }
+  const virtualWindow = null;
 
   const parent = new Map();
   for (const id of shown) {
@@ -377,11 +309,10 @@ function buildGraph(model, vf) {
       if (shown.has(p) && isCont(p)) { found = p; break; }
       p = byId.get(p).in;
     }
-    if (virtualWindow && id !== vf.focus && id !== virtualWindow.id && !isCont(id)) found = virtualWindow.id;
     parent.set(id, found);
   }
 
-  // break container cycles (invalid models, W7)
+  // break container cycles (invalid models)
   for (const id of shown) {
     const seen = new Set([id]);
     let p = parent.get(id);
@@ -392,7 +323,7 @@ function buildGraph(model, vf) {
     }
   }
 
-  // MCP tools collapse into their server; error events sit on their host
+  // MCP tools collapse into their server
   const alias = new Map();
   const serverTools = new Map();
   for (const id of shown) {
@@ -405,23 +336,13 @@ function buildGraph(model, vf) {
   }
   const draw = (id) => alias.get(id) || id;
   const errorHost = new Map();
-  for (const id of shown) {
-    const e = byId.get(id);
-    if (kind.get(id) === 'error' && e.attachedTo != null && shown.has(e.attachedTo)) {
-      const h = draw(e.attachedTo);
-      if (!isCont(h) && h !== id) errorHost.set(id, h);
-    }
-  }
 
-  // runs-on badges
+  // model badges: the first model an element names
   const badge = new Map();
-  cons.forEach((c, i) => {
-    if (!c || c.kind !== 'runs-on' || !byId.has(c.to)) return;
-    const cur = badge.get(c.from);
-    if (!cur || (c.order != null && (cur.order == null || c.order < cur.order))) {
-      badge.set(c.from, { text: modelShort(displayLabel(byId.get(c.to))), order: c.order });
-    }
-  });
+  for (const e of els) {
+    const ms = modelsOf(e).filter((m) => byId.has(m));
+    if (ms.length && FAMILY[kind.get(e.id)] !== 'model') badge.set(e.id, { text: modelShort(displayLabel(byId.get(ms[0]))) });
+  }
 
   const nodes = new Map();
   const containers = new Map();
@@ -433,32 +354,33 @@ function buildGraph(model, vf) {
     if (alias.has(id)) continue;
     const k = kind.get(id);
     if (isCont(id)) {
-      const lab = e.label == null && k === 'trust-boundary' && e.level ? prettyWord(e.level) : displayLabel(e);
+      const lab = e.label == null && isOutside(e) && e.id === e.trust ? prettyWord(e.trust) : displayLabel(e);
       containers.set(id, { id, el: e, kind: k, parent: parent.get(id), label: lab, sub: containerSub(e, k) });
       continue;
     }
-    const b = e.badge != null ? String(e.badge) : badge.has(id) ? badge.get(id).text : (typeof e.model === 'string' ? e.model : null);
+    const b = e.badge != null ? String(e.badge) : badge.has(id) ? badge.get(id).text : null;
     const m = metrics(e, k, {
       sub: subLabel(e, k, serverTools.get(id)),
       badge: FAMILY[k] === 'model' || FAMILY[k] === 'event' ? null : b,
       loop: e.loop && typeof e.loop === 'object',
       lock: !!(e.lock || e.credentials),
-      errors: errorsOf.has(id),
       det: isDeterministic(e, k),
     });
     nodes.set(id, { id, el: e, kind: k, fam: FAMILY[k], parent: parent.get(id), m, order: nodes.size });
   }
 
   const edges = [];
+  const risky = new Set(unguardedWrites(model).map((u) => u.connector));
   for (const idx of vf.connectors) {
     const c = cons[idx];
     const a = draw(c.from), b = draw(c.to);
     if (a === b || !(nodes.has(a) || containers.has(a)) || !(nodes.has(b) || containers.has(b))) continue;
     if (containers.has(a) || containers.has(b)) continue;
     let label = c.label != null ? String(c.label) : '';
-    if (!label && alias.has(c.to) && c.kind !== 'runs-on') label = displayLabel(byId.get(c.to));
+    if (!label && alias.has(c.to)) label = displayLabel(byId.get(c.to));
     else if (!label && alias.has(c.from)) label = displayLabel(byId.get(c.from));
-    edges.push({ idx, c, kind: c.kind, from: a, to: b, label, card: c.cardinality, order: c.order });
+    const k = c.kind === 'delegate' && c.returns === false ? 'handoff' : c.kind;
+    edges.push({ idx, c, kind: k, from: a, to: b, label, card: c.count, risky: risky.has(idx) });
   }
   // Drawn-only lines that the model implies: a hook to the agent it is attached
   // to, and an API tool to the system it calls. They carry no connector index.
@@ -476,7 +398,31 @@ function buildGraph(model, vf) {
     synth += 1;
     edges.push({ idx: -synth, c: { kind: k, from, to, synthetic: true }, kind: k, from, to, label: '', synthetic: true });
   }
-  return { els, byId, kind, nodes, containers, edges, parent, alias, errorHost, errorsOf, virtualWindow, draw };
+  // who uses each model, for placing models under their users
+  const modelUsers = new Map();
+  for (const e of els) {
+    if (!nodes.has(e.id)) continue;
+    for (const m of modelsOf(e)) { if (!modelUsers.has(m)) modelUsers.set(m, []); modelUsers.get(m).push(e.id); }
+  }
+  // several calls along the same line (one agent, two tools of one MCP server) share one label
+  const sameLine = new Map();
+  for (const e of edges) {
+    if (e.synthetic) continue;
+    const key = `${e.from}|${e.to}|${e.kind}`;
+    const first = sameLine.get(key);
+    if (!first) { sameLine.set(key, e); continue; }
+    if (e.label && !first.label.split(' · ').includes(e.label)) first.label = first.label ? `${first.label} · ${e.label}` : e.label;
+    e.label = '';
+  }
+  // a fan-out count is drawn once, at the fork: on the first delegate from that source
+  const seenFork = new Set();
+  for (const e of edges) {
+    if (e.card == null) continue;
+    const key = `${e.from}|${e.card}`;
+    if (seenFork.has(key)) e.card = undefined; else seenFork.add(key);
+  }
+  const delegated = new Set(cons.filter((c) => c && c.kind === 'delegate').map((c) => draw(c.to)));
+  return { els, byId, kind, nodes, containers, edges, parent, alias, errorHost, errorsOf, virtualWindow, draw, modelUsers, delegated };
 }
 
 // ---------------------------------------------------------------- helpers
@@ -1084,8 +1030,8 @@ export function layout(model, opts = {}) {
       const top = H + (H ? 44 : 0);
       const ws = lm.map((id) => size.get(id).w);
       const desired = lm.map((id, i) => {
-        const users = edges.filter((e) => e.kind === 'runs-on' && e.to === id && itemAt(L, e.from) !== undefined);
-        const xs = users.map((e) => { const it = itemAt(L, e.from); const p = pos.get(it); return p.x + relAnchor(host(e.from), it).x; });
+        const users = (G.modelUsers.get(id) || []).filter((u) => itemAt(L, u) !== undefined);
+        const xs = users.map((u) => { const it = itemAt(L, u); const p = pos.get(it); return p.x + relAnchor(host(u), it).x; });
         return (xs.length ? mean(xs) : W / 2) - ws[i] / 2;
       });
       const idx = lm.map((_, i) => i).sort((a, b) => desired[a] - desired[b] || a - b);
@@ -1104,11 +1050,11 @@ export function layout(model, opts = {}) {
     const c = containers.get(C);
     const res = layoutLevel(C);
     const env = c.kind === 'environment';
-    const tab = c.kind === 'context-window' ? 0 : env ? 28 : 22;
+    const tab = env ? 28 : 22;
     const subW = c.sub ? textWidth(c.sub, 11.5) + 2 * 12 : 0;
-    const tabW = c.kind === 'context-window' ? textWidth(c.label, 11.5, true) + 50 + (c.sub ? textWidth(c.sub, 11.5) + 6 : 0)
-      : textWidth(c.label, 13, true) + (env || c.kind === 'trust-boundary' ? 42 : 20);
-    const padTop = (c.kind === 'context-window' ? 34 : PAD.top) + (c.sub && c.kind !== 'context-window' ? 22 : 0);
+    const outside = c.el && (c.el.trust === 'third-party' || c.el.trust === 'untrusted');
+    const tabW = textWidth(c.label, 13, true) + 42 + (outside && c.el.env ? 18 : 0);
+    const padTop = PAD.top + (c.sub ? 22 : 0);
     const bw = Math.max(res.w + 2 * PAD.x, tabW + 24, subW + 10, 120);
     const bh = Math.max(res.h + padTop + PAD.bottom, 70);
     const ox = Math.round((bw - res.w) / 2);
@@ -1146,9 +1092,9 @@ export function layout(model, opts = {}) {
     const top = MARGIN + root.h + 46;
     const ws = bandModels.map((id) => size.get(id).w);
     const desired = bandModels.map((id, i) => {
-      const users = edges.filter((e) => e.kind === 'runs-on' && e.to === id && !bandModels.includes(e.from));
-      const xs = users.map((e) => {
-        const h = host(e.from);
+      const users = (G.modelUsers.get(id) || []).filter((u) => !bandModels.includes(u) && nodes.has(u));
+      const xs = users.map((u) => {
+        const h = host(u);
         const a = absOf(h), so = shapeOff.get(h);
         return a.x + so.x + nodes.get(h).m.w / 2;
       });
@@ -1173,18 +1119,7 @@ export function layout(model, opts = {}) {
     if (G.errorHost.has(id)) continue;
     const a = absOf(id), so = shapeOff.get(id), s = size.get(id);
     outNodes[id] = { id, x: a.x + so.x, y: a.y + so.y, w: n.m.w, h: n.m.h, kind: n.kind, family: n.fam,
-      fp: { x: a.x, y: a.y, w: s.w, h: s.h }, m: n.m, el: n.el, parent: n.parent };
-  }
-  // error events on their host's bottom edge
-  for (const [h, list] of G.errorsOf) {
-    const hn = outNodes[h];
-    if (!hn) continue;
-    list.forEach((eid, i) => {
-      const n = nodes.get(eid);
-      const cx = hn.x + hn.w - 18 - i * 28, cy = hn.y + hn.h;
-      outNodes[eid] = { id: eid, x: cx - 11, y: cy - 11, w: 22, h: 22, kind: 'error', family: 'event',
-        fp: { x: cx - 11, y: cy - 11, w: 22, h: 22 }, m: n.m, el: n.el, parent: n.parent, host: h };
-    });
+      fp: { x: a.x, y: a.y, w: s.w, h: s.h }, m: n.m, el: n.el, parent: n.parent, delegated: G.delegated.has(id) };
   }
   for (const [id, c] of containers) {
     const a = absOf(id), b = boxOf.get(id);
@@ -1405,7 +1340,6 @@ export function layout(model, opts = {}) {
       { x: c.x - 3, y: c.y, w: 6, h: c.h }, { x: c.x + c.w - 3, y: c.y, w: 6, h: c.h });
     if (c.tab) labelObstacles.push({ x: c.x, y: c.y - c.tab, w: c.tabW, h: c.tab });
     if (c.sub) labelObstacles.push({ x: c.x, y: c.y + 8, w: textWidth(c.sub, 11.5) + 16, h: 20 });
-    if (c.kind === 'context-window') labelObstacles.push({ x: c.x, y: c.y, w: c.tabW, h: 28 });
   }
   if (band) labelObstacles.push({ x: 0, y: band.y - 2, w: width, h: 4 });
   const outEdges = [];
@@ -1454,12 +1388,12 @@ export function layout(model, opts = {}) {
         placedLabels.push({ x: labelPos[0] - lb.w / 2, y: labelPos[1] - lb.h / 2, w: lb.w, h: lb.h });
       }
     }
-    // gates where the connector crosses an environment or trust boundary
+    // gate marks only where a risky call crosses into another environment unguarded
     const gates = [];
-    if (e.kind !== 'runs-on') {
+    if (e.risky) {
       for (const cid of crossed(e)) {
         const c = outContainers[cid];
-        if (!c || (c.kind !== 'environment' && c.kind !== 'trust-boundary')) continue;
+        if (!c || c.kind !== 'environment') continue;
         for (let i = 0; i + 1 < pts.length; i++) {
           const [x1, y1] = pts[i], [x2, y2] = pts[i + 1];
           if (Math.abs(y1 - y2) < 0.5) {
@@ -1471,7 +1405,7 @@ export function layout(model, opts = {}) {
       }
     }
     outEdges.push({ connectorIndex: e.idx, kind: e.kind, from: e.from, to: e.to, points: pts, label: e.label || '',
-      labelPos, labelBox: lb, stepPos: e.stepPos || null, card: e.card, order: e.order, gates, steps: vf.connectorSteps[e.idx] || [], connector: e.c });
+      labelPos, labelBox: lb, stepPos: e.stepPos || null, card: e.card, gates, steps: vf.connectorSteps[e.idx] || [], connector: e.c });
   }
   outEdges.sort((p, q) => p.connectorIndex - q.connectorIndex);
 

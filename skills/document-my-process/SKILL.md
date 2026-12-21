@@ -5,7 +5,7 @@ description: Draw your own setup, or the run you just finished, as an interactiv
 
 # document-my-process
 
-Turn what you just did, or how you are built, into one self-contained HTML page drawn in AMN (Agent Modelling Notation). The page has flow, structure, deployment and run views, a detail panel for every element, a step-by-step run scrubber, and downloads for the JSON model, AMN text and SVG.
+Turn what you just did, or how you are built, into one self-contained HTML page drawn in AMN (Agent Modelling Notation). The page has the diagram with its key, a detail panel for every element, a step-by-step run scrubber, and downloads for the JSON model, AMN text and SVG.
 
 Everything you need is in this folder. It needs Python 3.9+ and nothing else.
 
@@ -17,11 +17,11 @@ Everything you need is in this folder. It needs Python 3.9+ and nothing else.
 
 ## Workflow
 
-1. **Collect.** From your own context, list: where you run (environment), the model you run on, your tools and MCP servers, skills you loaded, subagents you spawned, memory you read or wrote, and who asked. For a run, walk your transcript and note each meaningful step: who acted, what they called, a one-line summary of the input and the result, timing if known, and status.
+1. **Collect.** From your own context, list: where you run (environment), the model you run on, your tools and MCP servers, skills you loaded, agents you delegated to, stores (memory, files, knowledge bases) you read or wrote, and who asked. For a run, walk your transcript and note each meaningful step: who acted, what they called, a one-line summary of the input and the result, timing if known, and status.
 2. **Redact.** Never paste prompts, secrets, tokens, personal data or file contents. Summarise them. Refer to a system prompt by name only.
 3. **Model.** Write an AMN JSON model with no coordinates. Start from a skeleton:
    `python3 scripts/amn.py skeleton setup -o model.json` (your setup) or `python3 scripts/amn.py skeleton run -o model.json` (a run report), then rename, delete and add elements to match what you observed. See `references/cheatsheet.md` for every kind and field, `references/modelling-guide.md` for how to map an agent onto AMN, and `references/examples/` for worked models.
-4. **Validate.** `python3 scripts/amn.py validate model.json`. Fix every error (W1 to W7, S1). Warnings (W8 to W14, S2 to S4) are advice; fix them when you can.
+4. **Validate.** `python3 scripts/amn.py validate model.json`. Fix every error (`invalid`, `secret`). Warnings are advice; fix them when you can.
 5. **Build the page.** `python3 scripts/amn.py page model.json -o report.html --summary "One paragraph on what this shows"`. The builder refuses models that contain anything shaped like a secret.
 6. **Deliver.** Save or attach `report.html` where the user asked, and give a two-line summary of what the page shows.
 
@@ -31,6 +31,7 @@ Everything you need is in this folder. It needs Python 3.9+ and nothing else.
 - **Side effects.** Give every tool a `side`: `read`, `write` or `irreversible`.
 - **Where tools come from.** Give every tool a `provider`: `builtin` for your harness's own tools (Read, Write, Bash, web fetch), `api` with `system` naming the `external-system` it calls, or `custom`. Put MCP tools under their `mcp-server` and set its `transport` (`stdio` for a local server, `http` for a remote one).
 - **Hooks.** Draw each hook your harness runs (settings hooks, pre-commit checks, policy scripts) as a `hook` with `attachedTo` your agent, its `event`, `matcher` and `effect`. Mark other pure-code checks `deterministic: true`. Only draw hooks you can see in your configuration; mark guesses `inferred`.
+- **Models.** Give every agent and model call a `model`. Mark plain-code checks as gates with `by: code`.
 - **Bounded size.** Keep diagrams to about 30 elements. Runs over about 200 steps: give each step a `phase` and collapse to one step per phase.
 - **Where it runs.** Always draw at least the outermost environment (`developer-machine`, `sandbox`, `vendor-hosted`, `self-hosted` or `client-device`).
 
@@ -39,12 +40,12 @@ Everything you need is in this folder. It needs Python 3.9+ and nothing else.
 Write the diagram in AMN text instead, in a fenced code block tagged `amn`, which any AMN renderer can draw later:
 
 ```amn
-amn flow "Fixing the login bug"
+amn "Fixing the login bug"
   models { model main "My model" }
   start human "User asks" via cli
   env developer-machine laptop "Developer laptop" {
     agent me "Coding agent" on main
-    exec shell "Shell" side=write
+    tool shell "Shell" side=write provider=builtin
   }
   start -> me
   me ~> shell

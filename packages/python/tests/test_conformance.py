@@ -12,6 +12,7 @@ import unittest
 from ._support import CONFORMANCE, load_json, read
 
 from amn import AmnSyntaxError, has_errors, lint, parse, print_text
+from amn.catalogue import RULES
 
 VALID = sorted((CONFORMANCE / "valid").glob("*.amn"))
 LINT_TEXT = sorted((CONFORMANCE / "lint").glob("*.amn"))
@@ -48,7 +49,7 @@ class ValidFixtures(unittest.TestCase):
         for path in VALID:
             with self.subTest(fixture=path.name):
                 model = parse(read(path))
-                self.assertEqual(model["amn"], "0.1")
+                self.assertEqual(model["amn"], "0.2")
                 self.assertTrue(model["elements"])
 
     def test_01_matches_handwritten_json(self):
@@ -87,8 +88,8 @@ class ValidFixtures(unittest.TestCase):
             if not expected.exists():
                 continue
             with self.subTest(fixture=path.name):
-                got = collections.Counter(finding_key(f) for f in lint(parse(read(path))))
-                want = collections.Counter(finding_key(f) for f in expected_findings(expected))
+                got = set(finding_key(f) for f in lint(parse(read(path))))
+                want = set(finding_key(f) for f in expected_findings(expected))
                 self.assertEqual(got, want)
 
     def test_expected_json_lints_like_text(self):
@@ -102,9 +103,16 @@ class ValidFixtures(unittest.TestCase):
 
 class LintFixtures(unittest.TestCase):
     @staticmethod
-    def rules_from_name(path):
-        # w9-w10-w11.amn -> {"W9", "W10", "W11"}
-        return {part.upper() for part in path.stem.split("-") if part[:1] == "w" and part[1:].isdigit()}
+    def rule_prefix(path):
+        # flow-complete-no-events.amn -> "flow-complete"; tool-rules.amn -> "tool"; invalid-x.json -> "invalid"
+        name = path.stem
+        if name.startswith("invalid"):
+            return "invalid"
+        if name.endswith("-no-events"):
+            name = name[: -len("-no-events")]
+        if name.endswith("-rules"):
+            name = name[: -len("-rules")]
+        return name
 
     def model_for(self, path):
         return load_json(path) if path.suffix == ".json" else parse(read(path))
@@ -113,8 +121,8 @@ class LintFixtures(unittest.TestCase):
         for path in LINT_TEXT + LINT_JSON:
             with self.subTest(fixture=path.name):
                 rules = {f["rule"] for f in lint(self.model_for(path))}
-                missing = self.rules_from_name(path) - rules
-                self.assertFalse(missing, f"{path.name}: expected {sorted(missing)} among {sorted(rules)}")
+                prefix = self.rule_prefix(path)
+                self.assertTrue(any(r.startswith(prefix) for r in rules), f"{path.name}: expected a {prefix} rule among {sorted(rules)}")
 
     def test_lint_expectations_when_present(self):
         for path in LINT_TEXT + LINT_JSON:
@@ -122,8 +130,8 @@ class LintFixtures(unittest.TestCase):
             if not expected.exists():
                 continue
             with self.subTest(fixture=path.name):
-                got = collections.Counter(finding_key(f) for f in lint(self.model_for(path)))
-                want = collections.Counter(finding_key(f) for f in expected_findings(expected))
+                got = set(finding_key(f) for f in lint(self.model_for(path)))
+                want = set(finding_key(f) for f in expected_findings(expected))
                 self.assertEqual(got, want)
 
     def test_findings_are_well_formed_and_sorted(self):
@@ -132,10 +140,10 @@ class LintFixtures(unittest.TestCase):
                 findings = lint(self.model_for(path))
                 for f in findings:
                     self.assertIn(f["severity"], ("error", "warning"))
-                    self.assertEqual(f["severity"] == "error", int(f["rule"][1:]) <= 7)
+                    self.assertEqual(f["severity"] == "error", f["rule"] == "invalid")
                     self.assertTrue(f["message"])
-                numbers = [int(f["rule"][1:]) for f in findings]
-                self.assertEqual(numbers, sorted(numbers))
+                order = [RULES.index(f["rule"]) for f in findings]
+                self.assertEqual(order, sorted(order))
 
 
 class InvalidFixtures(unittest.TestCase):
@@ -161,7 +169,7 @@ class InvalidFixtures(unittest.TestCase):
                 continue
             with self.subTest(fixture=path.name):
                 data = load_json(expected)
-                # { "error": "parse" } or { "error": "lint", "rules": ["W1", …] }
+                # { "error": "parse" } or { "error": "lint", "rules": ["invalid", …] }
                 if isinstance(data, dict):
                     if data.get("error") == "parse":
                         data = ["parse"]

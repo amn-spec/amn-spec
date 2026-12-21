@@ -1,11 +1,11 @@
-/*! amn-notation 0.1.0 | MIT | bundled from src/ by scripts/build.mjs */
+/*! amn-notation 0.2.0 | MIT | bundled from src/ by scripts/build.mjs */
 (function () {
 'use strict';
 // ---- src/catalogue.js
 const __m5 = (function () {
 // @ts-check
 /**
- * The AMN v0.1 kind catalogue: the single source of truth for element kinds,
+ * The AMN v0.2 kind catalogue: the single source of truth for element kinds,
  * text keywords, connector kinds and arrows, enum values and aliases, and the
  * kind families the linter and renderer use. See docs/model.md.
  *
@@ -13,51 +13,33 @@ const __m5 = (function () {
  */
 
 /** Language version written in the `amn` field. */
-const AMN_VERSION = '0.1';
-
-/** The five diagram views. */
-const VIEWS = ['structure', 'flow', 'run', 'context', 'deployment'];
+const AMN_VERSION = '0.2';
 
 /**
  * Every core element kind with its family, text keyword, and whether it is a
- * container. Family names: actor, capability, context, control, boundary,
- * event, environment, model.
+ * container. Family names: actor, capability, context, control, event,
+ * environment, model.
  *
  * @type {Record<string, { family: string, keyword: string, container?: boolean }>}
  */
 const ELEMENT_KINDS = {
   agent: { family: 'actor', keyword: 'agent' },
-  orchestrator: { family: 'actor', keyword: 'orchestrator' },
-  subagent: { family: 'actor', keyword: 'subagent' },
   human: { family: 'actor', keyword: 'human' },
   'external-system': { family: 'actor', keyword: 'system' },
   tool: { family: 'capability', keyword: 'tool' },
   'mcp-server': { family: 'capability', keyword: 'mcp' },
-  skill: { family: 'capability', keyword: 'skill' },
-  'code-execution': { family: 'capability', keyword: 'exec' },
-  retrieval: { family: 'capability', keyword: 'retrieval' },
   'model-call': { family: 'capability', keyword: 'modelcall' },
-  'system-prompt': { family: 'context', keyword: 'prompt' },
-  'few-shot': { family: 'context', keyword: 'fewshot' },
-  memory: { family: 'context', keyword: 'memory' },
-  'knowledge-source': { family: 'context', keyword: 'knowledge' },
+  prompt: { family: 'context', keyword: 'prompt' },
+  skill: { family: 'context', keyword: 'skill' },
+  store: { family: 'context', keyword: 'store' },
   artifact: { family: 'context', keyword: 'artifact' },
-  'context-window': { family: 'context', keyword: 'window', container: true },
   decision: { family: 'control', keyword: 'decision' },
-  parallel: { family: 'control', keyword: 'parallel' },
-  guardrail: { family: 'control', keyword: 'guardrail' },
-  approval: { family: 'control', keyword: 'approval' },
-  evaluator: { family: 'control', keyword: 'evaluator' },
+  gate: { family: 'control', keyword: 'gate' },
   hook: { family: 'control', keyword: 'hook' },
-  'trust-boundary': { family: 'boundary', keyword: 'boundary', container: true },
-  group: { family: 'boundary', keyword: 'group', container: true },
   start: { family: 'event', keyword: 'start' },
-  intermediate: { family: 'event', keyword: 'wait' },
   end: { family: 'event', keyword: 'end' },
-  error: { family: 'event', keyword: 'error' },
   environment: { family: 'environment', keyword: 'env', container: true },
   model: { family: 'model', keyword: 'model' },
-  'model-router': { family: 'model', keyword: 'router' },
 };
 
 /** All core element kind names. */
@@ -82,79 +64,65 @@ const SIMPLE_KEYWORDS = Object.entries(ELEMENT_KINDS)
   .map(([, info]) => info.keyword);
 
 // ---------------------------------------------------------------------------
-// Linter families (docs/model.md section 6)
+// Families used by the linter and renderer (docs/model.md section 5)
 
-const ACTOR_KINDS = new Set(['agent', 'orchestrator', 'subagent', 'human', 'external-system']);
-const REASONING_KINDS = new Set(['agent', 'orchestrator', 'subagent', 'evaluator', 'model-call']);
-const CAPABILITY_KINDS = new Set(['tool', 'mcp-server', 'skill', 'code-execution', 'retrieval', 'model-call']);
-/** Context kinds as the linter uses them (context windows are containers, not context). */
-const CONTEXT_KINDS = new Set(['system-prompt', 'few-shot', 'memory', 'knowledge-source', 'artifact']);
-const CONTAINER_KINDS = new Set(['environment', 'trust-boundary', 'group', 'context-window']);
-const CONTROL_KINDS = new Set(['decision', 'parallel', 'guardrail', 'approval', 'evaluator']);
-const EVENT_KINDS = new Set(['start', 'intermediate', 'end', 'error']);
-const MODEL_KINDS = new Set(['model', 'model-router']);
-/** Flow kinds: events, actors and control (plus anything a sequence touches). */
-const FLOW_KINDS = new Set([...EVENT_KINDS, ...ACTOR_KINDS, ...CONTROL_KINDS]);
+const ACTOR_KINDS = new Set(['agent', 'human', 'external-system']);
+/** Kinds that call a model and so must name one (rule model-stated). Gates with `by=model` count too. */
+const REASONING_KINDS = new Set(['agent', 'model-call']);
+const CAPABILITY_KINDS = new Set(['tool', 'mcp-server', 'model-call']);
+const CONTEXT_KINDS = new Set(['prompt', 'skill', 'store', 'artifact']);
+const CONTAINER_KINDS = new Set(['environment']);
+const CONTROL_KINDS = new Set(['decision', 'gate', 'hook']);
+const EVENT_KINDS = new Set(['start', 'end']);
+const MODEL_KINDS = new Set(['model']);
+/** Flow kinds: events, actors, decisions and gates (plus anything a sequence touches). */
+const FLOW_KINDS = new Set([...EVENT_KINDS, ...ACTOR_KINDS, 'decision', 'gate']);
 
 // ---------------------------------------------------------------------------
 // Connectors
 
 /** All core connector kinds. */
-const CONNECTOR_KINDS = [
-  'sequence', 'delegate', 'handoff', 'return', 'invoke', 'read', 'write',
-  'read-write', 'message', 'produces', 'runs-on',
-];
+const CONNECTOR_KINDS = ['sequence', 'delegate', 'invoke', 'read', 'write', 'read-write'];
 
-/** Connector kinds that carry flow (W4 reachability, W8 upstream walk). */
-const FLOW_CONNECTORS = new Set(['sequence', 'delegate', 'handoff', 'message', 'return']);
+/** Connector kinds that carry flow (reachability, the upstream walk for gates). */
+const FLOW_CONNECTORS = new Set(['sequence', 'delegate']);
 
 /**
  * Arrow token → connector kind. `..>` is `read` or `write` depending on the
- * left node (resolved by the parser), and `<=` points right-to-left: `a <= b`
- * is a `return` from `b` to `a`.
+ * left node (resolved by the parser); `=>>` is a delegate that does not
+ * return (`returns: false`, a handoff).
  */
 const ARROWS = {
   '->': 'sequence',
   '=>': 'delegate',
-  '=>>': 'handoff',
-  '<=': 'return',
+  '=>>': 'delegate',
   '~>': 'invoke',
   '..>': 'read-or-write',
-  '-->': 'message',
 };
 
 /** Connector kind → arrow token, for kinds that have one. */
 const KIND_TO_ARROW = {
   sequence: '->',
   delegate: '=>',
-  handoff: '=>>',
-  return: '<=',
   invoke: '~>',
   read: '..>',
   write: '..>',
-  message: '-->',
 };
-
-/** Connector modes written in a fan-out (`[3, parallel]`). */
-const CONNECTOR_MODES = ['parallel', 'async'];
 
 /** Clause keyword → connector kind for ref-list clauses. */
 const REF_CLAUSES = {
   reads: 'read',
   writes: 'write',
   readwrites: 'read-write',
-  produces: 'produces',
 };
 
 /** Keywords that start a clause; a line starting with one continues the line before. */
-const CLAUSE_KEYWORDS = ['on', 'reads', 'writes', 'readwrites', 'produces', 'tools', 'loop', 'via'];
+const CLAUSE_KEYWORDS = ['on', 'reads', 'writes', 'readwrites', 'tools', 'loop', 'via'];
 
 // ---------------------------------------------------------------------------
 // Enums and aliases
 
 const START_TRIGGERS = ['human', 'a2a', 'mcp', 'parent', 'schedule', 'event', 'api'];
-/** Triggers for intermediate (`wait`) events, as the schema allows them. */
-const WAIT_TRIGGERS = ['human', 'a2a', 'timer', 'event', 'mcp'];
 /** Accepted when reading, never written. */
 const TRIGGER_ALIASES = { webhook: 'event', spawn: 'parent' };
 
@@ -166,10 +134,13 @@ const ENV_KINDS = ['developer-machine', 'sandbox', 'vendor-hosted', 'self-hosted
 /** Accepted when reading, never written. */
 const ENV_ALIASES = { client: 'client-device' };
 
+/** Who an environment belongs to. `internal` is the default and is not written. */
 const TRUST_LEVELS = ['internal', 'third-party', 'untrusted'];
 const SIDES = ['read', 'write', 'irreversible'];
-/** What provides a tool: the agent harness, an MCP server, a direct API call, or the app's own code. */
+/** What provides a tool: the agent harness, an MCP server, a direct API call, or the team's own code. */
 const TOOL_PROVIDERS = ['builtin', 'mcp', 'api', 'custom'];
+/** Who decides at a gate: a person (approval), plain code, or a model. */
+const GATE_BY = ['human', 'code', 'model'];
 /** Lifecycle points a hook can attach to. */
 const HOOK_EVENTS = ['session-start', 'user-prompt', 'pre-tool', 'post-tool', 'pre-response', 'stop', 'subagent-stop', 'pre-compact', 'notification'];
 /** What a hook does when it fires. */
@@ -177,25 +148,31 @@ const HOOK_EFFECTS = ['block', 'modify', 'inject', 'allow', 'log'];
 /** Strength of a side effect, for "strongest side" comparisons. */
 const SIDE_RANK = { read: 1, write: 2, irreversible: 3 };
 const EGRESS = ['open', 'allowlist', 'none'];
-const MEMORY_SCOPES = ['turn', 'session', 'user', 'project'];
-const JOIN_RULES = ['all', 'first', 'quorum'];
-const ORCHESTRATOR_STRATEGIES = ['planner', 'router', 'supervisor'];
-const ROUTER_STRATEGIES = ['route', 'cascade', 'fallback'];
-const GUARDRAIL_TYPES = ['policy', 'schema', 'pii', 'injection'];
+const STORE_SCOPES = ['turn', 'session', 'user', 'project', 'shared'];
+/** What a store holds. `memory` and `knowledge` get their own glyph; the rest are a plain cylinder. */
+const STORE_TYPES = ['memory', 'knowledge', 'database', 'files'];
+/** What a tool does, where it matters for review. Absent means an ordinary tool. */
+const TOOL_TYPES = ['code', 'computer'];
+/** `type` → glyph for stores and tools that have one. */
+const TYPE_GLYPHS = {
+  store: { memory: 'bookmark', knowledge: 'magnifier' },
+  tool: { code: 'terminal', computer: 'pointer' },
+};
 const MODEL_HOSTING = ['vendor-api', 'cloud-marketplace', 'local'];
 const STEP_STATUSES = ['ok', 'error', 'retried', 'skipped'];
+
+/** The lint rules, in report order. `invalid` is the only error. */
+const RULES = [
+  'invalid', 'flow-complete', 'gate-reject-path', 'unguarded-write', 'tool-side-effect',
+  'tool-provider', 'model-stated', 'deterministic-no-model', 'loop-limit',
+];
 
 // ---------------------------------------------------------------------------
 // Helpers
 
-/** @param {unknown} kind @returns {boolean} true for `prefix:name` profile kinds */
-function isProfileKind(kind) {
-  return typeof kind === 'string' && /^[A-Za-z][A-Za-z0-9_-]*:[A-Za-z][A-Za-z0-9_-]*$/.test(kind);
-}
-
 /**
  * Resolve a core kind name or text keyword to the core kind name.
- * @param {unknown} name e.g. `knowledge` or `knowledge-source`
+ * @param {unknown} name e.g. `store` or `mcp`
  * @returns {string | undefined}
  */
 function coreKind(name) {
@@ -206,23 +183,20 @@ function coreKind(name) {
 }
 
 /**
- * The core kind an element behaves as: its kind, or for a profile kind the
- * core kind named by `extends`. Undefined when neither is a core kind.
- * @param {{ kind?: unknown, extends?: unknown } | undefined | null} element
+ * The core kind of an element, or undefined when it has none.
+ * @param {{ kind?: unknown } | undefined | null} element
  * @returns {string | undefined}
  */
 function effectiveKind(element) {
   if (!element) return undefined;
-  const direct = coreKind(element.kind);
-  if (direct && !isProfileKind(element.kind)) return direct;
-  if (isProfileKind(element.kind)) return coreKind(element.extends);
-  return undefined;
+  const k = element.kind;
+  return typeof k === 'string' && Object.prototype.hasOwnProperty.call(ELEMENT_KINDS, k) ? k : undefined;
 }
 
 /**
  * Family of an element or kind name (actor, capability, context, control,
- * boundary, event, environment, model). Profile kinds use their `extends`.
- * @param {string | { kind?: unknown, extends?: unknown }} elementOrKind
+ * event, environment, model).
+ * @param {string | { kind?: unknown }} elementOrKind
  * @returns {string | undefined}
  */
 function familyOf(elementOrKind) {
@@ -235,37 +209,55 @@ function isContainerKind(kind) {
   return !!kind && CONTAINER_KINDS.has(kind);
 }
 
+/**
+ * The models an element names in `model` (a string or a list), as a list.
+ * @param {{ model?: unknown } | undefined | null} element
+ * @returns {string[]}
+ */
+function modelsOf(element) {
+  if (!element) return [];
+  const m = element.model;
+  if (typeof m === 'string') return [m];
+  if (Array.isArray(m)) return m.filter((x) => typeof x === 'string');
+  return [];
+}
+
+/**
+ * True for elements that are plain code, not a model: hooks, gates decided by
+ * code, and anything marked `deterministic: true`.
+ * @param {{ kind?: unknown, by?: unknown, deterministic?: unknown } | undefined | null} element
+ */
+function isDeterministic(element) {
+  if (!element) return false;
+  const k = effectiveKind(element);
+  return k === 'hook' || (k === 'gate' && element.by === 'code') || element.deterministic === true;
+}
+
+/** Gate decider, defaulting to a person. @param {{ by?: unknown }} element */
+function gateBy(element) {
+  return typeof element.by === 'string' && GATE_BY.includes(element.by) ? element.by : 'human';
+}
+
 const KIND_GLYPHS = {
   agent: 'spark',
-  subagent: 'spark',
-  orchestrator: 'hub',
   human: 'person',
   'external-system': 'gear',
   tool: 'wrench',
   'mcp-server': 'plug',
-  skill: 'book',
-  'code-execution': 'terminal',
-  retrieval: 'magnifier',
   'model-call': 'chip',
-  'system-prompt': 'slash',
-  'few-shot': 'list',
-  memory: 'clock',
-  'knowledge-source': 'book',
+  prompt: 'slash',
+  skill: 'book',
+  store: null,
   artifact: 'lines',
-  'context-window': 'frame',
   decision: null,
-  parallel: 'plus',
-  guardrail: 'shield',
-  approval: 'person',
-  evaluator: 'check',
+  hook: 'hook',
   model: null,
-  'model-router': 'branch',
-  'trust-boundary': 'lock',
-  group: null,
-  error: 'bolt',
 };
 
-/** Trigger → glyph for start and intermediate events. */
+/** Gate `by` → glyph. */
+const GATE_GLYPHS = { human: 'person', code: 'shield', model: 'spark' };
+
+/** Trigger → glyph for start events. */
 const TRIGGER_GLYPHS = {
   human: 'person',
   a2a: 'a2a',
@@ -274,7 +266,6 @@ const TRIGGER_GLYPHS = {
   schedule: 'clock',
   event: 'envelope',
   api: 'braces',
-  timer: 'clock',
 };
 
 /** End outcome → glyph (`null` = no glyph). */
@@ -287,7 +278,7 @@ const OUTCOME_GLYPHS = {
   silent: null,
 };
 
-/** Environment `env` → glyph on the name tab. */
+/** Environment `env` → glyph on the name tab. A third-party place with no `env` gets a lock. */
 const ENV_GLYPHS = {
   'developer-machine': 'laptop',
   sandbox: 'sandbox',
@@ -298,18 +289,18 @@ const ENV_GLYPHS = {
 
 /**
  * Glyph name drawn inside an element's shape, or `null` when the element has
- * no glyph (decision, model, group, silent end, unknown kinds). Profile kinds
- * use the glyph of the core kind they extend; events and environments pick
- * their glyph from `trigger`, `outcome` or `env` (aliases accepted).
+ * no glyph (decision, model, silent end, unknown kinds). Events, gates and
+ * environments pick their glyph from `trigger`, `outcome`, `by` or `env`
+ * (aliases accepted).
  *
- * @param {{ kind?: unknown, extends?: unknown, trigger?: unknown, outcome?: unknown, env?: unknown }} element
+ * @param {{ kind?: unknown, trigger?: unknown, outcome?: unknown, env?: unknown, by?: unknown, trust?: unknown, type?: unknown }} element
  * @returns {string | null}
  */
 function glyphFor(element) {
   const kind = effectiveKind(element);
   if (!kind) return null;
   const str = (/** @type {unknown} */ v) => (typeof v === 'string' ? v : '');
-  if (kind === 'start' || kind === 'intermediate') {
+  if (kind === 'start') {
     const t = str(element.trigger);
     const trigger = /** @type {Record<string,string>} */ (TRIGGER_ALIASES)[t] || t;
     return /** @type {Record<string,string>} */ (TRIGGER_GLYPHS)[trigger] || null;
@@ -320,46 +311,46 @@ function glyphFor(element) {
     const glyph = /** @type {Record<string,string|null>} */ (OUTCOME_GLYPHS)[outcome];
     return glyph === undefined ? null : glyph;
   }
+  if (kind === 'gate') return /** @type {Record<string,string>} */ (GATE_GLYPHS)[gateBy(element)];
   if (kind === 'environment') {
     const e = str(element.env);
     const env = /** @type {Record<string,string>} */ (ENV_ALIASES)[e] || e;
-    return /** @type {Record<string,string>} */ (ENV_GLYPHS)[env] || null;
+    return /** @type {Record<string,string>} */ (ENV_GLYPHS)[env] || 'lock';
+  }
+  if (kind === 'store' || kind === 'tool') {
+    const byType = /** @type {Record<string,string>} */ (TYPE_GLYPHS[kind])[str(element.type)];
+    if (byType) return byType;
   }
   const glyph = /** @type {Record<string,string|null>} */ (KIND_GLYPHS)[kind];
   return glyph === undefined ? null : glyph;
 }
 
-return { AMN_VERSION: AMN_VERSION, VIEWS: VIEWS, ELEMENT_KINDS: ELEMENT_KINDS, CORE_KINDS: CORE_KINDS, KEYWORD_TO_KIND: KEYWORD_TO_KIND, KIND_TO_KEYWORD: KIND_TO_KEYWORD, SIMPLE_KEYWORDS: SIMPLE_KEYWORDS, ACTOR_KINDS: ACTOR_KINDS, REASONING_KINDS: REASONING_KINDS, CAPABILITY_KINDS: CAPABILITY_KINDS, CONTEXT_KINDS: CONTEXT_KINDS, CONTAINER_KINDS: CONTAINER_KINDS, CONTROL_KINDS: CONTROL_KINDS, EVENT_KINDS: EVENT_KINDS, MODEL_KINDS: MODEL_KINDS, FLOW_KINDS: FLOW_KINDS, CONNECTOR_KINDS: CONNECTOR_KINDS, FLOW_CONNECTORS: FLOW_CONNECTORS, ARROWS: ARROWS, KIND_TO_ARROW: KIND_TO_ARROW, CONNECTOR_MODES: CONNECTOR_MODES, REF_CLAUSES: REF_CLAUSES, CLAUSE_KEYWORDS: CLAUSE_KEYWORDS, START_TRIGGERS: START_TRIGGERS, WAIT_TRIGGERS: WAIT_TRIGGERS, TRIGGER_ALIASES: TRIGGER_ALIASES, END_OUTCOMES: END_OUTCOMES, OUTCOME_ALIASES: OUTCOME_ALIASES, ENV_KINDS: ENV_KINDS, ENV_ALIASES: ENV_ALIASES, TRUST_LEVELS: TRUST_LEVELS, SIDES: SIDES, TOOL_PROVIDERS: TOOL_PROVIDERS, HOOK_EVENTS: HOOK_EVENTS, HOOK_EFFECTS: HOOK_EFFECTS, SIDE_RANK: SIDE_RANK, EGRESS: EGRESS, MEMORY_SCOPES: MEMORY_SCOPES, JOIN_RULES: JOIN_RULES, ORCHESTRATOR_STRATEGIES: ORCHESTRATOR_STRATEGIES, ROUTER_STRATEGIES: ROUTER_STRATEGIES, GUARDRAIL_TYPES: GUARDRAIL_TYPES, MODEL_HOSTING: MODEL_HOSTING, STEP_STATUSES: STEP_STATUSES, isProfileKind: isProfileKind, coreKind: coreKind, effectiveKind: effectiveKind, familyOf: familyOf, isContainerKind: isContainerKind, TRIGGER_GLYPHS: TRIGGER_GLYPHS, OUTCOME_GLYPHS: OUTCOME_GLYPHS, ENV_GLYPHS: ENV_GLYPHS, glyphFor: glyphFor };
+return { AMN_VERSION: AMN_VERSION, ELEMENT_KINDS: ELEMENT_KINDS, CORE_KINDS: CORE_KINDS, KEYWORD_TO_KIND: KEYWORD_TO_KIND, KIND_TO_KEYWORD: KIND_TO_KEYWORD, SIMPLE_KEYWORDS: SIMPLE_KEYWORDS, ACTOR_KINDS: ACTOR_KINDS, REASONING_KINDS: REASONING_KINDS, CAPABILITY_KINDS: CAPABILITY_KINDS, CONTEXT_KINDS: CONTEXT_KINDS, CONTAINER_KINDS: CONTAINER_KINDS, CONTROL_KINDS: CONTROL_KINDS, EVENT_KINDS: EVENT_KINDS, MODEL_KINDS: MODEL_KINDS, FLOW_KINDS: FLOW_KINDS, CONNECTOR_KINDS: CONNECTOR_KINDS, FLOW_CONNECTORS: FLOW_CONNECTORS, ARROWS: ARROWS, KIND_TO_ARROW: KIND_TO_ARROW, REF_CLAUSES: REF_CLAUSES, CLAUSE_KEYWORDS: CLAUSE_KEYWORDS, START_TRIGGERS: START_TRIGGERS, TRIGGER_ALIASES: TRIGGER_ALIASES, END_OUTCOMES: END_OUTCOMES, OUTCOME_ALIASES: OUTCOME_ALIASES, ENV_KINDS: ENV_KINDS, ENV_ALIASES: ENV_ALIASES, TRUST_LEVELS: TRUST_LEVELS, SIDES: SIDES, TOOL_PROVIDERS: TOOL_PROVIDERS, GATE_BY: GATE_BY, HOOK_EVENTS: HOOK_EVENTS, HOOK_EFFECTS: HOOK_EFFECTS, SIDE_RANK: SIDE_RANK, EGRESS: EGRESS, STORE_SCOPES: STORE_SCOPES, STORE_TYPES: STORE_TYPES, TOOL_TYPES: TOOL_TYPES, TYPE_GLYPHS: TYPE_GLYPHS, MODEL_HOSTING: MODEL_HOSTING, STEP_STATUSES: STEP_STATUSES, RULES: RULES, coreKind: coreKind, effectiveKind: effectiveKind, familyOf: familyOf, isContainerKind: isContainerKind, modelsOf: modelsOf, isDeterministic: isDeterministic, gateBy: gateBy, GATE_GLYPHS: GATE_GLYPHS, TRIGGER_GLYPHS: TRIGGER_GLYPHS, OUTCOME_GLYPHS: OUTCOME_GLYPHS, ENV_GLYPHS: ENV_GLYPHS, glyphFor: glyphFor };
 })();
 
 // ---- src/render/kinds.js
 const __m4 = (function () {
 // Kind tables used by the renderer, derived from the shared catalogue.
-const ELEMENT_KINDS = __m5.ELEMENT_KINDS; const KEYWORD_TO_KIND = __m5.KEYWORD_TO_KIND;
+const ELEMENT_KINDS = __m5.ELEMENT_KINDS;
 
 const FAMILY = Object.fromEntries(Object.entries(ELEMENT_KINDS).map(([k, v]) => [k, v.family]));
 
-// Text keyword -> kind (for profile `extends` written as a keyword).
-const KEYWORD = KEYWORD_TO_KIND;
 
-const CONTAINER_KINDS = new Set(['environment', 'trust-boundary', 'group', 'context-window']);
-const ACTOR_KINDS = new Set(['agent', 'orchestrator', 'subagent', 'human', 'external-system']);
-const REASONING_KINDS = new Set(['agent', 'orchestrator', 'subagent', 'evaluator', 'model-call']);
-const CONTEXT_KINDS = new Set(['system-prompt', 'few-shot', 'memory', 'knowledge-source', 'artifact']);
-const CAPABILITY_KINDS = new Set(['tool', 'mcp-server', 'skill', 'code-execution', 'retrieval', 'model-call']);
-const EVENT_KINDS = new Set(['start', 'intermediate', 'end', 'error']);
-const CONTROL_KINDS = new Set(['decision', 'parallel', 'guardrail', 'approval', 'evaluator']);
-const MODEL_KINDS = new Set(['model', 'model-router']);
-const FLOW_CONNECTORS = new Set(['sequence', 'delegate', 'handoff', 'message']);
+const CONTAINER_KINDS = new Set(['environment']);
+const ACTOR_KINDS = new Set(['agent', 'human', 'external-system']);
+const REASONING_KINDS = new Set(['agent', 'model-call']);
+const CONTEXT_KINDS = new Set(['prompt', 'skill', 'store', 'artifact']);
+const CAPABILITY_KINDS = new Set(['tool', 'mcp-server', 'model-call']);
+const EVENT_KINDS = new Set(['start', 'end']);
+const CONTROL_KINDS = new Set(['decision', 'gate', 'hook']);
+const MODEL_KINDS = new Set(['model']);
+// Render-time line kinds that carry flow ('handoff' is a delegate that does not return).
+const FLOW_CONNECTORS = new Set(['sequence', 'delegate', 'handoff']);
 
-/** Resolve an element's drawing kind: core kinds as-is, profile kinds via `extends`. */
+/** Resolve an element's drawing kind; unknown kinds are drawn as agents. */
 function coreKind(el) {
   const k = el && el.kind;
   if (FAMILY[k]) return k;
-  if (el && typeof el.extends === 'string') {
-    if (FAMILY[el.extends]) return el.extends;
-    if (KEYWORD[el.extends]) return KEYWORD[el.extends];
-  }
   return 'agent';
 }
 
@@ -367,13 +358,456 @@ function familyOf(el) {
   return FAMILY[coreKind(el)];
 }
 
-const VIEW_TYPES = ['flow', 'structure', 'deployment', 'run', 'context'];
+return { FAMILY: FAMILY, CONTAINER_KINDS: CONTAINER_KINDS, ACTOR_KINDS: ACTOR_KINDS, REASONING_KINDS: REASONING_KINDS, CONTEXT_KINDS: CONTEXT_KINDS, CAPABILITY_KINDS: CAPABILITY_KINDS, EVENT_KINDS: EVENT_KINDS, CONTROL_KINDS: CONTROL_KINDS, MODEL_KINDS: MODEL_KINDS, FLOW_CONNECTORS: FLOW_CONNECTORS, coreKind: coreKind, familyOf: familyOf };
+})();
 
-return { FAMILY: FAMILY, KEYWORD: KEYWORD, CONTAINER_KINDS: CONTAINER_KINDS, ACTOR_KINDS: ACTOR_KINDS, REASONING_KINDS: REASONING_KINDS, CONTEXT_KINDS: CONTEXT_KINDS, CAPABILITY_KINDS: CAPABILITY_KINDS, EVENT_KINDS: EVENT_KINDS, CONTROL_KINDS: CONTROL_KINDS, MODEL_KINDS: MODEL_KINDS, FLOW_CONNECTORS: FLOW_CONNECTORS, coreKind: coreKind, familyOf: familyOf, VIEW_TYPES: VIEW_TYPES };
+// ---- src/lint.js
+const __m6 = (function () {
+// @ts-check
+/**
+ * The AMN linter: one structural rule, `invalid` (an error), and eight named
+ * warnings, exactly as docs/model.md section 5 defines them.
+ *
+ * @module lint
+ */
+
+const TOOL_PROVIDERS = __m5.TOOL_PROVIDERS; const AMN_VERSION = __m5.AMN_VERSION; const CORE_KINDS = __m5.CORE_KINDS; const CONNECTOR_KINDS = __m5.CONNECTOR_KINDS; const ACTOR_KINDS = __m5.ACTOR_KINDS; const REASONING_KINDS = __m5.REASONING_KINDS; const CAPABILITY_KINDS = __m5.CAPABILITY_KINDS; const CONTEXT_KINDS = __m5.CONTEXT_KINDS; const CONTAINER_KINDS = __m5.CONTAINER_KINDS; const FLOW_KINDS = __m5.FLOW_KINDS; const FLOW_CONNECTORS = __m5.FLOW_CONNECTORS; const START_TRIGGERS = __m5.START_TRIGGERS; const END_OUTCOMES = __m5.END_OUTCOMES; const ENV_KINDS = __m5.ENV_KINDS; const EGRESS = __m5.EGRESS; const TRUST_LEVELS = __m5.TRUST_LEVELS; const STORE_SCOPES = __m5.STORE_SCOPES; const STORE_TYPES = __m5.STORE_TYPES; const TOOL_TYPES = __m5.TOOL_TYPES; const GATE_BY = __m5.GATE_BY; const SIDES = __m5.SIDES; const SIDE_RANK = __m5.SIDE_RANK; const STEP_STATUSES = __m5.STEP_STATUSES; const KIND_TO_ARROW = __m5.KIND_TO_ARROW; const RULES = __m5.RULES; const modelsOf = __m5.modelsOf; const isDeterministic = __m5.isDeterministic; const gateBy = __m5.gateBy;
+
+/**
+ * @typedef {object} Finding
+ * @property {string} rule  `invalid` or one of the eight warning names
+ * @property {'error'|'warning'} severity
+ * @property {string} message
+ * @property {string} [element]  id of the element the finding is about
+ * @property {number} [connector]  0-based index into `connectors`
+ * @property {number} [step]  0-based index into `run.steps`
+ */
+
+const ELEMENT_ID = /^[A-Za-z][A-Za-z0-9_-]*(\.[A-Za-z][A-Za-z0-9_-]*)?$/;
+
+/** @param {unknown} v @returns {v is Record<string, any>} */
+const isObject = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
+
+/** Short description of a connector for messages: `a ~> pay`. @param {Record<string, any>} c */
+function describeConnector(c) {
+  if (c.kind === 'delegate' && c.returns === false) return `${c.from} =>> ${c.to}`;
+  const arrow = /** @type {Record<string,string>} */ (KIND_TO_ARROW)[c.kind];
+  return arrow ? `${c.from} ${arrow} ${c.to}` : `${c.from} ${c.kind} ${c.to}`;
+}
+
+/**
+ * Check a model. Findings are sorted by rule (in the order of `RULES`), then
+ * document-level findings, then element order, then connector order, then
+ * run-step order.
+ *
+ * @param {Record<string, any>} model
+ * @returns {Finding[]}
+ */
+function lint(model) {
+  /** @type {{ f: Finding, group: number, index: number, seq: number }[]} */
+  const out = [];
+  /**
+   * @param {string} rule @param {string} message
+   * @param {{ element?: number, connector?: number, step?: number }} [where]
+   */
+  const report = (rule, message, where = {}) => {
+    /** @type {Finding} */
+    const f = { rule, severity: rule === 'invalid' ? 'error' : 'warning', message };
+    let group = 0;
+    let index = 0;
+    if (where.element !== undefined) {
+      group = 1;
+      index = where.element;
+      const el = elements[index];
+      f.element = isObject(el) && typeof el.id === 'string' ? el.id : `#${index}`;
+    } else if (where.connector !== undefined) {
+      group = 2;
+      index = where.connector;
+      f.connector = index;
+    } else if (where.step !== undefined) {
+      group = 3;
+      index = where.step;
+      f.step = index;
+    }
+    out.push({ f, group, index, seq: out.length });
+  };
+  const bad = (/** @type {string} */ m, /** @type {any} */ w) => report('invalid', m, w);
+
+  if (!isObject(model)) {
+    bad('the document is not a JSON object');
+    return out.map((o) => o.f);
+  }
+
+  // -- invalid: document structure ------------------------------------------------
+  if (model.amn !== AMN_VERSION) bad(`"amn" must be "${AMN_VERSION}"`);
+  if (!Array.isArray(model.elements)) bad('"elements" must be an array');
+  if (!Array.isArray(model.connectors)) bad('"connectors" must be an array');
+  if (model.mode !== undefined && model.mode !== 'run') bad('"mode" must be "run" when present');
+  /** @type {any[]} */
+  const elements = Array.isArray(model.elements) ? model.elements : [];
+  /** @type {any[]} */
+  const connectors = Array.isArray(model.connectors) ? model.connectors : [];
+  /** @type {any[]} */
+  const steps = isObject(model.run) && Array.isArray(model.run.steps) ? model.run.steps : [];
+
+  // -- invalid: elements ----------------------------------------------------------
+  /** @type {Map<string, Record<string, any>>} */
+  const byId = new Map();
+  /** @type {Map<string, number>} */
+  const indexOf = new Map();
+  /** @type {Map<string, string | undefined>} */
+  const kindOf = new Map();
+  elements.forEach((el, i) => {
+    if (!isObject(el)) { bad('element is not an object', { element: i }); return; }
+    const id = el.id;
+    if (typeof id !== 'string' || !id) bad('element has no "id"', { element: i });
+    else if (!ELEMENT_ID.test(id)) bad(`id "${id}" is not a valid identifier`, { element: i });
+    if (typeof id === 'string' && id) {
+      if (byId.has(id)) bad(`duplicate id "${id}"`, { element: i });
+      else { byId.set(id, el); indexOf.set(id, i); }
+    }
+    let k;
+    if (typeof el.kind !== 'string' || !el.kind) bad('element has no "kind"', { element: i });
+    else if (CORE_KINDS.includes(el.kind)) k = el.kind;
+    else bad(`unknown kind "${el.kind}"`, { element: i });
+    if (typeof id === 'string' && indexOf.get(id) === i) kindOf.set(id, k);
+    checkFields(el, i);
+  });
+
+  /**
+   * @param {Record<string, any>} el @param {number} i @param {string} field
+   * @param {readonly unknown[]} allowed @param {boolean} [required]
+   */
+  function checkEnum(el, i, field, allowed, required = false) {
+    const v = el[field];
+    if (v === undefined) { if (required) bad(`${el.kind} needs "${field}" (one of ${allowed.join(', ')})`, { element: i }); return; }
+    if (!allowed.includes(v)) bad(`"${field}": ${JSON.stringify(v)} is not one of ${allowed.join(', ')}`, { element: i });
+  }
+
+  /** Field types and enum values for one element. @param {Record<string, any>} el @param {number} i */
+  function checkFields(el, i) {
+    for (const f of ['label', 'description', 'badge']) {
+      if (el[f] !== undefined && typeof el[f] !== 'string') bad(`"${f}" must be a string`, { element: i });
+    }
+    for (const f of ['x', 'y', 'w', 'h']) {
+      if (el[f] !== undefined && typeof el[f] !== 'number') bad(`"${f}" must be a number`, { element: i });
+    }
+    if (el.inferred !== undefined && typeof el.inferred !== 'boolean') bad('"inferred" must be true or false', { element: i });
+    if (el.deterministic !== undefined && typeof el.deterministic !== 'boolean') bad('"deterministic" must be true or false', { element: i });
+    if (el.model !== undefined && typeof el.model !== 'string'
+      && !(Array.isArray(el.model) && el.model.length && el.model.every((/** @type {unknown} */ m) => typeof m === 'string'))) {
+      bad('"model" must be a model id or a list of model ids', { element: i });
+    }
+    if (el.loop !== undefined) {
+      if (!isObject(el.loop)) bad('"loop" must be an object', { element: i });
+      else if (el.loop.max !== undefined && typeof el.loop.max !== 'number') bad('"loop.max" must be a number', { element: i });
+    }
+    if (el.side !== undefined) checkEnum(el, i, 'side', SIDES);
+    switch (el.kind) {
+      case 'start': checkEnum(el, i, 'trigger', START_TRIGGERS, true); break;
+      case 'end': checkEnum(el, i, 'outcome', END_OUTCOMES, true); break;
+      case 'hook': if (el.attachedTo === undefined) bad('hook needs "attachedTo" (write: hook id "Label" at <agent>)', { element: i }); break;
+      case 'tool': checkEnum(el, i, 'provider', TOOL_PROVIDERS); checkEnum(el, i, 'type', TOOL_TYPES); break;
+      case 'gate': checkEnum(el, i, 'by', GATE_BY); break;
+      case 'environment': checkEnum(el, i, 'env', ENV_KINDS); checkEnum(el, i, 'egress', EGRESS); checkEnum(el, i, 'trust', TRUST_LEVELS); break;
+      case 'store': checkEnum(el, i, 'scope', STORE_SCOPES); checkEnum(el, i, 'type', STORE_TYPES); break;
+      default: break;
+    }
+  }
+
+  /** @param {string} id */
+  const kind = (id) => kindOf.get(id);
+  /** @param {string} id @param {Set<string>} set */
+  const kindIn = (id, set) => { const k = kind(id); return !!k && set.has(k); };
+  /** @param {string} id */
+  const label = (id) => `${kind(id) || 'element'} "${id}"`;
+  const ids = [...byId.keys()];
+
+  // References from elements.
+  elements.forEach((el, i) => {
+    if (!isObject(el)) return;
+    for (const f of ['in', 'server', 'attachedTo', 'system']) {
+      if (el[f] !== undefined && !byId.has(el[f])) bad(`"${f}": "${el[f]}" names no element`, { element: i });
+    }
+    for (const m of modelsOf(el)) {
+      if (!byId.has(m)) bad(`"model": "${m}" names no element`, { element: i });
+      else if (kind(m) !== 'model') bad(`"model": "${m}" is a ${kind(m) || 'non-model'}, not a model`, { element: i });
+    }
+    if (el.server !== undefined && byId.has(el.server) && kind(el.server) !== 'mcp-server') {
+      bad(`"server": "${el.server}" is not an MCP server`, { element: i });
+    }
+    if (el.kind === 'hook' && el.attachedTo !== undefined && byId.has(el.attachedTo) && kind(el.attachedTo) !== 'agent') {
+      bad(`hook "${el.id}" is attached to ${label(el.attachedTo)}; hooks attach to an agent`, { element: i });
+    }
+    // containers: `in` names an environment, and the chain does not loop
+    if (el.in === undefined || !byId.has(el.in)) return;
+    if (!CONTAINER_KINDS.has(/** @type {string} */ (kind(el.in)))) {
+      bad(`"in": "${el.in}" is a ${kind(el.in) || 'non-container'}, not an environment`, { element: i });
+      return;
+    }
+    const seen = new Set([el.id]);
+    let cur = el.in;
+    while (cur !== undefined && byId.has(cur)) {
+      if (seen.has(cur)) { bad(`the "in" chain of "${el.id}" loops back to "${cur}"`, { element: i }); return; }
+      seen.add(cur);
+      cur = /** @type {Record<string, any>} */ (byId.get(cur)).in;
+    }
+  });
+
+  // -- invalid: connectors and steps -----------------------------------------------
+  connectors.forEach((c, i) => {
+    if (!isObject(c)) { bad('connector is not an object', { connector: i }); return; }
+    for (const end of ['from', 'to']) {
+      if (typeof c[end] !== 'string') bad(`connector has no "${end}"`, { connector: i });
+      else if (!byId.has(c[end])) bad(`"${end}": "${c[end]}" names no element`, { connector: i });
+    }
+    if (!CONNECTOR_KINDS.includes(c.kind)) bad(`unknown connector kind ${JSON.stringify(c.kind)}`, { connector: i });
+    if (c.label !== undefined && typeof c.label !== 'string') bad('"label" must be a string', { connector: i });
+    if (c.count !== undefined && c.count !== '*' && !(Number.isInteger(c.count) && c.count >= 1)) {
+      bad('"count" must be a whole number from 1, or "*"', { connector: i });
+    }
+    for (const f of ['returns', 'async', 'inferred']) {
+      if (c[f] !== undefined && typeof c[f] !== 'boolean') bad(`"${f}" must be true or false`, { connector: i });
+    }
+    if ((c.returns !== undefined || c.count !== undefined || c.async !== undefined) && c.kind !== 'delegate') {
+      bad('"returns", "count" and "async" belong on a delegate connector', { connector: i });
+    }
+  });
+  steps.forEach((s, i) => {
+    if (!isObject(s)) { bad('run step is not an object', { step: i }); return; }
+    if (typeof s.from !== 'string') bad('run step has no "from"', { step: i });
+    else if (!byId.has(s.from)) bad(`"from": "${s.from}" names no element`, { step: i });
+    if (s.to !== undefined && !byId.has(s.to)) bad(`"to": "${s.to}" names no element`, { step: i });
+    if (s.kind !== undefined && !CONNECTOR_KINDS.includes(s.kind)) bad(`unknown step kind ${JSON.stringify(s.kind)}`, { step: i });
+    if (s.status !== undefined && !STEP_STATUSES.includes(s.status)) bad(`"status" must be one of ${STEP_STATUSES.join(', ')}`, { step: i });
+    if (s.n !== undefined && !(Number.isInteger(s.n) && s.n >= 1)) bad('"n" must be a whole number from 1', { step: i });
+  });
+
+  /** Valid connectors (both ends exist, core kind) with their index. */
+  const conns = connectors
+    .map((c, index) => ({ c, index }))
+    .filter(({ c }) => isObject(c) && byId.has(c.from) && byId.has(c.to) && CONNECTOR_KINDS.includes(c.kind));
+
+  // -- invalid: connector endpoints -----------------------------------------------
+  const isGate = (/** @type {string} */ id) => kind(id) === 'gate';
+  for (const { c, index } of conns) {
+    const { from, to } = c;
+    let ok = true;
+    let expect = '';
+    switch (c.kind) {
+      case 'delegate':
+        ok = (kind(from) === 'agent' || kind(from) === 'human') && kind(to) === 'agent';
+        expect = 'from an agent or person to an agent';
+        break;
+      case 'invoke':
+        ok = (kindIn(from, ACTOR_KINDS) || kind(from) === 'model-call' || isGate(from)) && kindIn(to, CAPABILITY_KINDS);
+        expect = 'from an actor, model call or gate to a tool, MCP server or model call';
+        break;
+      case 'read':
+        ok = kindIn(from, CONTEXT_KINDS) && (kindIn(to, ACTOR_KINDS) || kindIn(to, REASONING_KINDS) || isGate(to));
+        expect = 'from a prompt, skill, store or artifact to an actor, model call or gate';
+        break;
+      case 'write': case 'read-write':
+        ok = (kindIn(from, ACTOR_KINDS) || kindIn(from, REASONING_KINDS)) && kindIn(to, CONTEXT_KINDS) && kind(to) !== 'prompt' && kind(to) !== 'skill';
+        expect = 'from an actor or model call to a store or artifact';
+        break;
+      default: break;
+    }
+    if (!ok) bad(`${c.kind} connector goes from ${label(from)} to ${label(to)}; it must go ${expect}`, { connector: index });
+  }
+
+  // -- flow-complete ------------------------------------------------------------------
+  const touchedBySequence = new Set(conns.filter(({ c }) => c.kind === 'sequence').flatMap(({ c }) => [c.from, c.to]));
+  /** @param {string} id */
+  const isFlowNode = (id) => kindIn(id, FLOW_KINDS) || touchedBySequence.has(id);
+  {
+    const starts = ids.filter((id) => kind(id) === 'start');
+    if (!starts.length) report('flow-complete', 'the diagram has no start event: say how the run begins (start human, start a2a, …)');
+    if (!ids.some((id) => kind(id) === 'end')) report('flow-complete', 'the diagram has no end event: say how the run ends (end returned, end failed, …)');
+    /** @type {Map<string, string[]>} */
+    const forward = new Map();
+    for (const { c } of conns) {
+      if (!FLOW_CONNECTORS.has(c.kind)) continue;
+      if (!forward.has(c.from)) forward.set(c.from, []);
+      /** @type {string[]} */ (forward.get(c.from)).push(c.to);
+    }
+    const reached = new Set(starts);
+    const queue = [...starts];
+    while (queue.length) {
+      const id = /** @type {string} */ (queue.shift());
+      for (const next of forward.get(id) || []) {
+        if (!reached.has(next)) { reached.add(next); queue.push(next); }
+      }
+    }
+    if (starts.length) {
+      for (const id of ids) {
+        if (!isFlowNode(id) || reached.has(id)) continue;
+        const k = kind(id);
+        if ((k === 'human' || k === 'external-system') && !conns.some(({ c }) => (c.from === id || c.to === id) && FLOW_CONNECTORS.has(c.kind))) continue;
+        report('flow-complete', `${label(id)} cannot be reached from a start event`, { element: /** @type {number} */ (indexOf.get(id)) });
+      }
+    }
+  }
+
+  // -- gate-reject-path ------------------------------------------------------------------
+  for (const id of ids) {
+    if (kind(id) !== 'gate') continue;
+    const el = /** @type {Record<string, any>} */ (byId.get(id));
+    if (gateBy(el) !== 'human') continue;
+    const outs = conns.filter(({ c }) => c.kind === 'sequence' && c.from === id).map(({ c }) => c);
+    const labels = outs.map((c) => (typeof c.label === 'string' ? c.label.toLowerCase() : ''));
+    const unlabeled = outs.filter((c) => typeof c.label !== 'string' || c.label === '').length;
+    const approved = labels.some((l) => l.includes('approv')) || unlabeled === 1;
+    const rejected = labels.some((l) => l.includes('reject') || l.includes('declin') || l.includes('deny'));
+    const needsTimeout = el.timeout !== undefined && el.timeout !== null;
+    const timedOut = labels.some((l) => l.includes('time'));
+    const missing = [];
+    if (!approved) missing.push('approved');
+    if (!rejected) missing.push('rejected');
+    if (needsTimeout && !timedOut) missing.push('timed out');
+    if (missing.length) {
+      report('gate-reject-path', `approval gate "${id}" has no ${missing.join(', ')} branch${missing.length > 1 ? 'es' : ''}`,
+        { element: /** @type {number} */ (indexOf.get(id)) });
+    }
+  }
+
+  // -- unguarded-write --------------------------------------------------------------------
+  for (const f of unguardedWrites(model)) {
+    report('unguarded-write', `${f.side} call into ${label(f.to)} crosses into another environment with no gate before "${f.from}" and no blocking hook on it`,
+      { connector: f.connector });
+  }
+
+  // -- tool-side-effect, tool-provider -------------------------------------------------
+  for (const id of ids) {
+    const el = /** @type {Record<string, any>} */ (byId.get(id));
+    if (kind(id) !== 'tool') continue;
+    const at = { element: /** @type {number} */ (indexOf.get(id)) };
+    if (el.side === undefined) report('tool-side-effect', `tool "${id}" does not say what it does: side=read, write or irreversible`, at);
+    if (el.server !== undefined) continue;
+    if (el.provider === 'builtin' || el.provider === 'custom') continue;
+    if (el.provider === 'api') {
+      if (typeof el.system !== 'string' || !byId.has(el.system)) report('tool-provider', `tool "${id}" calls an API but does not name the system it calls (system=<id>)`, at);
+      continue;
+    }
+    if (el.provider === 'mcp') { report('tool-provider', `tool "${id}" says provider=mcp but names no server (declare it with mcp <id> tools …)`, at); continue; }
+    report('tool-provider', `tool "${id}" does not say what provides it: built into the harness (provider=builtin), an MCP server, an API (provider=api system=<id>) or your own code (provider=custom)`, at);
+  }
+
+  // -- model-stated, deterministic-no-model, loop-limit ----------------------------------
+  for (const id of ids) {
+    const el = /** @type {Record<string, any>} */ (byId.get(id));
+    const at = { element: /** @type {number} */ (indexOf.get(id)) };
+    const det = isDeterministic(el);
+    const needsModel = kindIn(id, REASONING_KINDS) || (kind(id) === 'gate' && gateBy(el) === 'model');
+    if (needsModel && !det && !modelsOf(el).length && el.badge === undefined) {
+      report('model-stated', `${label(id)} uses a model but does not say which one (write: on <model>)`, at);
+    }
+    if (det && modelsOf(el).length) {
+      report('deterministic-no-model', `${label(id)} is plain code (a hook, a code gate or deterministic=true) but names a model`, at);
+    }
+    if (isObject(el.loop) && el.loop.until === undefined && el.loop.max === undefined) {
+      report('loop-limit', `the loop on "${id}" has no stop condition (until) or maximum (max)`, at);
+    }
+  }
+
+  const rank = (/** @type {string} */ r) => RULES.indexOf(r);
+  out.sort((x, y) => rank(x.f.rule) - rank(y.f.rule) || x.group - y.group || x.index - y.index || x.seq - y.seq);
+  return out.map((o) => o.f);
+}
+
+/**
+ * The invoke connectors that fire `unguarded-write`: a write or irreversible
+ * call that crosses an environment edge, with no gate at or upstream of the
+ * caller along flow connectors, and no blocking or modifying hook on the
+ * caller. Renderers use this to draw the gate mark only where it matters.
+ *
+ * @param {Record<string, any>} model
+ * @returns {{ connector: number, from: string, to: string, side: string }[]}
+ */
+function unguardedWrites(model) {
+  const elements = isObject(model) && Array.isArray(model.elements) ? model.elements.filter(isObject) : [];
+  const connectors = isObject(model) && Array.isArray(model.connectors) ? model.connectors : [];
+  /** @type {Map<string, Record<string, any>>} */
+  const byId = new Map();
+  for (const e of elements) if (typeof e.id === 'string' && !byId.has(e.id)) byId.set(e.id, e);
+  const kind = (/** @type {string} */ id) => { const e = byId.get(id); return e ? e.kind : undefined; };
+  const conns = connectors
+    .map((c, index) => ({ c, index }))
+    .filter(({ c }) => isObject(c) && byId.has(c.from) && byId.has(c.to) && CONNECTOR_KINDS.includes(c.kind));
+  /** Environments around an element. @param {string} id */
+  const envChain = (id) => {
+    const res = new Set();
+    const seen = new Set([id]);
+    let cur = /** @type {Record<string, any>} */ (byId.get(id)).in;
+    while (cur !== undefined && byId.has(cur) && !seen.has(cur)) {
+      seen.add(cur);
+      if (kind(cur) === 'environment') res.add(cur);
+      cur = /** @type {Record<string, any>} */ (byId.get(cur)).in;
+    }
+    return res;
+  };
+  /** The side of an invoke target. @param {string} id */
+  const sideOf = (id) => {
+    const el = /** @type {Record<string, any>} */ (byId.get(id));
+    if (el.side !== undefined) return SIDES.includes(el.side) ? el.side : undefined;
+    if (kind(id) !== 'mcp-server') return undefined;
+    let best;
+    for (const t of byId.values()) {
+      if (t.server !== id || !SIDES.includes(t.side) || t.kind !== 'tool') continue;
+      if (!best || /** @type {Record<string,number>} */ (SIDE_RANK)[t.side] > /** @type {Record<string,number>} */ (SIDE_RANK)[best]) best = t.side;
+    }
+    return best;
+  };
+  /** @type {Map<string, string[]>} */
+  const backward = new Map();
+  for (const { c } of conns) {
+    if (!FLOW_CONNECTORS.has(c.kind)) continue;
+    if (!backward.has(c.to)) backward.set(c.to, []);
+    /** @type {string[]} */ (backward.get(c.to)).push(c.from);
+  }
+  const hooked = new Set([...byId.values()]
+    .filter((e) => e.kind === 'hook' && (e.effect === 'block' || e.effect === 'modify'))
+    .map((e) => e.attachedTo));
+  /** @param {string} id */
+  const guarded = (id) => {
+    if (hooked.has(id)) return true;
+    const seen = new Set();
+    const queue = [id];
+    while (queue.length) {
+      const n = /** @type {string} */ (queue.shift());
+      if (seen.has(n)) continue;
+      seen.add(n);
+      if (kind(n) === 'gate') return true;
+      queue.push(...(backward.get(n) || []));
+    }
+    return false;
+  };
+  const res = [];
+  for (const { c, index } of conns) {
+    if (c.kind !== 'invoke') continue;
+    const side = sideOf(c.to);
+    if (side !== 'write' && side !== 'irreversible') continue;
+    const a = envChain(c.from);
+    const b = envChain(c.to);
+    const crosses = [...a].some((x) => !b.has(x)) || [...b].some((x) => !a.has(x));
+    if (crosses && !guarded(c.from)) res.push({ connector: index, from: c.from, to: c.to, side });
+  }
+  return res;
+}
+
+/**
+ * True when any finding is an error (rule `invalid`).
+ * @param {Finding[]} findings
+ */
+function hasErrors(findings) {
+  return findings.some((f) => f.severity === 'error');
+}
+
+return { describeConnector: describeConnector, lint: lint, unguardedWrites: unguardedWrites, hasErrors: hasErrors };
 })();
 
 // ---- src/render/glyphs.js
-const __m6 = (function () {
+const __m7 = (function () {
 // AMN glyphs and family shapes, ported from tools/generator/prims.py.
 // Everything is outline-only and drawn with currentColor so it themes and
 // prints in greyscale. Glyphs are drawn in a 16-unit box centred on 0,0.
@@ -440,6 +874,9 @@ const GLYPHS = {
   layers: '<path d="M-7.5 -2L0 -6L7.5 -2L0 2ZM-7.5 2L0 6L7.5 2"/>',
   branch: '<path d="M-7.5 0H-2.5M-2.5 0L4 -5.5M-2.5 0H4.5M-2.5 0L4 5.5"/><circle cx="6" cy="-5.5" r="1.6"/><circle cx="6.5" cy="0" r="1.6"/><circle cx="6" cy="5.5" r="1.6"/>',
   bolt: '<path d="M2 -8L-4.5 1H0L-2 8L4.5 -1H0Z"/>',
+  bookmark: '<path d="M-5 -8H5V8L0 3.8L-5 8Z"/>',
+  pointer: '<path d="M-2 4H-7A1 1 0 0 1 -8 3V-6A1 1 0 0 1 -7 -7H7A1 1 0 0 1 8 -6V-1"/>' +
+    '<path d="M0.5 -2.5L8 4L4.6 4.6L6.4 8L4.8 8.8L3 5.4L0.5 7.5Z"/>',
   hook: '<circle cx="2.5" cy="-6" r="2"/><path d="M2.5 -4V2.5A4.5 4.5 0 0 1 -6.5 2.5V-1.5M-6.5 -1.5L-4 1"/>',
   none: '',
 };
@@ -455,15 +892,13 @@ function glyph(name, cx, cy, size = 16, sw = 1.75) {
 
 // ---------- glyph choice per kind ----------
 const KIND_GLYPH = {
-  agent: 'spark', orchestrator: 'hub', subagent: 'spark', human: 'person', 'external-system': 'gear',
-  tool: 'wrench', 'mcp-server': 'plug', skill: 'book', 'code-execution': 'terminal', retrieval: 'magnifier',
-  'model-call': 'chip', 'system-prompt': 'slash', 'few-shot': 'list', memory: 'clock', 'knowledge-source': 'book',
-  artifact: 'lines', 'context-window': 'frame', decision: 'none', parallel: 'plus', guardrail: 'shield',
-  approval: 'person', evaluator: 'check', 'trust-boundary': 'lock', group: 'none', model: 'layers',
-  'model-router': 'branch', hook: 'hook',
+  agent: 'spark', human: 'person', 'external-system': 'gear',
+  tool: 'wrench', 'mcp-server': 'plug', 'model-call': 'chip',
+  prompt: 'slash', skill: 'book', store: 'none', artifact: 'lines',
+  decision: 'none', gate: 'person', model: 'layers', hook: 'hook',
 };
 const START_GLYPH = { human: 'person', a2a: 'a2a', mcp: 'plug', parent: 'spawn', spawn: 'spawn', schedule: 'clock',
-  event: 'envelope', webhook: 'envelope', api: 'braces', timer: 'clock' };
+  event: 'envelope', webhook: 'envelope', api: 'braces' };
 const END_GLYPH = { returned: 'back', result: 'back', artifact: 'page', handoff: 'dbl', escalated: 'person',
   failed: 'cross', silent: 'none' };
 const ENV_GLYPH = { 'developer-machine': 'laptop', sandbox: 'sandbox', 'vendor-hosted': 'cloud',
@@ -594,7 +1029,7 @@ return { f: f, GLYPHS: GLYPHS, glyph: glyph, KIND_GLYPH: KIND_GLYPH, START_GLYPH
 })();
 
 // ---- src/render/route.js
-const __m7 = (function () {
+const __m8 = (function () {
 // Orthogonal connector routing on a sparse grid (A* over grid lines placed
 // around obstacles). Used for connectors the layered layout cannot route
 // directly: back edges, runs-on lines to the model band, links into
@@ -842,36 +1277,30 @@ const __m3 = (function () {
 // for control flow), satellites for context and capabilities, a model band,
 // and orthogonal connector routing. Pure and deterministic.
 
-const FAMILY = __m4.FAMILY; const CONTAINER_KINDS = __m4.CONTAINER_KINDS; const CONTEXT_KINDS = __m4.CONTEXT_KINDS; const CAPABILITY_KINDS = __m4.CAPABILITY_KINDS; const ACTOR_KINDS = __m4.ACTOR_KINDS; const REASONING_KINDS = __m4.REASONING_KINDS; const FLOW_CONNECTORS = __m4.FLOW_CONNECTORS; const VIEW_TYPES = __m4.VIEW_TYPES; const coreKind = __m4.coreKind;
-const textWidth = __m6.textWidth; const wrapText = __m6.wrapText;
-const astar = __m7.astar; const occupy = __m7.occupy; const simplify = __m7.simplify; const pathHits = __m7.pathHits;
+const FAMILY = __m4.FAMILY; const CONTAINER_KINDS = __m4.CONTAINER_KINDS; const CONTEXT_KINDS = __m4.CONTEXT_KINDS; const CAPABILITY_KINDS = __m4.CAPABILITY_KINDS; const FLOW_CONNECTORS = __m4.FLOW_CONNECTORS; const coreKind = __m4.coreKind;
+const modelsOf = __m5.modelsOf; const gateBy = __m5.gateBy;
+const unguardedWrites = __m6.unguardedWrites;
+const textWidth = __m7.textWidth; const wrapText = __m7.wrapText;
+const astar = __m8.astar; const occupy = __m8.occupy; const simplify = __m8.simplify; const pathHits = __m8.pathHits;
 
-// ---------------------------------------------------------------- views
+// ---------------------------------------------------------------- mode
 
-/** Normalise a view argument (string, object or nothing) against the model. */
+/**
+ * The drawing mode: `run` (numbered steps from `run.steps`) when asked for, or
+ * when the document says `mode: "run"`; otherwise the one AMN diagram.
+ * @param {object} model @param {string|object} [view] `'run'`, `{ type: 'run' }` or nothing
+ */
 function normView(model, view) {
-  const views = Array.isArray(model && model.views) ? model.views : [];
-  let v = view;
-  if (!v) v = views[0] || { type: 'flow' };
-  if (typeof v === 'string') {
-    const found = views.find((x) => x && x.type === v);
-    v = { ...(found || {}), type: v };
-  }
-  if (!VIEW_TYPES.includes(v.type)) v = { ...v, type: 'flow' };
-  return v;
-}
-
-function firstReasoning(els) {
-  for (const k of ['agent', 'orchestrator', 'subagent', 'evaluator', 'model-call']) {
-    const e = els.find((x) => coreKind(x) === k);
-    if (e) return e.id;
-  }
-  return null;
+  const asked = typeof view === 'string' ? view : view && typeof view === 'object' ? view.type : undefined;
+  const run = asked === 'run' || (asked === undefined && model && model.mode === 'run');
+  const opts = view && typeof view === 'object' ? view : {};
+  return { ...opts, type: run ? 'run' : 'diagram' };
 }
 
 /**
- * Decide which elements and connectors a view shows. Pure.
- * @returns {{type, view, elements: string[], connectors: number[], band: boolean, focus: string|null,
+ * Decide what to draw. Every element and connector is drawn; this works out
+ * the model band and, in run mode, which steps number which lines. Pure.
+ * @returns {{type, view, elements: string[], connectors: number[], band: boolean,
  *   steps: object[], connectorSteps: Object<number, number[]>, elementSteps: Object<string, number[]>}}
  */
 function viewFilter(model, view) {
@@ -879,59 +1308,14 @@ function viewFilter(model, view) {
   const els = (model && Array.isArray(model.elements) ? model.elements : []).filter((e) => e && e.id != null);
   const cons = model && Array.isArray(model.connectors) ? model.connectors : [];
   const byId = new Map(els.map((e) => [e.id, e]));
-  const kindOf = (id) => coreKind(byId.get(id));
-  const famOf = (id) => FAMILY[kindOf(id)];
+  const famOf = (id) => FAMILY[coreKind(byId.get(id))];
   const type = v.type;
-  const show = new Set();
-  let focus = null;
-  let conShow = (c) => true;
+  const show = new Set(els.map((e) => e.id));
 
-  if (type === 'flow' || type === 'run') {
-    for (const e of els) show.add(e.id);
-  } else if (type === 'structure') {
-    for (const e of els) {
-      const fam = FAMILY[coreKind(e)];
-      if ((fam !== 'event' && fam !== 'control') || coreKind(e) === 'hook') show.add(e.id);
-    }
-    conShow = (c) => c.kind !== 'sequence';
-  } else if (type === 'deployment') {
-    const msg = new Set();
-    for (const c of cons) if (c.kind === 'message') { msg.add(c.from); msg.add(c.to); }
-    const runsFrom = new Set(cons.filter((c) => c.kind === 'runs-on').map((c) => c.from));
-    for (const e of els) {
-      const k = coreKind(e), fam = FAMILY[k];
-      if ((CONTAINER_KINDS.has(k) && k !== 'context-window') || fam === 'actor' || fam === 'model' ||
-          fam === 'capability' || k === 'memory' || (fam === 'event' && msg.has(e.id)) ||
-          ((k === 'evaluator' || k === 'guardrail') && runsFrom.has(e.id))) show.add(e.id);
-    }
-    const keep = new Set(['invoke', 'runs-on', 'delegate', 'handoff', 'message', 'return', 'sequence', 'read-write', 'write', 'read']);
-    conShow = (c) => keep.has(c.kind);
-  } else if (type === 'context') {
-    focus = v.focus && byId.has(v.focus) ? v.focus : firstReasoning(els);
-    if (focus) {
-      show.add(focus);
-      for (const c of cons) {
-        if (c.kind === 'read' && c.to === focus) show.add(c.from);
-        if (c.kind === 'read-write' && c.from === focus) show.add(c.to);
-      }
-      // the context windows holding them
-      for (const id of [...show]) {
-        let p = byId.get(id) && byId.get(id).in;
-        const seen = new Set();
-        while (p && byId.has(p) && !seen.has(p)) {
-          seen.add(p);
-          if (kindOf(p) === 'context-window') show.add(p);
-          p = byId.get(p).in;
-        }
-      }
-    }
-    conShow = (c) => (c.kind === 'read' && c.to === focus) || (c.kind === 'read-write' && c.from === focus);
-  }
-
-  // containers with nothing visible inside are dropped
+  // environments with nothing inside are dropped
   const hasContent = new Set();
   for (const e of els) {
-    if (!show.has(e.id) || CONTAINER_KINDS.has(coreKind(e))) continue;
+    if (CONTAINER_KINDS.has(coreKind(e))) continue;
     let p = e.in;
     const seen = new Set();
     while (p && byId.has(p) && !seen.has(p)) { seen.add(p); hasContent.add(p); p = byId.get(p).in; }
@@ -940,11 +1324,11 @@ function viewFilter(model, view) {
 
   const connectors = [];
   cons.forEach((c, i) => {
-    if (c && show.has(c.from) && show.has(c.to) && conShow(c)) connectors.push(i);
+    if (c && show.has(c.from) && show.has(c.to)) connectors.push(i);
   });
 
   const topModels = els.some((e) => show.has(e.id) && famOf(e.id) === 'model' && !containerChain(byId, e.id).some((p) => show.has(p)));
-  const band = topModels && v.modelLayer !== false && (type !== 'context');
+  const band = topModels && v.modelLayer !== false;
 
   // run steps
   const steps = [];
@@ -969,7 +1353,7 @@ function viewFilter(model, view) {
   });
 
   return {
-    type, view: v, focus,
+    type, view: v, focus: null,
     elements: els.filter((e) => show.has(e.id)).map((e) => e.id),
     connectors, band, steps, connectorSteps, elementSteps,
   };
@@ -993,15 +1377,18 @@ const START_WORD = { human: 'Person starts', a2a: 'A2A request', mcp: 'MCP call'
   event: 'Event', api: 'API call' };
 const END_WORD = { returned: 'Result returned', artifact: 'Artifact delivered', handoff: 'Handoff', escalated: 'Escalated',
   failed: 'Failed', silent: 'Silent', result: 'Result returned' };
-const SIDE_MARK = { read: ' (r)', write: ' (w)', irreversible: ' (!)' };
+// What a tool does, in plain words.
+const SIDE_WORD = { read: 'reads', write: 'writes', irreversible: "can't undo" };
 // Who provides a tool, as shown under its name.
 const PROVIDER_WORD = { builtin: 'built-in', mcp: 'MCP', api: 'API', custom: 'own code' };
+const TOOL_TYPE_WORD = { code: 'runs code', computer: 'computer use' };
+const STORE_TYPE_WORD = { memory: 'agent memory', knowledge: 'knowledge base', database: 'database', files: 'files' };
 // MCP transports: stdio runs a local process, the rest go over the network.
 function transportWord(t) {
   if (t == null || t === '') return '';
   const s = String(t).toLowerCase();
-  if (s === 'stdio') return 'local · stdio';
-  if (/http|sse|ws/.test(s)) return 'remote · HTTP';
+  if (s === 'stdio') return 'local';
+  if (/http|sse|ws/.test(s)) return 'remote';
   return String(t);
 }
 const HOOK_EVENT_WORD = {
@@ -1010,9 +1397,14 @@ const HOOK_EVENT_WORD = {
   'pre-compact': 'before compaction', notification: 'on notification',
 };
 const HOOK_EFFECT_WORD = { block: 'blocks', modify: 'changes', inject: 'adds context', allow: 'allows', log: 'logs' };
+const GATE_WORD = { human: 'person approves', code: 'code check', model: 'model check' };
 /** True for elements drawn with the deterministic (code, not a model) corner mark. */
 function isDeterministic(el, kind) {
-  return kind === 'hook' || (!!el && el.deterministic === true);
+  return kind === 'hook' || (kind === 'gate' && !!el && el.by === 'code') || (!!el && el.deterministic === true);
+}
+/** An environment that belongs to someone else: drawn with a dash-dot border and a lock. */
+function isOutside(el) {
+  return !!el && (el.trust === 'third-party' || el.trust === 'untrusted');
 }
 
 function str(v) {
@@ -1026,53 +1418,41 @@ function displayLabel(el) {
   const k = coreKind(el);
   if (k === 'start') return START_WORD[el.trigger] || 'Start';
   if (k === 'end') return END_WORD[el.outcome] || 'End';
-  if (k === 'intermediate') return 'Wait';
-  if (k === 'error') return 'Error';
   return String(el.id);
 }
 
 function subLabel(el, kind, tools) {
-  const k = kind;
-  if (el.kind !== k && typeof el.kind === 'string' && el.kind.includes(':')) return el.kind;
-  switch (k) {
+  switch (kind) {
     case 'mcp-server':
     {
       const tw = transportWord(el.transport);
-      if (tools && tools.length) return [tw, tools.map((t) => displayLabel(t) + (SIDE_MARK[t.side] || '')).join(' · ')].filter(Boolean).join(' · ');
+      if (tools && tools.length) {
+        return [tw, tools.map((t) => displayLabel(t) + (SIDE_WORD[t.side] ? ` (${SIDE_WORD[t.side]})` : '')).join(' · ')].filter(Boolean).join(' · ');
+      }
       return tw || 'MCP server';
     }
     case 'tool': {
-      const side = el.side === 'read' ? 'read-only' : el.side === 'write' ? 'writes' : el.side === 'irreversible' ? 'irreversible' : '';
       const prov = PROVIDER_WORD[el.provider] || '';
-      return [prov, side].filter(Boolean).join(' · ') || 'tool';
+      return [TOOL_TYPE_WORD[el.type] || '', prov, SIDE_WORD[el.side] || ''].filter(Boolean).join(' · ') || 'tool';
     }
     case 'hook': {
       const parts = [HOOK_EFFECT_WORD[el.effect] || str(el.effect), HOOK_EVENT_WORD[el.event] || str(el.event)].filter(Boolean);
       if (el.matcher != null && el.matcher !== '') parts.push(String(el.matcher));
       return parts.join(' · ') || 'hook';
     }
-    case 'code-execution': return str(el.runtime) || (el.side === 'read' ? 'read-only' : el.side ? str(el.side) : 'code execution');
-    case 'retrieval': return str(el.index) || 'retrieval';
     case 'skill': return 'skill';
     case 'model-call': return str(el.purpose) || 'model call';
-    case 'system-prompt': return el.version != null ? `system prompt v${el.version}` : 'system prompt';
-    case 'few-shot': return el.count != null ? `${el.count} examples` : 'few-shot examples';
-    case 'memory': return el.scope ? `${el.scope} memory` : 'memory';
-    case 'knowledge-source': return str(el.type) || 'knowledge';
+    case 'prompt': return el.version != null ? `prompt v${el.version}` : 'prompt';
+    case 'store':
+      if (STORE_TYPE_WORD[el.type]) return [STORE_TYPE_WORD[el.type], str(el.scope)].filter(Boolean).join(' · ');
+      return el.scope ? `${el.scope} store` : 'store';
     case 'artifact': return str(el.format) || 'artifact';
-    case 'orchestrator': return str(el.strategy) || 'orchestrator';
-    case 'subagent': return 'subagent';
     case 'human': return str(el.role);
     case 'external-system': return str(el.owner) || 'external system';
     case 'start': return el.channel ? `via ${el.channel}` : str(el.caller) || str(el.source) || '';
-    case 'intermediate': return str(el.trigger);
     case 'decision': return str(el.condition);
-    case 'guardrail': return str(el.type);
-    case 'approval': return [str(el.approver), el.timeout ? `timeout ${el.timeout}` : ''].filter(Boolean).join(' · ');
-    case 'evaluator': return [str(el.criteria), el.threshold != null ? `≥ ${el.threshold}` : ''].filter(Boolean).join(' ');
-    case 'parallel': return el.join ? `join ${el.join}` : '';
+    case 'gate': return [GATE_WORD[gateBy(el)], str(el.approver), el.timeout ? `timeout ${el.timeout}` : ''].filter(Boolean).join(' · ');
     case 'model': return [str(el.provider), str(el.hosting) || str(el.modelId)].filter(Boolean).join(' · ');
-    case 'model-router': return str(el.strategy) ? `${el.strategy} router` : 'model router';
     default: return '';
   }
 }
@@ -1080,6 +1460,7 @@ function subLabel(el, kind, tools) {
 function containerSub(el, kind) {
   if (kind === 'environment') {
     const parts = [];
+    if (isOutside(el) && (el.label != null || el.id !== el.trust)) parts.push(String(el.trust).replace(/-/g, ' '));
     if (el.isolation) parts.push(String(el.isolation));
     if (el.lifetime) parts.push(String(el.lifetime));
     if (el.egress) parts.push(`egress ${el.egress}`);
@@ -1089,8 +1470,6 @@ function containerSub(el, kind) {
     if (el.os) parts.push(String(el.os));
     return parts.join(' · ');
   }
-  if (kind === 'trust-boundary') return el.level && el.level !== el.id ? String(el.level) : '';
-  if (kind === 'context-window') return el.budget != null ? `budget ${Number(el.budget).toLocaleString('en-US')} tokens` : '';
   return '';
 }
 
@@ -1118,12 +1497,11 @@ function shapeOf(kind) {
   const fam = FAMILY[kind];
   if (fam === 'actor') return 'act';
   if (fam === 'capability') return 'cap';
-  if (kind === 'memory' || kind === 'knowledge-source') return 'cyl';
+  if (kind === 'store') return 'cyl';
   if (fam === 'context') return 'doc';
   if (kind === 'hook') return 'hook';
-  if (kind === 'guardrail' || kind === 'approval') return 'oct';
+  if (kind === 'gate') return 'oct';
   if (fam === 'control') return 'dia';
-  if (kind === 'error') return 'error';
   if (fam === 'event') return 'ev';
   if (fam === 'model') return 'slab';
   return 'act';
@@ -1145,8 +1523,6 @@ function metrics(el, kind, extra) {
     m.h = d.h + Math.max(0, nl - 2) * 14;
     m.inside = true;
     m.tx = d.tx;
-  } else if (shape === 'error') {
-    m.w = 22; m.h = 22; m.lines = [label]; m.sub = []; m.inside = false;
   } else {
     const size = shape === 'ev' ? 38 : 54;
     m.w = size; m.h = size;
@@ -1171,8 +1547,7 @@ function metrics(el, kind, extra) {
   if (extra.loop) { m.loop = true; m.fp.b = Math.max(m.fp.b, m.inside ? 10 : m.fp.b); }
   if (extra.lock) { m.lock = true; m.fp.l = Math.max(m.fp.l, 8); m.fp.t = Math.max(m.fp.t, 8); }
   if (extra.det) { m.det = true; m.fp.l = Math.max(m.fp.l, 5); m.fp.t = Math.max(m.fp.t, 5); }
-  if (kind === 'mcp-server' || kind === 'few-shot') { m.stacked = true; m.fp.t = Math.max(m.fp.t, 5); m.fp.r = Math.max(m.fp.r, 5); }
-  if (extra.errors) m.fp.b = Math.max(m.fp.b, 12);
+  if (kind === 'mcp-server') { m.stacked = true; m.fp.t = Math.max(m.fp.t, 5); m.fp.r = Math.max(m.fp.r, 5); }
   return m;
 }
 
@@ -1194,15 +1569,7 @@ function buildGraph(model, vf) {
   const kind = new Map(els.map((e) => [e.id, coreKind(e)]));
   const isCont = (id) => CONTAINER_KINDS.has(kind.get(id));
 
-  // virtual context window for the context view
-  let virtualWindow = null;
-  if (vf.type === 'context' && vf.focus && !vf.elements.some((id) => kind.get(id) === 'context-window')) {
-    const fe = byId.get(vf.focus);
-    virtualWindow = { id: '__context', kind: 'context-window', label: `${displayLabel(fe)} context` };
-    byId.set(virtualWindow.id, virtualWindow);
-    kind.set(virtualWindow.id, 'context-window');
-    shown.add(virtualWindow.id);
-  }
+  const virtualWindow = null;
 
   const parent = new Map();
   for (const id of shown) {
@@ -1214,11 +1581,10 @@ function buildGraph(model, vf) {
       if (shown.has(p) && isCont(p)) { found = p; break; }
       p = byId.get(p).in;
     }
-    if (virtualWindow && id !== vf.focus && id !== virtualWindow.id && !isCont(id)) found = virtualWindow.id;
     parent.set(id, found);
   }
 
-  // break container cycles (invalid models, W7)
+  // break container cycles (invalid models)
   for (const id of shown) {
     const seen = new Set([id]);
     let p = parent.get(id);
@@ -1229,7 +1595,7 @@ function buildGraph(model, vf) {
     }
   }
 
-  // MCP tools collapse into their server; error events sit on their host
+  // MCP tools collapse into their server
   const alias = new Map();
   const serverTools = new Map();
   for (const id of shown) {
@@ -1242,23 +1608,13 @@ function buildGraph(model, vf) {
   }
   const draw = (id) => alias.get(id) || id;
   const errorHost = new Map();
-  for (const id of shown) {
-    const e = byId.get(id);
-    if (kind.get(id) === 'error' && e.attachedTo != null && shown.has(e.attachedTo)) {
-      const h = draw(e.attachedTo);
-      if (!isCont(h) && h !== id) errorHost.set(id, h);
-    }
-  }
 
-  // runs-on badges
+  // model badges: the first model an element names
   const badge = new Map();
-  cons.forEach((c, i) => {
-    if (!c || c.kind !== 'runs-on' || !byId.has(c.to)) return;
-    const cur = badge.get(c.from);
-    if (!cur || (c.order != null && (cur.order == null || c.order < cur.order))) {
-      badge.set(c.from, { text: modelShort(displayLabel(byId.get(c.to))), order: c.order });
-    }
-  });
+  for (const e of els) {
+    const ms = modelsOf(e).filter((m) => byId.has(m));
+    if (ms.length && FAMILY[kind.get(e.id)] !== 'model') badge.set(e.id, { text: modelShort(displayLabel(byId.get(ms[0]))) });
+  }
 
   const nodes = new Map();
   const containers = new Map();
@@ -1270,32 +1626,33 @@ function buildGraph(model, vf) {
     if (alias.has(id)) continue;
     const k = kind.get(id);
     if (isCont(id)) {
-      const lab = e.label == null && k === 'trust-boundary' && e.level ? prettyWord(e.level) : displayLabel(e);
+      const lab = e.label == null && isOutside(e) && e.id === e.trust ? prettyWord(e.trust) : displayLabel(e);
       containers.set(id, { id, el: e, kind: k, parent: parent.get(id), label: lab, sub: containerSub(e, k) });
       continue;
     }
-    const b = e.badge != null ? String(e.badge) : badge.has(id) ? badge.get(id).text : (typeof e.model === 'string' ? e.model : null);
+    const b = e.badge != null ? String(e.badge) : badge.has(id) ? badge.get(id).text : null;
     const m = metrics(e, k, {
       sub: subLabel(e, k, serverTools.get(id)),
       badge: FAMILY[k] === 'model' || FAMILY[k] === 'event' ? null : b,
       loop: e.loop && typeof e.loop === 'object',
       lock: !!(e.lock || e.credentials),
-      errors: errorsOf.has(id),
       det: isDeterministic(e, k),
     });
     nodes.set(id, { id, el: e, kind: k, fam: FAMILY[k], parent: parent.get(id), m, order: nodes.size });
   }
 
   const edges = [];
+  const risky = new Set(unguardedWrites(model).map((u) => u.connector));
   for (const idx of vf.connectors) {
     const c = cons[idx];
     const a = draw(c.from), b = draw(c.to);
     if (a === b || !(nodes.has(a) || containers.has(a)) || !(nodes.has(b) || containers.has(b))) continue;
     if (containers.has(a) || containers.has(b)) continue;
     let label = c.label != null ? String(c.label) : '';
-    if (!label && alias.has(c.to) && c.kind !== 'runs-on') label = displayLabel(byId.get(c.to));
+    if (!label && alias.has(c.to)) label = displayLabel(byId.get(c.to));
     else if (!label && alias.has(c.from)) label = displayLabel(byId.get(c.from));
-    edges.push({ idx, c, kind: c.kind, from: a, to: b, label, card: c.cardinality, order: c.order });
+    const k = c.kind === 'delegate' && c.returns === false ? 'handoff' : c.kind;
+    edges.push({ idx, c, kind: k, from: a, to: b, label, card: c.count, risky: risky.has(idx) });
   }
   // Drawn-only lines that the model implies: a hook to the agent it is attached
   // to, and an API tool to the system it calls. They carry no connector index.
@@ -1313,7 +1670,31 @@ function buildGraph(model, vf) {
     synth += 1;
     edges.push({ idx: -synth, c: { kind: k, from, to, synthetic: true }, kind: k, from, to, label: '', synthetic: true });
   }
-  return { els, byId, kind, nodes, containers, edges, parent, alias, errorHost, errorsOf, virtualWindow, draw };
+  // who uses each model, for placing models under their users
+  const modelUsers = new Map();
+  for (const e of els) {
+    if (!nodes.has(e.id)) continue;
+    for (const m of modelsOf(e)) { if (!modelUsers.has(m)) modelUsers.set(m, []); modelUsers.get(m).push(e.id); }
+  }
+  // several calls along the same line (one agent, two tools of one MCP server) share one label
+  const sameLine = new Map();
+  for (const e of edges) {
+    if (e.synthetic) continue;
+    const key = `${e.from}|${e.to}|${e.kind}`;
+    const first = sameLine.get(key);
+    if (!first) { sameLine.set(key, e); continue; }
+    if (e.label && !first.label.split(' · ').includes(e.label)) first.label = first.label ? `${first.label} · ${e.label}` : e.label;
+    e.label = '';
+  }
+  // a fan-out count is drawn once, at the fork: on the first delegate from that source
+  const seenFork = new Set();
+  for (const e of edges) {
+    if (e.card == null) continue;
+    const key = `${e.from}|${e.card}`;
+    if (seenFork.has(key)) e.card = undefined; else seenFork.add(key);
+  }
+  const delegated = new Set(cons.filter((c) => c && c.kind === 'delegate').map((c) => draw(c.to)));
+  return { els, byId, kind, nodes, containers, edges, parent, alias, errorHost, errorsOf, virtualWindow, draw, modelUsers, delegated };
 }
 
 // ---------------------------------------------------------------- helpers
@@ -1921,8 +2302,8 @@ function layout(model, opts = {}) {
       const top = H + (H ? 44 : 0);
       const ws = lm.map((id) => size.get(id).w);
       const desired = lm.map((id, i) => {
-        const users = edges.filter((e) => e.kind === 'runs-on' && e.to === id && itemAt(L, e.from) !== undefined);
-        const xs = users.map((e) => { const it = itemAt(L, e.from); const p = pos.get(it); return p.x + relAnchor(host(e.from), it).x; });
+        const users = (G.modelUsers.get(id) || []).filter((u) => itemAt(L, u) !== undefined);
+        const xs = users.map((u) => { const it = itemAt(L, u); const p = pos.get(it); return p.x + relAnchor(host(u), it).x; });
         return (xs.length ? mean(xs) : W / 2) - ws[i] / 2;
       });
       const idx = lm.map((_, i) => i).sort((a, b) => desired[a] - desired[b] || a - b);
@@ -1941,11 +2322,11 @@ function layout(model, opts = {}) {
     const c = containers.get(C);
     const res = layoutLevel(C);
     const env = c.kind === 'environment';
-    const tab = c.kind === 'context-window' ? 0 : env ? 28 : 22;
+    const tab = env ? 28 : 22;
     const subW = c.sub ? textWidth(c.sub, 11.5) + 2 * 12 : 0;
-    const tabW = c.kind === 'context-window' ? textWidth(c.label, 11.5, true) + 50 + (c.sub ? textWidth(c.sub, 11.5) + 6 : 0)
-      : textWidth(c.label, 13, true) + (env || c.kind === 'trust-boundary' ? 42 : 20);
-    const padTop = (c.kind === 'context-window' ? 34 : PAD.top) + (c.sub && c.kind !== 'context-window' ? 22 : 0);
+    const outside = c.el && (c.el.trust === 'third-party' || c.el.trust === 'untrusted');
+    const tabW = textWidth(c.label, 13, true) + 42 + (outside && c.el.env ? 18 : 0);
+    const padTop = PAD.top + (c.sub ? 22 : 0);
     const bw = Math.max(res.w + 2 * PAD.x, tabW + 24, subW + 10, 120);
     const bh = Math.max(res.h + padTop + PAD.bottom, 70);
     const ox = Math.round((bw - res.w) / 2);
@@ -1983,9 +2364,9 @@ function layout(model, opts = {}) {
     const top = MARGIN + root.h + 46;
     const ws = bandModels.map((id) => size.get(id).w);
     const desired = bandModels.map((id, i) => {
-      const users = edges.filter((e) => e.kind === 'runs-on' && e.to === id && !bandModels.includes(e.from));
-      const xs = users.map((e) => {
-        const h = host(e.from);
+      const users = (G.modelUsers.get(id) || []).filter((u) => !bandModels.includes(u) && nodes.has(u));
+      const xs = users.map((u) => {
+        const h = host(u);
         const a = absOf(h), so = shapeOff.get(h);
         return a.x + so.x + nodes.get(h).m.w / 2;
       });
@@ -2010,18 +2391,7 @@ function layout(model, opts = {}) {
     if (G.errorHost.has(id)) continue;
     const a = absOf(id), so = shapeOff.get(id), s = size.get(id);
     outNodes[id] = { id, x: a.x + so.x, y: a.y + so.y, w: n.m.w, h: n.m.h, kind: n.kind, family: n.fam,
-      fp: { x: a.x, y: a.y, w: s.w, h: s.h }, m: n.m, el: n.el, parent: n.parent };
-  }
-  // error events on their host's bottom edge
-  for (const [h, list] of G.errorsOf) {
-    const hn = outNodes[h];
-    if (!hn) continue;
-    list.forEach((eid, i) => {
-      const n = nodes.get(eid);
-      const cx = hn.x + hn.w - 18 - i * 28, cy = hn.y + hn.h;
-      outNodes[eid] = { id: eid, x: cx - 11, y: cy - 11, w: 22, h: 22, kind: 'error', family: 'event',
-        fp: { x: cx - 11, y: cy - 11, w: 22, h: 22 }, m: n.m, el: n.el, parent: n.parent, host: h };
-    });
+      fp: { x: a.x, y: a.y, w: s.w, h: s.h }, m: n.m, el: n.el, parent: n.parent, delegated: G.delegated.has(id) };
   }
   for (const [id, c] of containers) {
     const a = absOf(id), b = boxOf.get(id);
@@ -2242,7 +2612,6 @@ function layout(model, opts = {}) {
       { x: c.x - 3, y: c.y, w: 6, h: c.h }, { x: c.x + c.w - 3, y: c.y, w: 6, h: c.h });
     if (c.tab) labelObstacles.push({ x: c.x, y: c.y - c.tab, w: c.tabW, h: c.tab });
     if (c.sub) labelObstacles.push({ x: c.x, y: c.y + 8, w: textWidth(c.sub, 11.5) + 16, h: 20 });
-    if (c.kind === 'context-window') labelObstacles.push({ x: c.x, y: c.y, w: c.tabW, h: 28 });
   }
   if (band) labelObstacles.push({ x: 0, y: band.y - 2, w: width, h: 4 });
   const outEdges = [];
@@ -2291,12 +2660,12 @@ function layout(model, opts = {}) {
         placedLabels.push({ x: labelPos[0] - lb.w / 2, y: labelPos[1] - lb.h / 2, w: lb.w, h: lb.h });
       }
     }
-    // gates where the connector crosses an environment or trust boundary
+    // gate marks only where a risky call crosses into another environment unguarded
     const gates = [];
-    if (e.kind !== 'runs-on') {
+    if (e.risky) {
       for (const cid of crossed(e)) {
         const c = outContainers[cid];
-        if (!c || (c.kind !== 'environment' && c.kind !== 'trust-boundary')) continue;
+        if (!c || c.kind !== 'environment') continue;
         for (let i = 0; i + 1 < pts.length; i++) {
           const [x1, y1] = pts[i], [x2, y2] = pts[i + 1];
           if (Math.abs(y1 - y2) < 0.5) {
@@ -2308,7 +2677,7 @@ function layout(model, opts = {}) {
       }
     }
     outEdges.push({ connectorIndex: e.idx, kind: e.kind, from: e.from, to: e.to, points: pts, label: e.label || '',
-      labelPos, labelBox: lb, stepPos: e.stepPos || null, card: e.card, order: e.order, gates, steps: vf.connectorSteps[e.idx] || [], connector: e.c });
+      labelPos, labelBox: lb, stepPos: e.stepPos || null, card: e.card, gates, steps: vf.connectorSteps[e.idx] || [], connector: e.c });
   }
   outEdges.sort((p, q) => p.connectorIndex - q.connectorIndex);
 
@@ -2337,11 +2706,11 @@ function labelBox(text) {
   return { w: Math.ceil(w), h: 15 * lines.length + 4, lines };
 }
 
-return { normView: normView, viewFilter: viewFilter, PROVIDER_WORD: PROVIDER_WORD, transportWord: transportWord, HOOK_EVENT_WORD: HOOK_EVENT_WORD, HOOK_EFFECT_WORD: HOOK_EFFECT_WORD, isDeterministic: isDeterministic, displayLabel: displayLabel, containerSub: containerSub, layout: layout, pointAlongPath: pointAlongPath, labelBox: labelBox };
+return { normView: normView, viewFilter: viewFilter, SIDE_WORD: SIDE_WORD, PROVIDER_WORD: PROVIDER_WORD, TOOL_TYPE_WORD: TOOL_TYPE_WORD, STORE_TYPE_WORD: STORE_TYPE_WORD, transportWord: transportWord, HOOK_EVENT_WORD: HOOK_EVENT_WORD, HOOK_EFFECT_WORD: HOOK_EFFECT_WORD, isDeterministic: isDeterministic, isOutside: isOutside, displayLabel: displayLabel, containerSub: containerSub, layout: layout, pointAlongPath: pointAlongPath, labelBox: labelBox };
 })();
 
 // ---- src/render/legend.js
-const __m9 = (function () {
+const __m10 = (function () {
 // Automatic legend (key) for a rendered AMN diagram.
 //
 // AMN is a new notation, so every rendered diagram carries a key that shows
@@ -2349,19 +2718,23 @@ const __m9 = (function () {
 // uses, and nothing else. The key is drawn under the diagram in the same
 // visual language, so it works in greyscale and in both themes.
 
-const f = __m6.f; const glyph = __m6.glyph; const rrect = __m6.rrect; const hexa = __m6.hexa; const doc = __m6.doc; const cyl = __m6.cyl; const diamond = __m6.diamond; const octa = __m6.octa; const slab = __m6.slab; const circleEvent = __m6.circleEvent; const esc = __m6.esc; const textWidth = __m6.textWidth; const hookBox = __m6.hookBox; const detMark = __m6.detMark; const KIND_GLYPH = __m6.KIND_GLYPH; const START_GLYPH = __m6.START_GLYPH; const END_GLYPH = __m6.END_GLYPH; const ENV_GLYPH = __m6.ENV_GLYPH; const FAMILY_CLASS = __m6.FAMILY_CLASS;
-const effectiveKind = __m5.effectiveKind; const familyOf = __m5.familyOf;
+const f = __m7.f; const glyph = __m7.glyph; const rrect = __m7.rrect; const hexa = __m7.hexa; const doc = __m7.doc; const cyl = __m7.cyl; const diamond = __m7.diamond; const octa = __m7.octa; const slab = __m7.slab; const circleEvent = __m7.circleEvent; const esc = __m7.esc; const textWidth = __m7.textWidth; const hookBox = __m7.hookBox; const detMark = __m7.detMark; const KIND_GLYPH = __m7.KIND_GLYPH; const START_GLYPH = __m7.START_GLYPH; const END_GLYPH = __m7.END_GLYPH; const ENV_GLYPH = __m7.ENV_GLYPH; const FAMILY_CLASS = __m7.FAMILY_CLASS;
+const effectiveKind = __m5.effectiveKind; const familyOf = __m5.familyOf; const GATE_GLYPHS = __m5.GATE_GLYPHS; const TYPE_GLYPHS = __m5.TYPE_GLYPHS; const gateBy = __m5.gateBy;
 
 const KIND_NAME = {
-  agent: 'Agent', orchestrator: 'Orchestrator', subagent: 'Subagent', human: 'Human', 'external-system': 'External system',
-  tool: 'Tool', 'mcp-server': 'MCP server', skill: 'Skill', 'code-execution': 'Code execution', retrieval: 'Retrieval',
-  'model-call': 'Model call', 'system-prompt': 'System prompt', 'few-shot': 'Few-shot examples', memory: 'Memory',
-  'knowledge-source': 'Knowledge source', artifact: 'Artifact', decision: 'Decision', parallel: 'Parallel split / join',
-  guardrail: 'Guardrail', hook: 'Hook: script at a lifecycle point', approval: 'Human approval', evaluator: 'Evaluator', model: 'Model', 'model-router': 'Model router',
+  agent: 'Agent', human: 'Human', 'external-system': 'External system',
+  tool: 'Tool', 'mcp-server': 'MCP server', 'model-call': 'Model call', prompt: 'Prompt', skill: 'Skill',
+  store: 'Store: memory or data', artifact: 'Artifact', decision: 'Decision',
+  hook: 'Hook: script at a lifecycle point', model: 'Model',
 };
+const TYPE_NAME = {
+  store: { memory: "Store: the agent's own memory", knowledge: 'Store: knowledge base it searches' },
+  tool: { code: 'Tool: runs code', computer: 'Tool: drives a screen (computer use)' },
+};
+const GATE_NAME = { human: 'Gate: a person approves', code: 'Gate: a code check', model: 'Gate: a model check' };
 const TRIGGER_NAME = {
   human: 'a person', a2a: 'another agent (A2A)', mcp: 'an MCP or tool call', parent: 'a parent agent', schedule: 'a schedule',
-  event: 'an event or webhook', api: 'an API call', timer: 'a timer',
+  event: 'an event or webhook', api: 'an API call',
 };
 const OUTCOME_NAME = {
   returned: 'result returned', artifact: 'artifact delivered', handoff: 'handed off', escalated: 'escalated to a person',
@@ -2372,17 +2745,10 @@ const ENV_NAME = {
   'self-hosted': 'self-hosted', 'client-device': 'client device',
 };
 const CONNECTOR_NAME = {
-  sequence: 'Sequence: then', delegate: 'Delegate: waits for result', handoff: 'Handoff: control leaves',
-  return: 'Return: result comes back', invoke: 'Invoke: calls', read: 'Read: loads context', write: 'Write: saves state',
-  'read-write': 'Read and write', message: 'Message: asynchronous', produces: 'Produces', 'runs-on': 'Runs on a model',
-  attach: 'Hook attached to',
+  sequence: 'Then', delegate: 'Delegate: waits for result', handoff: 'Handoff: control leaves',
+  invoke: 'Calls', read: 'Reads', write: 'Writes', 'read-write': 'Reads and writes', attach: 'Hook attached to',
 };
-const CONNECTOR_ORDER = ['sequence', 'delegate', 'handoff', 'return', 'invoke', 'read', 'write', 'read-write', 'message', 'produces', 'runs-on', 'attach'];
-const PROVIDER_NAME = {
-  builtin: 'Tool built into the agent harness', mcp: 'Tool served by an MCP server', api: 'Tool that calls an outside API',
-  custom: 'Tool written as your own code',
-};
-const PROVIDER_ORDER = ['builtin', 'mcp', 'api', 'custom'];
+const CONNECTOR_ORDER = ['sequence', 'delegate', 'handoff', 'invoke', 'read', 'write', 'read-write', 'attach'];
 const FAMILY_ORDER = ['event', 'actor', 'capability', 'context', 'control', 'model'];
 
 const SAMPLE_W = 50, SAMPLE_H = 26, ITEM_H = 36, COL_GAP = 18, PAD = 16, TITLE_H = 30;
@@ -2392,7 +2758,6 @@ function legendItems(L) {
   const items = new Map();
   const add = (key, item) => { if (!items.has(key)) items.set(key, item); };
   let hasDet = false;
-  const providers = new Set(), transports = new Set();
   let hasBadge = false, hasLoop = false, hasLock = false, hasInferred = false, hasGates = false, hasCard = false;
   for (const n of Object.values(L.nodes)) {
     const el = n.el;
@@ -2403,52 +2768,46 @@ function legendItems(L) {
     if (n.m && n.m.loop) hasLoop = true;
     if (n.m && n.m.lock) hasLock = true;
     if (n.m && n.m.det) hasDet = true;
-    if (kind === 'tool' && el.provider) providers.add(el.provider);
-    if (kind === 'mcp-server') { providers.add('mcp'); const t = String(el.transport || '').toLowerCase(); if (t) transports.add(t === 'stdio' ? 'local' : 'remote'); }
-    if (kind === 'start' || kind === 'intermediate') {
-      const t = el.trigger || (kind === 'start' ? '' : 'timer');
-      const head = kind === 'start' ? 'Start' : 'Wait';
-      add(`${kind}:${t}`, { group: 0, rank: kind === 'start' ? 0 : 1, kind, el: { trigger: t },
-        label: t ? `${head}: by ${TRIGGER_NAME[t] || t}` : head });
+    if (kind === 'start') {
+      const t = el.trigger || '';
+      add(`start:${t}`, { group: 0, rank: 0, kind, el: { trigger: t }, label: t ? `Start: by ${TRIGGER_NAME[t] || t}` : 'Start' });
     } else if (kind === 'end') {
       const o = el.outcome || '';
       add(`end:${o}`, { group: 0, rank: 2, kind, el: { outcome: o }, label: `End: ${OUTCOME_NAME[o] || o || 'end'}` });
-    } else if (kind === 'error') {
-      add('error', { group: 0, rank: 3, kind, el: {}, label: 'Error: retry or fallback' });
+    } else if (kind === 'gate') {
+      const by = el.by === 'code' || el.by === 'model' ? el.by : 'human';
+      add(`gate:${by}`, { group: 1 + FAMILY_ORDER.indexOf('control'), rank: 1, kind, el: { by }, family: fam, label: GATE_NAME[by] });
+    } else if (kind === 'agent' && n.delegated) {
+      add('agent:delegated', { group: 1 + FAMILY_ORDER.indexOf('actor'), rank: 1, kind, el: {}, delegated: true, family: fam, label: 'Agent run by a delegate' });
+    } else if ((kind === 'store' || kind === 'tool') && TYPE_GLYPHS[kind][el.type]) {
+      const rank = FAMILY_ORDER.indexOf(fam);
+      add(`${kind}:${el.type}`, { group: 1 + Math.max(rank, 0), rank: 1, kind, el: { type: el.type }, family: fam, label: TYPE_NAME[kind][el.type] });
     } else {
       const rank = FAMILY_ORDER.indexOf(fam);
       add(kind, { group: 1 + Math.max(rank, 0), rank: 0, kind, el: {}, family: fam, label: KIND_NAME[kind] || kind });
     }
   }
   for (const c of Object.values(L.containers)) {
-    if (c.virtual) continue;
-    const kind = c.kind;
-    if (kind === 'environment') {
-      const env = c.el && c.el.env;
-      add(`env:${env}`, { group: 8, rank: 0, kind, el: { env }, label: `Runs in: ${ENV_NAME[env] || env || 'environment'}` });
-    } else if (kind === 'trust-boundary') add(kind, { group: 8, rank: 1, kind, el: {}, label: 'Trust boundary' });
-    else if (kind === 'group') add(kind, { group: 8, rank: 2, kind, el: {}, label: 'Group' });
-    else if (kind === 'context-window') add(kind, { group: 8, rank: 3, kind, el: {}, label: 'Context window' });
+    if (c.virtual || c.kind !== 'environment') continue;
+    const env = c.el && c.el.env;
+    const outside = c.el && (c.el.trust === 'third-party' || c.el.trust === 'untrusted');
+    if (outside) add('env:outside', { group: 8, rank: 1, kind: 'environment', el: { env: null, outside: true }, label: "Someone else's system" });
+    if (env) add(`env:${env}`, { group: 8, rank: 0, kind: 'environment', el: { env }, label: `Runs in: ${ENV_NAME[env] || env}` });
   }
   const used = new Set();
   for (const e of L.edges) {
     used.add(e.kind);
     if (e.gates && e.gates.length) hasGates = true;
-    if (e.connector && e.connector.cardinality != null) hasCard = true;
+    if (e.card != null) hasCard = true;
     if (e.connector && e.connector.inferred) hasInferred = true;
   }
   for (const k of CONNECTOR_ORDER) if (used.has(k)) add(`conn:${k}`, { group: 9, rank: CONNECTOR_ORDER.indexOf(k), conn: k, label: CONNECTOR_NAME[k] });
-  if (hasGates) add('mark:gate', { group: 10, rank: 0, mark: 'gate', label: 'Crosses a boundary' });
-  if (hasCard) add('mark:card', { group: 10, rank: 1, mark: 'card', label: 'Fan-out count' });
-  if (hasBadge) add('mark:badge', { group: 10, rank: 2, mark: 'badge', label: 'Model it runs on' });
+  if (hasGates) add('mark:gate', { group: 10, rank: 0, mark: 'gate', label: 'Risky call with no gate' });
+  if (hasCard) add('mark:card', { group: 10, rank: 1, mark: 'card', label: 'How many run' });
+  if (hasBadge) add('mark:badge', { group: 10, rank: 2, mark: 'badge', label: 'Model it uses' });
   if (hasLoop) add('mark:loop', { group: 10, rank: 3, mark: 'loop', label: 'Repeats in a loop' });
   if (hasLock) add('mark:lock', { group: 10, rank: 4, mark: 'lock', label: 'Needs credentials' });
   if (hasDet) add('mark:det', { group: 10, rank: 6, mark: 'det', label: 'Deterministic: code, not a model' });
-  for (const p of PROVIDER_ORDER) {
-    if (providers.has(p)) add(`prov:${p}`, { group: 11, rank: PROVIDER_ORDER.indexOf(p), mark: 'prov', text: p === 'builtin' ? 'built-in' : p === 'custom' ? 'own code' : p.toUpperCase(), label: PROVIDER_NAME[p] });
-  }
-  if (transports.has('local')) add('prov:local', { group: 11, rank: 5, mark: 'prov', text: 'local', label: 'MCP server on this machine (stdio)' });
-  if (transports.has('remote')) add('prov:remote', { group: 11, rank: 6, mark: 'prov', text: 'remote', label: 'MCP server over the network (HTTP)' });
   if (hasInferred) add('mark:inferred', { group: 10, rank: 5, mark: 'inferred', label: 'Inferred, not observed' });
   return [...items.values()].sort((a, b) => a.group - b.group || a.rank - b.rank);
 }
@@ -2457,56 +2816,42 @@ function sampleShape(item, x, y) {
   const w = SAMPLE_W, h = SAMPLE_H, cx = x + w / 2, cy = y + h / 2;
   const kind = item.kind;
   if (item.conn) return sampleConnector(item.conn, x, cy);
-  if (item.mark === 'prov') return `<text x="${f(cx)}" y="${f(cy + 4)}" text-anchor="middle" class="el s">${esc(item.text)}</text>`;
   if (item.mark) return sampleMark(item.mark, x, y);
-  if (kind === 'start' || kind === 'intermediate' || kind === 'end') {
-    const g = kind === 'end' ? (END_GLYPH[item.el.outcome] || 'none') : (START_GLYPH[item.el.trigger] || (kind === 'start' ? 'none' : 'clock'));
-    return circleEvent(cx, cy, 12, kind === 'start' ? 'start' : kind === 'end' ? 'end' : 'mid', 'f-event') + glyph(g, cx, cy, 11, 1.6);
+  if (kind === 'start' || kind === 'end') {
+    const g = kind === 'end' ? (END_GLYPH[item.el.outcome] || 'none') : (START_GLYPH[item.el.trigger] || 'none');
+    return circleEvent(cx, cy, 12, kind === 'start' ? 'start' : 'end', 'f-event') + glyph(g, cx, cy, 11, 1.6);
   }
-  if (kind === 'error') return circleEvent(cx, cy, 9, 'mid', 'f-event') + glyph('bolt', cx, cy, 9, 1.5);
   if (kind === 'environment') {
+    if (item.el.outside) {
+      return `<rect x="${f(x + 4)}" y="${f(y + 3)}" width="${w - 8}" height="${h - 5}" rx="3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="7 3 2 3"/>` +
+        glyph('lock', cx, cy + 1, 10, 1.4);
+    }
     return `<rect x="${f(x + 4)}" y="${f(y + 3)}" width="${w - 8}" height="${h - 5}" rx="2" class="cbox" stroke="currentColor" stroke-width="1.5"/>` +
       `<path d="M${f(x + 5)} ${f(y + 4)}H${f(x + w - 5)}" stroke="currentColor" stroke-width="4" stroke-linecap="round"/>` +
       glyph(ENV_GLYPH[item.el.env] || 'server', cx, cy + 2, 11, 1.5);
   }
-  if (kind === 'trust-boundary') {
-    return `<rect x="${f(x + 4)}" y="${f(y + 3)}" width="${w - 8}" height="${h - 5}" rx="3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="7 3 2 3"/>` +
-      glyph('lock', cx, cy + 1, 10, 1.4);
-  }
-  if (kind === 'group') {
-    return `<rect x="${f(x + 4)}" y="${f(y + 3)}" width="${w - 8}" height="${h - 5}" rx="3" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="5 3"/>`;
-  }
-  if (kind === 'context-window') {
-    return `<path d="M${f(x + 14)} ${f(y + 3)}H${f(x + 5)}V${f(y + h - 2)}H${f(x + 14)}M${f(x + w - 14)} ${f(y + 3)}H${f(x + w - 5)}V${f(y + h - 2)}H${f(x + w - 14)}" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>` +
-      glyph('frame', cx, cy, 10, 1.4);
-  }
   const fam = item.family;
   const fc = FAMILY_CLASS[fam] || 'f-actor';
-  const g = KIND_GLYPH[kind];
+  const g = (TYPE_GLYPHS[kind] && TYPE_GLYPHS[kind][item.el.type]) || KIND_GLYPH[kind];
   switch (fam) {
-    case 'actor': {
-      let s;
-      if (kind === 'orchestrator') {
-        s = rrect(x + 2, y + 2, w - 4, h - 4, fc, 1.3, 7) +
-          `<rect x="${f(x + 5)}" y="${f(y + 5)}" width="${w - 10}" height="${h - 10}" rx="4" fill="none" stroke="currentColor" stroke-width="1.2"/>`;
-      } else {
-        s = rrect(x + 2, y + 2, w - 4, h - 4, fc + (kind === 'external-system' ? ' ext' : ''), 1.5, 7, kind === 'subagent' ? '4 2.5' : null);
-      }
-      return s + glyph(g || 'spark', cx, cy, 12, 1.5);
-    }
+    case 'actor':
+      return rrect(x + 2, y + 2, w - 4, h - 4, fc + (kind === 'external-system' ? ' ext' : ''), 1.5, 7, item.delegated ? '4 2.5' : null) +
+        glyph(g || 'spark', cx, cy, 12, 1.5);
     case 'capability':
       return (kind === 'mcp-server' ? hexa(x + 5, y + 1, w - 8, h - 6, fc, 1.1) : '') +
         hexa(x + 2, y + 3, w - 8, h - 6, fc, 1.5) + glyph(g || 'wrench', cx - 2, cy, 11, 1.4);
     case 'context':
-      if (kind === 'memory' || kind === 'knowledge-source') return cyl(x + 9, y + 1, w - 18, h - 2, fc, 1.5) + glyph(g || 'clock', cx, cy + 2, 10, 1.4);
-      return (kind === 'few-shot' ? doc(x + 10, y + 1, w - 18, h - 5, fc, 1.1) : '') +
-        doc(x + 7, y + 3, w - 18, h - 5, fc, 1.5, kind === 'artifact') + glyph(g || 'lines', cx - 2, cy, 10, 1.4);
+      if (kind === 'store') return cyl(x + 9, y + 1, w - 18, h - 2, fc, 1.5) + glyph(g || 'clock', cx, cy + 2, 10, 1.4);
+      return doc(x + 7, y + 3, w - 18, h - 5, fc, 1.5, kind === 'artifact') + glyph(g || 'lines', cx - 2, cy, 10, 1.4);
     case 'control':
       if (kind === 'hook') return hookBox(x + 2, y + 3, w - 4, h - 6, fc, 1.5) + glyph(g || 'hook', x + 14, cy, 11, 1.4) + detMark(x + 3, y + 4, 7);
-      if (kind === 'guardrail' || kind === 'approval') return octa(cx - 13, y, 26, 26, fc, 1.5) + glyph(g, cx, cy, 12, 1.5);
-      return diamond(cx - 13, y, 26, 26, fc, 1.5) + (kind === 'decision' ? '' : glyph(g, cx, cy, 11, kind === 'parallel' ? 2 : 1.6));
+      if (kind === 'gate') {
+        const s = octa(cx - 13, y, 26, 26, fc, 1.5) + glyph(GATE_GLYPHS[gateBy(item.el)], cx, cy, 12, 1.5);
+        return item.el.by === 'code' ? s + detMark(cx - 12, y + 1, 7) : s;
+      }
+      return diamond(cx - 13, y, 26, 26, fc, 1.5);
     case 'model':
-      return slab(x + 2, y + 4, w - 4, h - 8, 'f-model', 1.5) + (kind === 'model-router' ? glyph(g || 'branch', cx, cy, 10, 1.4) : '');
+      return slab(x + 2, y + 4, w - 4, h - 8, 'f-model', 1.5);
     default:
       return rrect(x + 2, y + 2, w - 4, h - 4, fc, 1.5, 7);
   }
@@ -2515,9 +2860,8 @@ function sampleShape(item, x, y) {
 // connector styles mirror svg.js: stroke width, dash, end marker, start marker
 const STY = {
   sequence: ['1.7', null, 'fill', null], delegate: ['1.7', null, 'open', 'dot'], handoff: ['1.7', null, 'dopen', null],
-  return: ['1.5', '6 4', 'open', null], invoke: ['1.2', null, 'small', null], read: ['1.7', '0.1 4', 'open', null],
-  write: ['1.7', '0.1 4', 'open', null], 'read-write': ['1.7', '0.1 4', 'open', 'open'], message: ['1.5', '7 4', 'open', null],
-  produces: ['1.7', '0.1 4', 'fill', null], 'runs-on': ['1.4', '12 6', 'bar', null], attach: ['1.4', '2 3', 'sq', null],
+  invoke: ['1.2', null, 'vee', null], read: ['1.7', '0.1 4', 'open', null],
+  write: ['1.7', '0.1 4', 'open', null], 'read-write': ['1.7', '0.1 4', 'open', 'open'], attach: ['1.4', '2 3', 'sq', null],
 };
 
 let markerPrefix = 'amn';
@@ -2527,13 +2871,8 @@ function sampleConnector(kind, x, cy) {
   const P = markerPrefix;
   let a = dash ? ` stroke-dasharray="${dash}"` : '';
   if (dash === '0.1 4') a += ' stroke-linecap="round"';
-  let s = `<path d="M${f(x + 4)} ${f(cy)}H${f(x + SAMPLE_W - 3)}" fill="none" stroke="currentColor" stroke-width="${sw}"${a} marker-end="url(#${P}-${end})"` +
+  const s = `<path d="M${f(x + 4)} ${f(cy)}H${f(x + SAMPLE_W - 3)}" fill="none" stroke="currentColor" stroke-width="${sw}"${a} marker-end="url(#${P}-${end})"` +
     (start ? ` marker-start="url(#${P}-${start})"` : '') + '/>';
-  if (kind === 'message') {
-    const mx = x + SAMPLE_W / 2;
-    s += `<g transform="translate(${f(mx)} ${f(cy)})"><rect x="-6" y="-4.5" width="12" height="9" rx="1.5" class="paper" stroke="currentColor" stroke-width="1.2"/>` +
-      '<path d="M-6 -3.5L0 1L6 -3.5" fill="none" stroke="currentColor" stroke-width="1.2"/></g>';
-  }
   return s;
 }
 
@@ -2556,8 +2895,6 @@ function sampleMark(mark, x, y) {
       return `<circle cx="${f(cx)}" cy="${f(cy)}" r="10" class="paper" stroke="currentColor" stroke-width="1.4"/>` + glyph('lock', cx, cy + 0.5, 11, 1.4);
     case 'det':
       return rrect(x + 6, y + 3, SAMPLE_W - 12, SAMPLE_H - 6, 'f-ctl', 1.5, 2) + detMark(x + 7, y + 4, 8);
-    case 'prov':
-      return '';
     case 'inferred':
       return `<g class="inferred">${rrect(x + 2, y + 2, SAMPLE_W - 4, SAMPLE_H - 4, 'f-actor', 1.5, 7, '4 3')}</g>`;
     default:
@@ -2616,11 +2953,18 @@ return { legendItems: legendItems, MAX_KEY_ROWS: MAX_KEY_ROWS, legendWidth: lege
 })();
 
 // ---- src/render/svg.js
-const __m8 = (function () {
+const __m9 = (function () {
 // Draw a laid-out AMN model as a standalone SVG string.
 
-const f = __m6.f; const glyph = __m6.glyph; const rrect = __m6.rrect; const hexa = __m6.hexa; const doc = __m6.doc; const cyl = __m6.cyl; const diamond = __m6.diamond; const octa = __m6.octa; const slab = __m6.slab; const circleEvent = __m6.circleEvent; const esc = __m6.esc; const textWidth = __m6.textWidth; const hookBox = __m6.hookBox; const detMark = __m6.detMark; const KIND_GLYPH = __m6.KIND_GLYPH; const START_GLYPH = __m6.START_GLYPH; const END_GLYPH = __m6.END_GLYPH; const ENV_GLYPH = __m6.ENV_GLYPH; const FAMILY_CLASS = __m6.FAMILY_CLASS;
-const drawLegend = __m9.drawLegend; const legendWidth = __m9.legendWidth;
+const GATE_GLYPHS = __m5.GATE_GLYPHS; const TYPE_GLYPHS = __m5.TYPE_GLYPHS; const gateBy = __m5.gateBy;
+const f = __m7.f; const glyph = __m7.glyph; const rrect = __m7.rrect; const hexa = __m7.hexa; const doc = __m7.doc; const cyl = __m7.cyl; const diamond = __m7.diamond; const octa = __m7.octa; const slab = __m7.slab; const circleEvent = __m7.circleEvent; const esc = __m7.esc; const textWidth = __m7.textWidth; const hookBox = __m7.hookBox; const detMark = __m7.detMark; const KIND_GLYPH = __m7.KIND_GLYPH; const START_GLYPH = __m7.START_GLYPH; const END_GLYPH = __m7.END_GLYPH; const ENV_GLYPH = __m7.ENV_GLYPH; const FAMILY_CLASS = __m7.FAMILY_CLASS;
+const drawLegend = __m10.drawLegend; const legendWidth = __m10.legendWidth;
+
+/** Glyph for a store or tool, picked by its `type` when it has one. */
+function typedGlyph(kind, el, fallback) {
+  const byType = TYPE_GLYPHS[kind] && TYPE_GLYPHS[kind][el.type];
+  return byType || KIND_GLYPH[kind] || fallback;
+}
 
 const FONT = "Inter,system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif";
 
@@ -2655,14 +2999,10 @@ const STY = {
   sequence: ['1.7', null, 'fill', null],
   delegate: ['1.7', null, 'open', 'dot'],
   handoff: ['1.7', null, 'dopen', null],
-  return: ['1.5', '6 4', 'open', null],
-  invoke: ['1.2', null, 'small', null],
+  invoke: ['1.2', null, 'vee', null],
   read: ['1.7', '0.1 4', 'open', null],
   write: ['1.7', '0.1 4', 'open', null],
   'read-write': ['1.7', '0.1 4', 'open', 'open'],
-  message: ['1.5', '7 4', 'open', null],
-  produces: ['1.7', '0.1 4', 'fill', null],
-  'runs-on': ['1.4', '12 6', 'bar', null],
   attach: ['1.4', '2 3', 'sq', null],
 };
 
@@ -2671,11 +3011,10 @@ function defs(P) {
     `markerHeight="10" markerUnits="userSpaceOnUse" orient="auto-start-reverse">${body}</marker>`;
   return '<defs>' +
     m('fill', 11, 10, '<path d="M0 1L11 5L0 9Z" fill="currentColor"/>') +
-    m('small', 8, 7.5, '<path d="M0 2L8 5L0 8Z" fill="currentColor"/>') +
+    m('vee', 9, 8.5, '<path d="M1 2L8 5L1 8" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>') +
     m('open', 11, 10, '<path d="M1 1L10 5L1 9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>') +
     m('dopen', 15, 14, '<path d="M1 1L9 5L1 9M6 1L14 5L6 9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>') +
     m('dot', 10, 5, '<circle cx="5" cy="5" r="3.4" class="paper" stroke="currentColor" stroke-width="1.6"/>') +
-    m('bar', 10, 5, '<path d="M5 0V10" stroke="currentColor" stroke-width="3"/>') +
     m('sq', 9, 7, '<rect x="1" y="1.5" width="7" height="7" fill="currentColor"/>') +
     '</defs>';
 }
@@ -2713,32 +3052,16 @@ function pointAlong(pts, t) {
   return [l[0], l[1], true];
 }
 
-function longestMid(pts) {
-  let best = -1, mid = pts[0], hor = true;
-  for (let i = 0; i + 1 < pts.length; i++) {
-    const [x0, y0] = pts[i], [x1, y1] = pts[i + 1];
-    const L = Math.abs(x1 - x0) + Math.abs(y1 - y0);
-    if (L > best) { best = L; mid = [(x0 + x1) / 2, (y0 + y1) / 2]; hor = Math.abs(x1 - x0) > Math.abs(y1 - y0); }
-  }
-  return [mid[0], mid[1], hor];
-}
-
 function drawEdge(P, e) {
   const [sw, dash0, end, start] = STY[e.kind] || STY.sequence;
   const inferred = e.connector && e.connector.inferred;
   const dash = dash0 || (inferred ? '3 3' : null);
   let a = dash ? ` stroke-dasharray="${dash}"` : '';
   if (dash === '0.1 4') a += ' stroke-linecap="round"';
-  if (e.kind === 'runs-on') a += ' opacity=".65"';
   const d = pathD(e.points);
   let s = `<path class="ln" d="${d}" fill="none" stroke="currentColor" stroke-width="${sw}"${a} marker-end="url(#${P}-${end})"` +
     (start ? ` marker-start="url(#${P}-${start})"` : '') + '/>';
   s += `<path class="hit" d="${d}"/>`;
-  if (e.kind === 'message') {
-    const [x, y] = longestMid(e.points);
-    s += `<g transform="translate(${f(x)} ${f(y)})"><rect x="-7" y="-5" width="14" height="10" rx="1.5" class="paper" stroke="currentColor" stroke-width="1.3"/>` +
-      '<path d="M-7 -4L0 1L7 -4" fill="none" stroke="currentColor" stroke-width="1.3"/></g>';
-  }
   for (const g of e.gates) {
     if (g.o === 'v') {
       s += `<rect x="${f(g.x - 4)}" y="${f(g.y - 7)}" width="8" height="14" rx="1.5" class="paper" stroke="currentColor" stroke-width="1.5"/>` +
@@ -2761,16 +3084,13 @@ function drawEdgeText(e) {
       s += `<text x="${f(x)}" y="${f(y - h / 2 + 14 + i * 15)}" text-anchor="middle" class="el">${esc(l)}</text>`;
     });
   }
-  const last = e.points[e.points.length - 1], prev = e.points[e.points.length - 2] || last;
+  // a fan-out count sits once at the fork, just after the source
+  const first = e.points[0], next = e.points[1] || first;
   if (e.card != null && e.card !== '') {
-    const hor = Math.abs(prev[1] - last[1]) < 0.5;
-    const tx = hor ? last[0] - 16 * Math.sign(last[0] - prev[0] || 1) : last[0] + 8;
-    const ty = hor ? last[1] - 7 : last[1] - 16 * Math.sign(last[1] - prev[1] || 1) + 4;
-    s += `<text x="${f(tx)}" y="${f(ty)}" text-anchor="${hor && last[0] > prev[0] ? 'end' : 'start'}" class="card">${esc(e.card === '*' ? '*' : '×' + e.card)}</text>`;
-  }
-  if (e.kind === 'runs-on' && e.order != null) {
-    s += `<circle cx="${f(last[0] + 11)}" cy="${f(last[1] - 11)}" r="7.5" class="paper" stroke="currentColor" stroke-width="1.2"/>` +
-      `<text x="${f(last[0] + 11)}" y="${f(last[1] - 7.3)}" text-anchor="middle" class="el b" style="font-size:10px">${esc(e.order)}</text>`;
+    const hor = Math.abs(next[1] - first[1]) < 0.5;
+    const tx = hor ? first[0] + 14 * Math.sign(next[0] - first[0] || 1) : first[0] + 8;
+    const ty = hor ? first[1] - 7 : first[1] + 18 * Math.sign(next[1] - first[1] || 1);
+    s += `<text x="${f(tx)}" y="${f(ty)}" text-anchor="${hor && next[0] < first[0] ? 'end' : 'start'}" class="card">${esc(e.card === '*' ? '× each' : '×' + e.card)}</text>`;
   }
   if (e.steps && e.steps.length) {
     const [x, y] = e.stepPos || pointAlong(e.points, 0.32);
@@ -2794,9 +3114,8 @@ function badge(x, y, text) {
 
 function eventGlyph(n) {
   const el = n.el;
-  if (n.kind === 'start' || n.kind === 'intermediate') return START_GLYPH[el.trigger] || (n.kind === 'start' ? 'none' : 'clock');
-  if (n.kind === 'end') return END_GLYPH[el.outcome] || 'none';
-  return 'bolt';
+  if (n.kind === 'start') return START_GLYPH[el.trigger] || 'none';
+  return END_GLYPH[el.outcome] || 'none';
 }
 
 function drawNode(n) {
@@ -2810,25 +3129,23 @@ function drawNode(n) {
   switch (m.shape) {
     case 'act': {
       const c = fc + (kind === 'external-system' ? ' ext' : '');
-      if (kind === 'orchestrator') {
-        s += rrect(x, y, w, h, c, 1.5, 12, dash) + `<rect x="${f(x + 4)}" y="${f(y + 4)}" width="${f(w - 8)}" height="${f(h - 8)}" rx="8" fill="none" stroke="currentColor" stroke-width="1.5"${dash ? ` stroke-dasharray="${dash}"` : ''}/>`;
-      } else s += rrect(x, y, w, h, c, 1.8, 12, kind === 'subagent' ? '5 3' : dash);
+      // an agent that something delegates to is drawn dashed: it runs for its caller
+      s += rrect(x, y, w, h, c, 1.8, 12, n.delegated ? '5 3' : dash);
       s += glyph(KIND_GLYPH[kind] || 'spark', x + 24, cy, 18);
       tx = x + m.tx;
       break;
     }
     case 'cap':
       if (kind === 'mcp-server') s += hexa(x + 5, y - 5, w, h, fc, 1.4, dash);
-      s += hexa(x, y, w, h, fc, 1.8, dash) + glyph(KIND_GLYPH[kind] || 'wrench', x + 30, cy, 16);
+      s += hexa(x, y, w, h, fc, 1.8, dash) + glyph(typedGlyph(kind, n.el, 'wrench'), x + 30, cy, 16);
       tx = x + m.tx;
       break;
     case 'doc':
-      if (kind === 'few-shot') s += doc(x + 5, y - 5, w, h, fc, 1.4, false, dash);
       s += doc(x, y, w, h, fc, 1.8, kind === 'artifact', dash) + glyph(KIND_GLYPH[kind] || 'lines', x + 20, cy - 3, 15);
       tx = x + m.tx;
       break;
     case 'cyl':
-      s += cyl(x, y, w, h, fc, 1.8, dash) + glyph(KIND_GLYPH[kind] || 'clock', x + 20, cy + 3, 15);
+      s += cyl(x, y, w, h, fc, 1.8, dash) + glyph(typedGlyph(kind, n.el, 'clock'), x + 20, cy + 3, 15);
       tx = x + m.tx;
       break;
     case 'slab':
@@ -2837,21 +3154,17 @@ function drawNode(n) {
       break;
     case 'dia':
       s += diamond(x, y, w, h, fc, 1.8, dash);
-      if (kind !== 'decision') s += glyph(KIND_GLYPH[kind], cx, cy, 17, kind === 'parallel' ? 2.4 : 1.9);
       break;
     case 'hook':
       s += hookBox(x, y, w, h, fc, 1.8, dash) + glyph(KIND_GLYPH.hook, x + 24, cy, 16);
       tx = x + m.tx;
       break;
     case 'oct':
-      s += octa(x, y, w, h, fc, 1.8, dash) + glyph(KIND_GLYPH[kind], cx, cy, 18);
+      s += octa(x, y, w, h, fc, 1.8, dash) + glyph(GATE_GLYPHS[gateBy(n.el)], cx, cy, 18);
       break;
     case 'ev':
-      s += circleEvent(cx, cy, 19, kind === 'start' ? 'start' : kind === 'end' ? 'end' : 'mid', 'f-event', dash);
+      s += circleEvent(cx, cy, 19, kind === 'start' ? 'start' : 'end', 'f-event', dash);
       s += glyph(eventGlyph(n), cx, cy, kind === 'end' ? 15 : 16);
-      break;
-    case 'error':
-      s += circleEvent(cx, cy, 11, 'mid', 'f-event') + glyph('bolt', cx, cy, 11, 1.6);
       break;
     default:
       s += rrect(x, y, w, h, fc, 1.8, 12, dash);
@@ -2862,8 +3175,6 @@ function drawNode(n) {
     let ty = cy - total / 2 + 12;
     for (const l of lines) { s += `<text x="${f(tx)}" y="${f(ty)}" class="nl b">${esc(l)}</text>`; ty += 16; }
     for (const l of sub) { s += `<text x="${f(tx)}" y="${f(ty - 1)}" class="nl s">${esc(l)}</text>`; ty += 14; }
-  } else if (m.shape === 'error') {
-    if (m.lines[0] && m.lines[0] !== 'Error') s += `<text x="${f(x + w + 4)}" y="${f(y + h + 10)}" class="el">${esc(m.lines[0])}</text>`;
   } else {
     let ly = y + h + 15;
     for (const l of m.lines) { s += `<text x="${f(cx)}" y="${f(ly)}" text-anchor="middle" class="nl b">${esc(l)}</text>`; ly += 15; }
@@ -2891,31 +3202,20 @@ function drawNode(n) {
 }
 
 function drawContainer(c) {
-  const { x, y, w, h, kind } = c;
+  const { x, y, w, h } = c;
   const dash = c.el && c.el.inferred ? '4 3' : null;
   let s = '';
-  if (kind === 'environment') {
-    const tabw = c.tabW;
-    const g = ENV_GLYPH[c.el.env] || 'server';
-    s += `<rect x="${f(x)}" y="${f(y)}" width="${f(w)}" height="${f(h)}" rx="4" class="cbox" stroke="currentColor" stroke-width="1.8"${dash ? ` stroke-dasharray="${dash}"` : ''}/>` +
-      `<path d="M${f(x + 2)} ${f(y + 1.5)}H${f(x + w - 2)}" stroke="currentColor" stroke-width="5" stroke-linecap="round"/>` +
-      `<path d="M${f(x)} ${f(y)}V${f(y - 24)}Q${f(x)} ${f(y - 28)} ${f(x + 4)} ${f(y - 28)}H${f(x + tabw - 4)}Q${f(x + tabw)} ${f(y - 28)} ${f(x + tabw)} ${f(y - 24)}V${f(y)}" class="paper" stroke="currentColor" stroke-width="1.6"/>` +
-      glyph(g, x + 16, y - 14, 15, 1.6) + `<text x="${f(x + 30)}" y="${f(y - 9.5)}" class="nl b">${esc(c.label)}</text>`;
-    if (c.sub) s += `<text x="${f(x + 12)}" y="${f(y + 24)}" class="nl s">${esc(c.sub)}</text>`;
-    return s;
-  }
-  if (kind === 'context-window') {
-    s += `<path d="M${f(x + 16)} ${f(y)}H${f(x)}V${f(y + h)}H${f(x + 16)}M${f(x + w - 16)} ${f(y)}H${f(x + w)}V${f(y + h)}H${f(x + w - 16)}" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>` +
-      glyph('frame', x + 22, y + 16, 13, 1.5) + `<text x="${f(x + 34)}" y="${f(y + 20.5)}" class="el b">${esc(c.label)}</text>`;
-    if (c.sub) s += `<text x="${f(x + 40 + textWidth(c.label, 11.5, true))}" y="${f(y + 20.5)}" class="el s">${esc(c.sub)}</text>`;
-    return s;
-  }
-  const trust = kind === 'trust-boundary';
-  s += `<rect x="${f(x)}" y="${f(y)}" width="${f(w)}" height="${f(h)}" rx="6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="${trust ? '9 4 2 4' : '6 4'}"/>` +
-    `<rect x="${f(x)}" y="${f(y - 22)}" width="${f(c.tabW)}" height="22" rx="4" class="paper" stroke="currentColor" stroke-width="1.4"/>`;
-  if (trust) s += glyph('lock', x + 14, y - 11, 12, 1.5) + `<text x="${f(x + 27)}" y="${f(y - 6.5)}" class="el b">${esc(c.label)}</text>`;
-  else s += `<text x="${f(x + 9)}" y="${f(y - 6.5)}" class="el b">${esc(c.label)}</text>`;
-  if (c.sub) s += `<text x="${f(x + 12)}" y="${f(y + 20)}" class="el s">${esc(c.sub)}</text>`;
+  // an environment; one that belongs to someone else gets a dash-dot border and a lock
+  const tabw = c.tabW;
+  const outside = c.el && (c.el.trust === 'third-party' || c.el.trust === 'untrusted');
+  const g = outside && !ENV_GLYPH[c.el.env] ? 'lock' : ENV_GLYPH[c.el.env] || 'server';
+  const border = outside ? '9 4 2 4' : dash;
+  s += `<rect x="${f(x)}" y="${f(y)}" width="${f(w)}" height="${f(h)}" rx="4" class="cbox" stroke="currentColor" stroke-width="1.8"${border ? ` stroke-dasharray="${border}"` : ''}/>`;
+  if (!outside) s += `<path d="M${f(x + 2)} ${f(y + 1.5)}H${f(x + w - 2)}" stroke="currentColor" stroke-width="5" stroke-linecap="round"/>`;
+  s += `<path d="M${f(x)} ${f(y)}V${f(y - 24)}Q${f(x)} ${f(y - 28)} ${f(x + 4)} ${f(y - 28)}H${f(x + tabw - 4)}Q${f(x + tabw)} ${f(y - 28)} ${f(x + tabw)} ${f(y - 24)}V${f(y)}" class="paper" stroke="currentColor" stroke-width="1.6"/>` +
+    glyph(g, x + 16, y - 14, 15, 1.6) + `<text x="${f(x + 30)}" y="${f(y - 9.5)}" class="nl b">${esc(c.label)}</text>`;
+  if (outside && ENV_GLYPH[c.el.env]) s += glyph('lock', x + tabw - 14, y - 14, 12, 1.5);
+  if (c.sub) s += `<text x="${f(x + 12)}" y="${f(y + 24)}" class="nl s">${esc(c.sub)}</text>`;
   return s;
 }
 
@@ -2938,7 +3238,7 @@ function toSVG(L, model, opts = {}) {
   const tint = opts.tint !== false;
   const meta = (model && model.meta) || {};
   const title = meta.title ? String(meta.title) : 'AMN diagram';
-  const aria = `AMN ${L.view.type} view: ${title}`;
+  const aria = `AMN ${L.view.type === 'run' ? 'run' : 'diagram'}: ${title}`;
   // The key is at most 4 rows deep and grows sideways, so a long key can make the canvas wider than the drawing.
   const W = opts.legend === false ? L.width : Math.max(L.width, legendWidth(L));
   const legend = opts.legend === false ? { svg: '', height: 0 } : drawLegend(L, W, L.height, P);
@@ -2969,7 +3269,7 @@ function toSVG(L, model, opts = {}) {
     }
     out.push(`<g class="amn-conn" data-index="${e.connectorIndex}" data-kind="${esc(e.kind)}" data-from="${esc(e.connector.from)}" data-to="${esc(e.connector.to)}">${drawEdge(P, e)}</g>`);
   }
-  const nodes = Object.values(L.nodes).sort((a, b) => (a.kind === 'error') - (b.kind === 'error'));
+  const nodes = Object.values(L.nodes);
   for (const n of nodes) {
     const cls = 'amn-el' + (n.el.inferred ? ' inferred' : '');
     out.push(`<g class="${cls}" data-id="${esc(n.id)}" data-kind="${esc(n.el.kind)}" data-family="${esc(n.family)}">${drawNode(n)}</g>`);
@@ -2997,7 +3297,7 @@ return { css: css, pathD: pathD, toSVG: toSVG };
 const __m2 = (function () {
 // AMN renderer: automatic layout and SVG output.
 const layout = __m3.layout; const viewFilter = __m3.viewFilter;
-const toSVG = __m8.toSVG;
+const toSVG = __m9.toSVG;
 
 /**
  * Render a model to a standalone SVG string.
@@ -3016,7 +3316,7 @@ return { layout: layout, viewFilter: viewFilter, render: render };
 })();
 
 // ---- src/parse.js
-const __m10 = (function () {
+const __m11 = (function () {
 // @ts-check
 /**
  * AMN text syntax → JSON model, following docs/model.md section 5.
@@ -3024,7 +3324,7 @@ const __m10 = (function () {
  * @module parse
  */
 
-const AMN_VERSION = __m5.AMN_VERSION; const VIEWS = __m5.VIEWS; const ARROWS = __m5.ARROWS; const CLAUSE_KEYWORDS = __m5.CLAUSE_KEYWORDS; const REF_CLAUSES = __m5.REF_CLAUSES; const SIMPLE_KEYWORDS = __m5.SIMPLE_KEYWORDS; const KEYWORD_TO_KIND = __m5.KEYWORD_TO_KIND; const ELEMENT_KINDS = __m5.ELEMENT_KINDS; const START_TRIGGERS = __m5.START_TRIGGERS; const WAIT_TRIGGERS = __m5.WAIT_TRIGGERS; const TRIGGER_ALIASES = __m5.TRIGGER_ALIASES; const END_OUTCOMES = __m5.END_OUTCOMES; const OUTCOME_ALIASES = __m5.OUTCOME_ALIASES; const ENV_KINDS = __m5.ENV_KINDS; const ENV_ALIASES = __m5.ENV_ALIASES; const TRUST_LEVELS = __m5.TRUST_LEVELS; const SIDES = __m5.SIDES; const CONNECTOR_MODES = __m5.CONNECTOR_MODES; const CONTEXT_KINDS = __m5.CONTEXT_KINDS; const coreKind = __m5.coreKind; const effectiveKind = __m5.effectiveKind; const isProfileKind = __m5.isProfileKind;
+const AMN_VERSION = __m5.AMN_VERSION; const ARROWS = __m5.ARROWS; const CLAUSE_KEYWORDS = __m5.CLAUSE_KEYWORDS; const REF_CLAUSES = __m5.REF_CLAUSES; const SIMPLE_KEYWORDS = __m5.SIMPLE_KEYWORDS; const KEYWORD_TO_KIND = __m5.KEYWORD_TO_KIND; const ELEMENT_KINDS = __m5.ELEMENT_KINDS; const START_TRIGGERS = __m5.START_TRIGGERS; const TRIGGER_ALIASES = __m5.TRIGGER_ALIASES; const END_OUTCOMES = __m5.END_OUTCOMES; const OUTCOME_ALIASES = __m5.OUTCOME_ALIASES; const ENV_KINDS = __m5.ENV_KINDS; const ENV_ALIASES = __m5.ENV_ALIASES; const TRUST_LEVELS = __m5.TRUST_LEVELS; const SIDES = __m5.SIDES; const CONTEXT_KINDS = __m5.CONTEXT_KINDS; const coreKind = __m5.coreKind; const effectiveKind = __m5.effectiveKind;
 
 /** A syntax error in AMN text, with a 1-based line and column. */
 class AmnSyntaxError extends SyntaxError {
@@ -3051,7 +3351,7 @@ class AmnSyntaxError extends SyntaxError {
  * @property {boolean} [quoted]  for `value` tokens: written as a string
  */
 
-const ARROW_TOKENS = ['-->', '->', '=>>', '=>', '<=', '~>', '..>'];
+const ARROW_TOKENS = ['->', '=>>', '=>', '~>', '..>'];
 const ARROW_CHARS = '-<>=~.';
 const PUNCT = ',{}()[]*';
 const BARE_VALUE_STOP = new Set([' ', '\t', ',', ';', '{', '}', '(', ')', '[', ']', '"', '#', '=']);
@@ -3140,7 +3440,8 @@ function tokenize(text) {
         if (arrow) { push('arrow', arrow, at); i += arrow.length; continue; }
         let run = '';
         while (i < src.length && ARROW_CHARS.includes(src[i])) run += src[i++];
-        fail(`unknown arrow '${run}'; arrows are ${ARROW_TOKENS.join(' ')}`, at);
+        const old = run === '-->' ? " ('-->' was removed: use '->' into an a2a or event start)" : run === '<=' ? " ('<=' was removed: a delegate returns by default)" : '';
+        fail(`unknown arrow '${run}'; arrows are ${ARROW_TOKENS.join(' ')}${old}`, at);
       }
       if (c === ':') {
         i++;
@@ -3168,8 +3469,8 @@ function tokenize(text) {
     function readIdent() {
       let s = src[i++];
       while (i < src.length && isIdentChar(src[i])) {
-        // A '-' that starts an arrow (`a->b`, `a-->b`) ends the identifier.
-        if (src[i] === '-' && (src[i + 1] === '>' || (src[i + 1] === '-' && src[i + 2] === '>'))) break;
+        // A '-' that starts an arrow (`a->b`) ends the identifier.
+        if (src[i] === '-' && src[i + 1] === '>') break;
         s += src[i++];
       }
       return s;
@@ -3222,9 +3523,30 @@ function convertValue(t) {
   return t.value;
 }
 
-const EVENT_KEYWORDS = ['start', 'wait', 'end', 'error'];
-const CONTAINER_KEYWORDS = ['env', 'boundary', 'group', 'window'];
-const ALL_KEYWORDS = new Set([...Object.keys(KEYWORD_TO_KIND), 'models', 'step', 'profile']);
+const CONTAINER_KEYWORDS = ['env'];
+
+/** v0.1 keywords that v0.2 removed, with what to write instead. */
+const REMOVED_KEYWORDS = {
+  orchestrator: "write 'agent'; the delegate arrows show that it routes work",
+  subagent: "write 'agent'; an agent that something delegates to is drawn dashed",
+  exec: "write 'tool … side=write provider=builtin'",
+  retrieval: "write 'tool … side=read'",
+  fewshot: "write 'prompt'",
+  memory: "write 'store'",
+  knowledge: "write 'store'",
+  guardrail: "write 'gate … by=code' or 'gate … by=model'",
+  approval: "write 'gate' (a person approves by default)",
+  evaluator: "write a 'modelcall' followed by a 'decision'",
+  parallel: "delegate to several agents ('a => b, c') or use a fan-out count ('a =>[3] b')",
+  boundary: "write 'env third-party { … }' or add trust=third-party to an env",
+  group: 'groups were removed; use an env, or leave the elements ungrouped',
+  window: 'context windows were removed; list what an agent reads with reads',
+  wait: 'wait events were removed; use a gate or a decision',
+  error: "error events were removed; draw a labelled branch to 'end failed'",
+  profile: 'profiles were removed in v0.2',
+  router: "write a 'model' and list fallbacks with 'on a, b'",
+};
+const ALL_KEYWORDS = new Set([...Object.keys(KEYWORD_TO_KIND), 'models', 'step']);
 
 /**
  * @typedef {object} Rec  bookkeeping for one element id
@@ -3260,12 +3582,10 @@ class Parser {
     this.connectors = [];
     /** @type {Record<string, any>[]} */
     this.steps = [];
-    /** @type {{ prefix: string, version?: string }[]} */
-    this.profiles = [];
     /** @type {string[]} */
     this.containers = [];
-    /** @type {string | undefined} */
-    this.view = undefined;
+    /** @type {boolean} */
+    this.runMode = false;
     /** @type {string | undefined} */
     this.title = undefined;
   }
@@ -3358,14 +3678,13 @@ class Parser {
 
   parseHeader() {
     const t = this.peek();
-    if (!this.is('word', 'amn')) this.fail(`a document must start with 'amn <view>', found ${describe(t)}`);
+    if (!this.is('word', 'amn')) this.fail(`a document must start with 'amn ["Title"]', found ${describe(t)}`);
     this.next();
     const v = this.peek();
-    if (v.type !== 'word' || !VIEWS.includes(v.value)) {
-      this.fail(`unknown view ${describe(v)}; the header is 'amn <view> ["Title"]' with view one of ${VIEWS.join(', ')}`, v);
+    if (v.type === 'word' && v.value === 'run') { this.next(); this.runMode = true; } else if (v.type === 'word' && !CLAUSE_KEYWORDS.includes(v.value)) {
+      const old = ['structure', 'flow', 'context', 'deployment'].includes(v.value) ? ' (AMN 0.2 has one diagram instead of views)' : '';
+      this.fail(`unexpected ${describe(v)}; the header is 'amn ["Title"]' or 'amn run ["Title"]'${old}`, v);
     }
-    this.next();
-    this.view = v.value;
     if (this.is('string')) this.title = this.next().value;
     const t2 = this.peek();
     if (t2.type === 'word' && CLAUSE_KEYWORDS.includes(t2.value)) this.fail(`clause '${t2.value}' must follow a declaration on the line before`, t2);
@@ -3389,12 +3708,11 @@ class Parser {
     const nxt = this.peek(1);
     const kw = t.value;
     if (kw === 'amn') this.fail("the 'amn' header may appear only once, at the start");
-    if (kw === 'profile' && nxt.type === 'word') return this.parseProfile();
     if (kw === 'models' && nxt.type === 'punct' && nxt.value === '{') return this.parseModels();
     if (kw === 'step' && nxt.type === 'word') return this.parseStep();
     if (CONTAINER_KEYWORDS.includes(kw) && nxt.type === 'word') return this.parseContainer();
-    if ((kw === 'model' || kw === 'router') && nxt.type === 'word') {
-      this.fail(`'${kw}' declarations go inside a 'models { … }' block`);
+    if (kw === 'model' && nxt.type === 'word') {
+      this.fail("'model' declarations go inside a 'models { … }' block");
     }
     if (CLAUSE_KEYWORDS.includes(kw) && !(nxt.type === 'punct' && nxt.value === '=')) {
       this.fail(`clause '${kw}' must follow a declaration on the line before`);
@@ -3405,22 +3723,14 @@ class Parser {
     if (ref) {
       const after = this.peek();
       if (nodes.length === 1 && (after.type === 'word' || after.type === 'string')) {
-        this.fail(`unknown keyword '${ref.tok.value}'`, ref.tok);
+        const hint = /** @type {Record<string,string>} */ (REMOVED_KEYWORDS)[ref.tok.value];
+        this.fail(hint ? `'${ref.tok.value}' is not in AMN 0.2: ${hint}` : `unknown keyword '${ref.tok.value}'`, ref.tok);
       }
       this.fail(`expected an arrow after '${ref.tok.value}', found ${describe(after)}`, after);
     }
     const end = nodes.find((n) => n.end);
     if (end) this.fail("'end' events can only be written inside a flow statement (for example 'a -> end returned')", end.tok);
     return undefined;
-  }
-
-  parseProfile() {
-    this.next();
-    const prefix = this.expectId('a profile prefix').value;
-    /** @type {{ prefix: string, version?: string }} */
-    const profile = { prefix };
-    if (this.is('string') || this.is('number')) profile.version = this.next().value;
-    this.profiles.push(profile);
   }
 
   parseModels() {
@@ -3431,8 +3741,8 @@ class Parser {
       if (this.is('punct', '}')) { this.next(); return; }
       if (this.is('eof')) this.fail(`unclosed block: '{' opened on line ${open.line} has no matching '}'`, open);
       const kwTok = this.peek();
-      if (!(kwTok.type === 'word' && (kwTok.value === 'model' || kwTok.value === 'router'))) {
-        this.fail(`expected 'model' or 'router' inside models { }, found ${describe(kwTok)}`);
+      if (!(kwTok.type === 'word' && kwTok.value === 'model')) {
+        this.fail(`expected 'model' inside models { }, found ${describe(kwTok)}`);
       }
       this.next();
       const idTok = this.expectId('a model id');
@@ -3443,27 +3753,32 @@ class Parser {
     }
   }
 
+  /**
+   * `env [<env-kind>] <id> ["Label"] [attrs] { … }`. The kind is optional: a
+   * third-party place whose host is unknown is written `env third-party { … }`.
+   */
   parseContainer() {
-    const kwTok = this.next();
-    const kw = kwTok.value;
+    this.next();
     let env;
-    if (kw === 'env') {
-      const envTok = this.expectId('an environment kind');
-      env = /** @type {Record<string,string>} */ (ENV_ALIASES)[envTok.value] || envTok.value;
-      if (!ENV_KINDS.includes(env)) {
-        this.fail(`unknown environment kind '${envTok.value}'; expected one of ${ENV_KINDS.join(', ')} (or client)`, envTok);
+    const first = this.peek();
+    const firstEnv = first.type === 'word' ? (/** @type {Record<string,string>} */ (ENV_ALIASES)[first.value] || first.value) : '';
+    if (first.type === 'word' && this.is('word', undefined, 1) && !this.is('punct', '=', 2)) {
+      if (!ENV_KINDS.includes(firstEnv)) {
+        this.fail(`unknown environment kind '${first.value}'; expected one of ${ENV_KINDS.join(', ')} (or client)`, first);
       }
+      this.next();
+      env = firstEnv;
     }
-    const idTok = this.expectId(`an id for the ${kw}`);
+    const idTok = this.expectId('an id for the environment');
     let id = idTok.value;
-    if (kw === 'boundary' && this.taken(id)) id = this.autoId(id);
+    if (TRUST_LEVELS.includes(id) && this.taken(id)) id = this.autoId(id);
     const label = this.is('string') ? this.next().value : undefined;
-    const el = this.declare(id, KEYWORD_TO_KIND[kw], idTok, label);
+    const el = this.declare(id, 'environment', idTok, label);
     if (env) el.env = env;
     this.applyClauses(el, this.parseClauses());
-    if (kw === 'boundary' && el.level === undefined && TRUST_LEVELS.includes(idTok.value)) el.level = idTok.value;
+    if (el.trust === undefined && TRUST_LEVELS.includes(idTok.value) && idTok.value !== 'internal') el.trust = idTok.value;
     this.skipNl();
-    const open = this.expect('punct', '{', `'{' to open the ${kw} block`);
+    const open = this.expect('punct', '{', "'{' to open the env block");
     this.containers.push(id);
     this.parseBlock(open);
     this.containers.pop();
@@ -3481,7 +3796,6 @@ class Parser {
       this.mention(toTok.value, toTok);
       step.to = toTok.value;
       step.kind = ARROWS[/** @type {keyof typeof ARROWS} */ (arrow.value)];
-      if (arrow.value === '<=') { step.from = toTok.value; step.to = fromTok.value; }
     }
     if (this.is('string')) step.summary = this.next().value;
     for (const c of this.parseClauses({ allowKind: true })) {
@@ -3513,16 +3827,14 @@ class Parser {
     if (t.type !== 'word') this.fail(`expected an element, found ${describe(t)}`);
     const nxt = this.peek(1);
     const kw = t.value;
-    const followedByName = nxt.type === 'word' || nxt.type === 'string';
     if (kw === 'end' && nxt.type === 'word') return this.parseEnd();
-    if ((kw === 'start' || kw === 'wait') && nxt.type === 'word') return this.parseEvent();
-    if (kw === 'error' && followedByName) return this.parseError();
-    if ((SIMPLE_KEYWORDS.includes(kw) || isProfileKind(kw)) && nxt.type === 'word') return this.parseDeclGroup();
+    if (kw === 'start' && nxt.type === 'word') return this.parseEvent();
+    if (SIMPLE_KEYWORDS.includes(kw) && nxt.type === 'word') return this.parseDeclGroup();
     if (CONTAINER_KEYWORDS.includes(kw) && nxt.type === 'word') this.fail(`a ${kw} block cannot appear inside a flow statement`);
-    if ((kw === 'model' || kw === 'router') && nxt.type === 'word') this.fail(`'${kw}' declarations go inside a 'models { … }' block`);
+    if (kw === 'model' && nxt.type === 'word') this.fail("'model' declarations go inside a 'models { … }' block");
     this.next();
     if (kw.includes(':')) {
-      this.fail(`typed reference '${kw}' is only allowed in reads/writes/readwrites/produces clauses (to label a connector, put a space after ':')`, t);
+      this.fail(`typed reference '${kw}' is only allowed in reads/writes/readwrites clauses (to label a connector, put a space after ':')`, t);
     }
     this.mention(kw, t);
     return { ids: [kw], decl: false, tok: t };
@@ -3531,14 +3843,13 @@ class Parser {
   /** `<keyword> id ["Label"] {, id ["Label"]} <clauses…>` @returns {Node} */
   parseDeclGroup() {
     const kwTok = this.next();
-    const kind = isProfileKind(kwTok.value) ? kwTok.value : KEYWORD_TO_KIND[kwTok.value];
+    const kind = KEYWORD_TO_KIND[kwTok.value];
     /** @type {{ tok: Token, label?: string }[]} */
     const items = [];
     for (;;) {
       const idTok = this.expectId(`an id after '${kwTok.value}'`);
       items.push({ tok: idTok, label: this.is('string') ? this.next().value : undefined });
-      if (this.is('punct', ',') && this.is('word', undefined, 1) && !ALL_KEYWORDS.has(this.peek(1).value)
-        && !isProfileKind(this.peek(1).value)) {
+      if (this.is('punct', ',') && this.is('word', undefined, 1) && !ALL_KEYWORDS.has(this.peek(1).value)) {
         this.next();
         continue;
       }
@@ -3550,40 +3861,27 @@ class Parser {
     return { ids: els.map((e) => e.id), decl: true, tok: kwTok };
   }
 
-  /** `start <trigger> [id] ["Label"] …` or `wait <trigger> [id] ["Label"] …` @returns {Node} */
+  /** `start <trigger> [id] ["Label"] …` @returns {Node} */
   parseEvent() {
     const kwTok = this.next();
-    const isStart = kwTok.value === 'start';
     const trigTok = this.expectId('a trigger');
     const trigger = /** @type {Record<string,string>} */ (TRIGGER_ALIASES)[trigTok.value] || trigTok.value;
-    const allowed = isStart ? START_TRIGGERS : WAIT_TRIGGERS;
-    if (!allowed.includes(trigger)) {
-      this.fail(`unknown ${kwTok.value} trigger '${trigTok.value}'; expected one of ${allowed.join(', ')}`, trigTok);
+    if (!START_TRIGGERS.includes(trigger)) {
+      this.fail(`unknown start trigger '${trigTok.value}'; expected one of ${START_TRIGGERS.join(', ')}`, trigTok);
     }
-    const idTok = this.optionalEventId([]);
+    const idTok = this.optionalEventId();
     const label = this.is('string') ? this.next().value : undefined;
-    const id = idTok ? idTok.value : this.autoId(isStart ? 'start' : 'wait');
-    const el = this.declare(id, isStart ? 'start' : 'intermediate', idTok || kwTok, label);
+    const id = idTok ? idTok.value : this.autoId('start');
+    const el = this.declare(id, 'start', idTok || kwTok, label);
     el.trigger = trigger;
     this.applyClauses(el, this.parseClauses());
     return { ids: [id], decl: true, tok: kwTok };
   }
 
-  /** `error [id] ["Label"] at <element> …` @returns {Node} */
-  parseError() {
-    const kwTok = this.next();
-    const idTok = this.optionalEventId(['at']);
-    const label = this.is('string') ? this.next().value : undefined;
-    const id = idTok ? idTok.value : this.autoId('error');
-    const el = this.declare(id, 'error', idTok || kwTok, label);
-    this.applyClauses(el, this.parseClauses({ allowAt: true }));
-    return { ids: [id], decl: true, tok: kwTok };
-  }
-
-  /** An optional event id: a word that is not a clause keyword or an attribute key. @param {string[]} extra */
-  optionalEventId(extra) {
+  /** An optional event id: a word that is not a clause keyword or an attribute key. */
+  optionalEventId() {
     const t = this.peek();
-    if (t.type !== 'word' || CLAUSE_KEYWORDS.includes(t.value) || extra.includes(t.value)) return undefined;
+    if (t.type !== 'word' || CLAUSE_KEYWORDS.includes(t.value)) return undefined;
     if (this.is('punct', '=', 1)) return undefined;
     return this.expectId();
   }
@@ -3611,20 +3909,22 @@ class Parser {
     let lastMade = [];
     while (this.is('arrow')) {
       const arrow = this.next();
-      /** @type {{ cardinality?: number | string, mode?: string }} */
+      /** @type {{ returns?: boolean, count?: number | string, async?: boolean }} */
       const fan = {};
+      if (arrow.value === '=>>') fan.returns = false;
       if (this.is('punct', '[')) {
+        if (arrow.value !== '=>' && arrow.value !== '=>>') this.fail("a fan-out '[n]' only follows a delegate arrow '=>'");
         this.next();
         const n = this.peek();
-        if (n.type === 'number' && /^\d+$/.test(n.value) && Number(n.value) >= 1) fan.cardinality = Number(n.value);
-        else if (n.type === 'punct' && n.value === '*') fan.cardinality = '*';
-        else this.fail(`expected a count (a whole number from 1, or *) in the fan-out, found ${describe(n)}`);
-        this.next();
-        if (this.is('punct', ',')) {
-          this.next();
-          const m = this.expect('word', undefined, `a mode (${CONNECTOR_MODES.join(' or ')})`);
-          if (!CONNECTOR_MODES.includes(m.value)) this.fail(`unknown mode '${m.value}'; expected ${CONNECTOR_MODES.join(' or ')}`, m);
-          fan.mode = m.value;
+        if (n.type === 'number' && /^\d+$/.test(n.value) && Number(n.value) >= 1) fan.count = Number(n.value);
+        else if (n.type === 'punct' && n.value === '*') fan.count = '*';
+        else if (!(n.type === 'word' && n.value === 'async')) this.fail(`expected a count (a whole number from 1, or *) or 'async' in the fan-out, found ${describe(n)}`);
+        if (n.type !== 'word') this.next();
+        if (n.type !== 'word' && this.is('punct', ',')) this.next();
+        if (this.is('word')) {
+          const m = this.next();
+          if (m.value !== 'async') this.fail(`unknown mode '${m.value}'; expected async`, m);
+          fan.async = true;
         }
         this.expect('punct', ']', "']' to close the fan-out");
       }
@@ -3634,8 +3934,7 @@ class Parser {
       lastMade = [];
       for (const l of left) {
         for (const r of right) {
-          const c = arrow.value === '<=' ? { from: r, to: l, kind } : { from: l, to: r, kind };
-          lastMade.push(this.connect({ ...c, ...fan }));
+          lastMade.push(this.connect({ from: l, to: r, kind, ...fan }));
         }
       }
       left = right;
@@ -3714,7 +4013,7 @@ class Parser {
         attrSink = null;
       } else if (kw === 'at' && opts.allowAt) {
         this.next();
-        const r = this.expectId('the element the error is attached to');
+        const r = this.expectId('the agent the hook is attached to');
         clauses.push({ type: 'at', ref: { id: r.value, tok: r } });
         attrSink = null;
       } else {
@@ -3752,11 +4051,8 @@ class Parser {
           el[c.key] = c.value;
           break;
         case 'on':
-          c.refs.forEach((r, i) => {
-            this.mention(r.id, r.tok);
-            const conn = this.connect({ from: el.id, to: r.id, kind: 'runs-on' });
-            if (c.refs.length > 1) conn.order = i + 1;
-          });
+          for (const r of c.refs) this.mention(r.id, r.tok);
+          el.model = c.refs.length === 1 ? c.refs[0].id : c.refs.map((r) => r.id);
           break;
         case 'refs':
           for (const r of c.refs) {
@@ -3803,7 +4099,7 @@ class Parser {
     for (const id of this.order) {
       const rec = /** @type {Rec} */ (this.recs.get(id));
       if (!rec.declared) {
-        if (!rec.refKind) continue; // undeclared reference: the linter reports it (W1)
+        if (!rec.refKind) continue; // undeclared reference: the linter reports it (invalid)
         rec.el.kind = rec.refKind;
         if (rec.el.label === undefined) rec.el.label = id;
       }
@@ -3819,7 +4115,7 @@ class Parser {
     /** @param {string} from */
     const readOrWrite = (from) => {
       const k = effectiveKind(byId.get(from));
-      return k && (CONTEXT_KINDS.has(k) || k === 'skill') ? 'read' : 'write';
+      return k && CONTEXT_KINDS.has(k) ? 'read' : 'write';
     };
     for (const c of this.connectors) if (c.kind === 'read-or-write') c.kind = readOrWrite(c.from);
     for (const s of this.steps) if (s.kind === 'read-or-write') s.kind = readOrWrite(s.from);
@@ -3827,8 +4123,7 @@ class Parser {
     /** @type {Record<string, any>} */
     const doc = { amn: AMN_VERSION };
     if (this.title !== undefined) doc.meta = { title: this.title };
-    doc.views = [{ type: this.view }];
-    if (this.profiles.length) doc.profiles = this.profiles;
+    if (this.runMode) doc.mode = 'run';
     doc.elements = elements.map(orderElementKeys);
     doc.connectors = this.connectors.map(orderConnectorKeys);
     if (this.steps.length) {
@@ -3857,15 +4152,15 @@ function orderElementKeys(el) {
 
 /** @param {Record<string, any>} c */
 function orderConnectorKeys(c) {
-  const { from, to, kind, label, cardinality, mode, order, ...rest } = c;
-  return strip({ from, to, kind, label, cardinality, mode, order, ...rest });
+  const { from, to, kind, label, returns, count, async: isAsync, ...rest } = c;
+  return strip({ from, to, kind, label, returns, count, async: isAsync, ...rest });
 }
 
 /**
  * Parse AMN text into a JSON model (docs/model.md).
  *
  * References to ids that are never declared are kept in connectors and run
- * steps so the linter can report them (W1); everything else that does not
+ * steps so the linter can report them (rule `invalid`); everything else that does not
  * follow the grammar throws an {@link AmnSyntaxError}.
  *
  * @param {string} text
@@ -3880,7 +4175,7 @@ return { AmnSyntaxError: AmnSyntaxError, tokenize: tokenize, parse: parse };
 })();
 
 // ---- src/print.js
-const __m11 = (function () {
+const __m12 = (function () {
 // @ts-check
 /**
  * JSON model → canonical AMN text (docs/model.md, "Printing JSON back to text").
@@ -3888,25 +4183,26 @@ const __m11 = (function () {
  * The printer walks elements and connectors in model order and emits the
  * statements that make a parser rebuild the same arrays in the same order:
  * elements nest in their container blocks, models go in `models { }`
- * blocks, `runs-on`/`read`/`write`/`read-write`/`produces` connectors become
- * clauses on their owner's declaration where the order allows, and every
+ * blocks, an element's `model` becomes its `on` clause, `read`/`write`/
+ * `read-write` connectors become clauses on their owner's declaration where
+ * the order allows, and every
  * other connector becomes one flow statement. `end` events are written
  * inline in the first flow statement that reaches them.
  *
- * Text cannot express everything JSON can (meta other than the title, more
- * than one view, view options, connector ids or `inferred`, nested attribute
- * values, end events without connectors). Those parts are dropped.
+ * Text cannot express everything JSON can (meta other than the title,
+ * connector ids or `inferred`, nested attribute values, end events without
+ * connectors). Those parts are dropped.
  *
  * @module print
  */
 
-const KIND_TO_KEYWORD = __m5.KIND_TO_KEYWORD; const KIND_TO_ARROW = __m5.KIND_TO_ARROW; const ENV_KINDS = __m5.ENV_KINDS; const TRUST_LEVELS = __m5.TRUST_LEVELS; const SIDES = __m5.SIDES; const CONTEXT_KINDS = __m5.CONTEXT_KINDS; const START_TRIGGERS = __m5.START_TRIGGERS; const WAIT_TRIGGERS = __m5.WAIT_TRIGGERS; const END_OUTCOMES = __m5.END_OUTCOMES; const ELEMENT_KINDS = __m5.ELEMENT_KINDS; const isProfileKind = __m5.isProfileKind; const effectiveKind = __m5.effectiveKind; const CLAUSE_KEYWORDS = __m5.CLAUSE_KEYWORDS;
+const KIND_TO_KEYWORD = __m5.KIND_TO_KEYWORD; const KIND_TO_ARROW = __m5.KIND_TO_ARROW; const ENV_KINDS = __m5.ENV_KINDS; const TRUST_LEVELS = __m5.TRUST_LEVELS; const SIDES = __m5.SIDES; const CONTEXT_KINDS = __m5.CONTEXT_KINDS; const START_TRIGGERS = __m5.START_TRIGGERS; const END_OUTCOMES = __m5.END_OUTCOMES; const ELEMENT_KINDS = __m5.ELEMENT_KINDS; const effectiveKind = __m5.effectiveKind; const CLAUSE_KEYWORDS = __m5.CLAUSE_KEYWORDS;
 
 const IDENT = /^[A-Za-z][A-Za-z0-9_-]*$/;
 const ELEMENT_ID = /^[A-Za-z][A-Za-z0-9_-]*(\.[A-Za-z][A-Za-z0-9_-]*)?$/;
 const BARE_VALUE = /^[A-Za-z0-9_.:/@+%-]+$/;
-const CLAUSE_KINDS = new Set(['runs-on', 'read', 'write', 'read-write', 'produces']);
-const CLAUSE_WORD = { read: 'reads', write: 'writes', 'read-write': 'readwrites', produces: 'produces' };
+const CLAUSE_KINDS = new Set(['read', 'write', 'read-write']);
+const CLAUSE_WORD = { read: 'reads', write: 'writes', 'read-write': 'readwrites' };
 
 /** Quote a string for AMN text. Line breaks cannot be written and become spaces. @param {string} s */
 function quote(s) {
@@ -4052,12 +4348,8 @@ class Printer {
 
   run() {
     const m = this.model;
-    const view = Array.isArray(m.views) && m.views[0] && typeof m.views[0].type === 'string' ? m.views[0].type : 'structure';
     const title = m.meta && typeof m.meta.title === 'string' ? ` ${quote(m.meta.title)}` : '';
-    this.lines.push(`amn ${view}${title}`);
-    for (const pr of Array.isArray(m.profiles) ? m.profiles : []) {
-      if (pr && isWord(pr.prefix)) this.emit(`profile ${pr.prefix}${pr.version !== undefined ? ` ${quote(String(pr.version))}` : ''}`);
-    }
+    this.lines.push(`amn${m.mode === 'run' ? ' run' : ''}${title}`);
 
     for (;;) {
       while (this.j < this.conns.length && this.printed.has(this.j)) this.j++;
@@ -4087,11 +4379,12 @@ class Printer {
 
   /** The arrow for a connector written as a flow statement, if it has one. @param {Record<string, any>} c */
   flowArrow(c) {
-    const arrow = /** @type {Record<string, string>} */ (KIND_TO_ARROW)[c.kind];
+    let arrow = /** @type {Record<string, string>} */ (KIND_TO_ARROW)[c.kind];
     if (!arrow) return undefined;
+    if (c.kind === 'delegate' && c.returns === false) arrow = '=>>';
     if (c.kind === 'read' || c.kind === 'write') {
       const k = effectiveKind(this.byId.get(c.from));
-      const fromContext = !!k && (CONTEXT_KINDS.has(k) || k === 'skill');
+      const fromContext = !!k && CONTEXT_KINDS.has(k);
       if ((c.kind === 'read') !== fromContext) return undefined;
     }
     if (!ELEMENT_ID.test(String(c.from)) || !ELEMENT_ID.test(String(c.to))) return undefined;
@@ -4099,7 +4392,7 @@ class Printer {
   }
 
   /** Ends as written left to right. @param {Record<string, any>} c */
-  flowEnds(c) { return c.kind === 'return' ? [c.to, c.from] : [c.from, c.to]; }
+  flowEnds(c) { return [c.from, c.to]; }
 
   /** Can connector `c` be written now as a flow statement? @param {Record<string, any>} c */
   flowReady(c) {
@@ -4134,8 +4427,11 @@ class Printer {
     };
     const l = node(left);
     let fan = '';
-    if (c.cardinality !== undefined && (c.cardinality === '*' || (Number.isInteger(c.cardinality) && c.cardinality >= 1))) {
-      fan = `[${c.cardinality}${c.mode === 'parallel' || c.mode === 'async' ? `, ${c.mode}` : ''}]`;
+    if (c.kind === 'delegate') {
+      const parts = [];
+      if (c.count === '*' || (Number.isInteger(c.count) && c.count >= 1)) parts.push(String(c.count));
+      if (c.async === true) parts.push('async');
+      if (parts.length) fan = `[${parts.join(', ')}]`;
     }
     const r = node(right);
     let label = '';
@@ -4183,9 +4479,8 @@ class Printer {
   /** Is `c` a plain clause connector of element `id`? @param {Record<string, any>} c @param {string} id */
   isClauseFor(c, id) {
     if (!CLAUSE_KINDS.has(c.kind) || this.owner(c) !== id) return false;
-    const extra = Object.keys(c).filter((k) => !['from', 'to', 'kind', 'order'].includes(k));
-    if (extra.length) return false;
-    return c.kind === 'runs-on' || c.order === undefined;
+    const extra = Object.keys(c).filter((k) => !['from', 'to', 'kind'].includes(k));
+    return !extra.length;
   }
 
   /** Can element `ref` be created by a typed reference `k:id` from `owner`? @param {Record<string, any>} ref @param {Record<string, any>} owner */
@@ -4218,7 +4513,7 @@ class Printer {
       const ref = this.byId.get(other);
       const isNew = !!ref && !this.mentioned.has(other);
       this.mention(other);
-      const typed = isNew && c.kind !== 'runs-on' && !!ref && this.typedRefOk(ref, e);
+      const typed = isNew && !!ref && this.typedRefOk(ref, e);
       if (typed) typedIds.add(other);
       taken.push({ c, typed });
       this.printed.add(k);
@@ -4238,15 +4533,6 @@ class Printer {
     let i = 0;
     while (i < taken.length) {
       const { c } = taken[i];
-      if (c.kind === 'runs-on') {
-        const group = [c.to];
-        i++;
-        if (c.order === 1) {
-          while (i < taken.length && taken[i].c.kind === 'runs-on' && taken[i].c.order === group.length + 1) group.push(taken[i++].c.to);
-        }
-        clauses.push(`on ${group.join(', ')}`);
-        continue;
-      }
       const word = /** @type {Record<string,string>} */ (CLAUSE_WORD)[c.kind];
       const refs = [];
       let attrs = /** @type {string[]} */ ([]);
@@ -4275,7 +4561,7 @@ class Printer {
   /** @param {Record<string, any>} e */
   declare(e) {
     const kind = e.kind;
-    if (kind === 'model' || kind === 'model-router') return this.declareModels(e);
+    if (kind === 'model') return this.declareModels(e);
     const needIn = this.enter(e.in);
     this.mention(e.id);
     this.done.add(e.id);
@@ -4291,15 +4577,14 @@ class Printer {
   }
 
   /**
-   * Write `head`, the element's loop and tools, and its clauses. Runs-on clauses
-   * stay on the first line; the others go on continuation lines.
+   * Write `head` (which already carries any `on` clause), the element's loop
+   * and tools, and its clauses on continuation lines.
    * @param {string} head @param {Record<string, any>} e @param {string} tail
    */
   writeDeclaration(head, e, tail) {
     const parts = [head];
     parts.push(...this.toolsClause(e));
     const clauses = this.takeClauses(e);
-    while (clauses.length && clauses[0].startsWith('on ')) parts.push(/** @type {string} */ (clauses.shift()));
     if (e.loop && typeof e.loop === 'object' && !Array.isArray(e.loop)) {
       parts.push(['loop', ...formatAttrs(e.loop, new Set())].join(' '));
     }
@@ -4326,13 +4611,13 @@ class Printer {
     return tools.length ? [`tools ${tools.join(', ')}`] : [];
   }
 
-  /** Models and routers that follow each other go in one `models { }` block. @param {Record<string, any>} first */
+  /** Models that follow each other go in one `models { }` block. @param {Record<string, any>} first */
   declareModels(first) {
     const needIn = this.enter(first.in);
     const group = [first];
     for (let i = /** @type {number} */ (this.index.get(first.id)) + 1; i < this.els.length; i++) {
       const e = this.els[i];
-      if ((e.kind !== 'model' && e.kind !== 'model-router') || e.in !== first.in || this.done.has(e.id)) break;
+      if (e.kind !== 'model' || e.in !== first.in || this.done.has(e.id)) break;
       group.push(e);
     }
     const start = this.lines.length;
@@ -4342,7 +4627,7 @@ class Printer {
       this.mention(e.id);
       this.done.add(e.id);
       this.taken.add(e.id);
-      const parts = [e.kind === 'model' ? 'model' : 'router', e.id];
+      const parts = ['model', e.id];
       if (typeof e.label === 'string') parts.push(quote(e.label));
       parts.push(...formatAttrs(e, new Set(['id', 'kind', 'label', 'in', 'loop'])));
       if (needIn && typeof e.in === 'string') parts.push(`in=${e.in}`);
@@ -4369,35 +4654,21 @@ class Printer {
       while (this.taken.has(`${base}-${n}`)) n++;
       return `${base}-${n}`;
     };
-    if (kind === 'start' || kind === 'intermediate') {
-      const triggers = kind === 'start' ? START_TRIGGERS : WAIT_TRIGGERS;
-      const kw = kind === 'start' ? 'start' : 'wait';
-      if (!triggers.includes(e.trigger)) return undefined;
-      parts.push(kw, e.trigger);
-      if (e.id !== autoId(kw)) parts.push(e.id);
+    if (kind === 'start') {
+      if (!START_TRIGGERS.includes(e.trigger)) return undefined;
+      parts.push('start', e.trigger);
+      if (e.id !== autoId('start')) parts.push(e.id);
       if (label) parts.push(label);
       skip.add('trigger');
       if (isWord(e.channel)) { parts.push(`via ${e.channel}`); skip.add('channel'); }
-    } else if (kind === 'error') {
-      parts.push('error');
-      if (e.id !== autoId('error')) parts.push(e.id);
-      if (label) parts.push(label);
-      if (typeof e.attachedTo === 'string' && this.mentioned.has(e.attachedTo) && ELEMENT_ID.test(e.attachedTo)) {
-        parts.push(`at ${e.attachedTo}`);
-        skip.add('attachedTo');
-      }
     } else if (kind === 'environment') {
-      if (!ENV_KINDS.includes(e.env)) return undefined;
-      parts.push('env', e.env, e.id);
+      if (e.env !== undefined && !ENV_KINDS.includes(e.env)) return undefined;
+      if (e.env === undefined && !IDENT.test(e.id)) return undefined;
+      parts.push('env');
+      if (e.env !== undefined) { parts.push(e.env); skip.add('env'); }
+      parts.push(e.id);
       if (label) parts.push(label);
-      skip.add('env');
-    } else if (kind === 'trust-boundary') {
-      parts.push('boundary', e.id);
-      if (label) parts.push(label);
-      if (TRUST_LEVELS.includes(e.id) && e.level === e.id) skip.add('level');
-    } else if (isProfileKind(kind)) {
-      parts.push(kind, e.id);
-      if (label) parts.push(label);
+      if (TRUST_LEVELS.includes(e.id) && e.trust === e.id) skip.add('trust');
     } else if (ELEMENT_KINDS[kind]) {
       parts.push(KIND_TO_KEYWORD[kind], e.id);
       if (label) parts.push(label);
@@ -4408,7 +4679,15 @@ class Printer {
     } else {
       return undefined;
     }
-    parts.push(...formatAttrs(e, skip));
+    const models = typeof e.model === 'string' ? [e.model] : Array.isArray(e.model) ? e.model : null;
+    if (models && models.length && models.every((m) => typeof m === 'string' && IDENT.test(m)) && this.canMention(models)) {
+      for (const m of models) this.mention(m);
+      skip.add('model');
+      parts.push(...formatAttrs(e, skip));
+      parts.push(`on ${models.join(', ')}`);
+    } else {
+      parts.push(...formatAttrs(e, skip));
+    }
     if (needIn && typeof e.in === 'string') parts.push(`in=${e.in}`);
     return parts.join(' ');
   }
@@ -4426,10 +4705,10 @@ class Printer {
       let arrowOk = typeof s.to === 'string' && ELEMENT_ID.test(s.to) && !!arrow;
       if (arrowOk && arrow === '..>') {
         const k = effectiveKind(this.byId.get(s.from));
-        arrowOk = (s.kind === 'read') === (!!k && (CONTEXT_KINDS.has(k) || k === 'skill'));
+        arrowOk = (s.kind === 'read') === (!!k && CONTEXT_KINDS.has(k));
       }
       if (arrowOk) {
-        parts.push(...(arrow === '<=' ? [s.to, arrow, s.from] : [s.from, arrow, s.to]));
+        parts.push(s.from, arrow, s.to);
         skip.add('to');
         skip.add('kind');
       } else {
@@ -4463,30 +4742,26 @@ const __m1 = (function () {
 // DOM, own styles, no network requests except an explicit `src` URL).
 
 const render = __m2.render; const viewFilter = __m2.viewFilter;
-const parse = __m10.parse;
-const print = __m11.print;
+const parse = __m11.parse;
+const print = __m12.print;
 const coreKind = __m4.coreKind; const FAMILY = __m4.FAMILY;
 const displayLabel = __m3.displayLabel;
 
 // ---------------------------------------------------------------- pure helpers (exported for tests)
 
-const VIEW_NAMES = { flow: 'Flow', structure: 'Structure', deployment: 'Deployment', run: 'Run', context: 'Context' };
-const REASONING = new Set(['agent', 'orchestrator', 'subagent', 'evaluator', 'model-call']);
+const VIEW_NAMES = { diagram: 'Diagram', run: 'Run' };
 
-/** Views that make sense for this model, in display order. */
+/** Modes that make sense for this model: the diagram, plus run when it has steps. */
 function availableViews(model) {
-  const out = ['flow', 'structure', 'deployment'];
-  const els = (model && Array.isArray(model.elements)) ? model.elements : [];
+  const out = ['diagram'];
   if (model && model.run && Array.isArray(model.run.steps) && model.run.steps.length) out.push('run');
-  if (els.some((e) => e && REASONING.has(coreKind(e)))) out.push('context');
   return out;
 }
 
-/** The view to open first. */
+/** The mode to open first: run when the header says `amn run`, else the diagram. */
 function defaultView(model) {
   const avail = availableViews(model);
-  const first = model && Array.isArray(model.views) && model.views[0] && model.views[0].type;
-  return avail.includes(first) ? first : 'flow';
+  return model && model.mode === 'run' && avail.includes('run') ? 'run' : 'diagram';
 }
 
 /** Low-value run steps: skipped or retried steps, and reads. */
@@ -4693,7 +4968,7 @@ class AmnViewer extends Base {
 <div class="root" part="root">
   <div class="bar">
     <div class="title" part="title"></div>
-    <div class="tabs" role="tablist" aria-label="Diagram view"></div>
+    <div class="tabs" role="tablist" aria-label="Diagram mode"></div>
     <div class="tools">
       <button type="button" data-act="zoom-out" title="Zoom out" aria-label="Zoom out">−</button>
       <button type="button" data-act="zoom-in" title="Zoom in" aria-label="Zoom in">+</button>
@@ -4785,7 +5060,7 @@ class AmnViewer extends Base {
     try {
       svg = render(m, { view, theme: dark ? 'dark' : 'light', idPrefix: this._id });
     } catch (e) {
-      E.canvas.innerHTML = `<div class="msg error">Could not draw this view: ${escHtml(e.message || e)}</div>`;
+      E.canvas.innerHTML = `<div class="msg error">Could not draw this diagram: ${escHtml(e.message || e)}</div>`;
       return;
     }
     this._svg = svg;
@@ -5102,7 +5377,7 @@ return { availableViews: availableViews, defaultView: defaultView, isLowValueSte
 })();
 
 // ---- src/mermaid.js
-const __m12 = (function () {
+const __m13 = (function () {
 // @ts-check
 /**
  * AMN → Mermaid flowchart export.
@@ -5111,43 +5386,40 @@ const __m12 = (function () {
  * closest classic Mermaid flowchart shape (supported by GitHub, GitLab and
  * most docs sites) and keeps the meaning in classes, line styles and labels:
  *
- *   actor → rounded box (orchestrator: double-sided subroutine box)
- *   capability → hexagon            context → flag (documents) or cylinder (stores)
- *   decision / parallel / evaluator → rhombus
- *   guardrail / approval → trapezoid, hook → inverted trapezoid
- *   deterministic elements (hooks, deterministic=true) → ■ before the name
+ *   actor → rounded box (an agent something delegates to: dashed)
+ *   capability → hexagon            context → flag (prompt, skill, artifact) or cylinder (store)
+ *   decision → rhombus, gate → trapezoid, hook → inverted trapezoid
+ *   deterministic elements (hooks, code gates, deterministic=true) → ■ before the name
  *   tools → provider in the label (built-in, MCP, API, own code); MCP servers say local or remote
- *   start → circle, end → double circle, wait → circle
- *   model → parallelogram (the AMN "slab")
- *   environment / trust boundary / group / context window → subgraph
+ *   the model an element uses → "on <model>" under its name
+ *   start → circle, end → double circle
+ *   model → parallelogram (the AMN "slab") in a "Model layer" subgraph
+ *   environment → subgraph (third-party or untrusted: 🔒 and a dash-dot border)
  *
- * Connector styles follow the AMN line styles as far as Mermaid allows:
- * delegate and handoff are thick, return / read / write / produces / message
- * are dotted, runs-on is a dotted line with no head. Their kind is written
- * into the label where the line style alone would be ambiguous.
+ * Delegates are thick (a handoff is labelled "handoff"), read and write are
+ * dotted, and invoke is thin.
  */
 
-const effectiveKind = __m5.effectiveKind; const familyOf = __m5.familyOf; const CONTAINER_KINDS = __m5.CONTAINER_KINDS;
+const effectiveKind = __m5.effectiveKind; const familyOf = __m5.familyOf; const CONTAINER_KINDS = __m5.CONTAINER_KINDS; const modelsOf = __m5.modelsOf; const isDeterministic = __m5.isDeterministic; const gateBy = __m5.gateBy;
 
-/** @typedef {{ view?: string, direction?: 'LR'|'TB', modelLayer?: boolean, legend?: boolean }} MermaidOptions */
+/** @typedef {{ direction?: 'LR'|'TB', modelLayer?: boolean, legend?: boolean }} MermaidOptions */
 
-const DOC_KINDS = new Set(['system-prompt', 'few-shot', 'artifact']);
-const STORE_KINDS = new Set(['memory', 'knowledge-source']);
-const OCTAGON_KINDS = new Set(['guardrail', 'approval']);
-const DIAMOND_GLYPH = { parallel: '+', evaluator: '✓', decision: '' };
+const STORE_KINDS = new Set(['store']);
 
 const PROVIDER_WORD = { builtin: 'built-in', mcp: 'MCP', api: 'API', custom: 'own code' };
+const SIDE_WORD = { read: 'reads', write: 'writes', irreversible: "can't undo" };
 const HOOK_EVENT_WORD = {
   'session-start': 'at session start', 'user-prompt': 'on each prompt', 'pre-tool': 'before tool call',
   'post-tool': 'after tool call', 'pre-response': 'before reply', stop: 'when it stops', 'subagent-stop': 'when a subagent stops',
   'pre-compact': 'before compaction', notification: 'on notification',
 };
 const HOOK_EFFECT_WORD = { block: 'blocks', modify: 'changes', inject: 'adds context', allow: 'allows', log: 'logs' };
+const GATE_WORD = { human: 'person approves', code: 'code check', model: 'model check' };
 /** @param {any} t */
 function transportWord(t) {
   if (t == null || t === '') return '';
   const s = String(t).toLowerCase();
-  return s === 'stdio' ? 'local stdio' : /http|sse|ws/.test(s) ? 'remote HTTP' : String(t);
+  return s === 'stdio' ? 'local' : /http|sse|ws/.test(s) ? 'remote' : String(t);
 }
 
 const TRIGGER_WORD = {
@@ -5162,27 +5434,22 @@ const EDGE = {
   sequence: ['-->', '', null],
   delegate: ['==>', '', null],
   handoff: ['==>', 'handoff', null],
-  return: ['-.->', 'returns', null],
   invoke: ['-->', '', null],
   read: ['-.->', '', '2 3'],
   write: ['-.->', '', '2 3'],
   'read-write': ['<-.->', '', '2 3'],
-  message: ['-.->', '✉', '6 4'],
-  produces: ['-.->', 'produces', '2 3'],
-  'runs-on': ['-.-', 'runs on', '10 5'],
   attach: ['--o', 'hook', '2 3'],
 };
 
 const CLASS_DEFS = [
   'classDef actor fill:#eef2ff,stroke:#111,stroke-width:2px,color:#111',
-  'classDef subagent fill:#eef2ff,stroke:#111,stroke-width:2px,stroke-dasharray:5 3,color:#111',
+  'classDef delegated fill:#eef2ff,stroke:#111,stroke-width:2px,stroke-dasharray:5 3,color:#111',
   'classDef system fill:#e5e5e5,stroke:#111,stroke-width:2px,color:#111',
   'classDef capability fill:#fff4e5,stroke:#111,stroke-width:2px,color:#111',
   'classDef context fill:#f3eefe,stroke:#111,stroke-width:2px,color:#111',
   'classDef control fill:#fdecee,stroke:#111,stroke-width:2px,color:#111',
   'classDef start fill:#fff,stroke:#111,stroke-width:1.5px,color:#111',
   'classDef finish fill:#fff,stroke:#111,stroke-width:4px,color:#111',
-  'classDef wait fill:#fff,stroke:#111,stroke-width:1.5px,color:#111',
   'classDef model fill:#e8f8ee,stroke:#111,stroke-width:2px,color:#111',
   'classDef inferred opacity:0.55,stroke-dasharray:3 3',
 ];
@@ -5199,14 +5466,18 @@ function q(text) {
   return String(text).replace(/"/g, '#quot;').replace(/\n/g, '<br/>');
 }
 
+/** @param {string} label */
+const modelShort = (label) => String(label).replace(/\s+model$/i, '');
+
 /**
  * @param {any} el
  * @param {Map<string, any[]>} toolsByServer
+ * @param {Map<string, any>} byId
  */
-function nodeText(el, toolsByServer) {
+function nodeText(el, toolsByServer, byId) {
   const kind = effectiveKind(el);
   let label = el.label ?? el.id;
-  if (kind === 'start' || kind === 'intermediate') {
+  if (kind === 'start') {
     const t = TRIGGER_WORD[el.trigger] ?? el.trigger ?? '';
     label = el.label ? `${el.label}<br/>${t}` : t;
   } else if (kind === 'end') {
@@ -5214,19 +5485,21 @@ function nodeText(el, toolsByServer) {
     label = el.label ? `${el.label}<br/>${o}` : o;
   } else if (kind === 'mcp-server' && toolsByServer.has(el.id)) {
     const tools = toolsByServer.get(el.id) ?? [];
-    const list = tools.map((t) => `${t.label ?? t.id}${t.side ? ` (${t.side})` : ''}`).join(', ');
+    const list = tools.map((t) => `${t.label ?? t.id}${t.side ? ` (${SIDE_WORD[t.side] ?? t.side})` : ''}`).join(', ');
     label = `${label}<br/>${['MCP', transportWord(el.transport)].filter(Boolean).join(' ')} · ${list}`;
   } else if (kind === 'mcp-server' && el.transport) {
     label = `${label}<br/>MCP ${transportWord(el.transport)}`;
   } else if (kind === 'tool' && (el.side || el.provider)) {
-    label = `${label}<br/>${[PROVIDER_WORD[el.provider] ?? el.provider, el.side].filter(Boolean).join(' · ')}`;
+    label = `${label}<br/>${[PROVIDER_WORD[el.provider] ?? el.provider, SIDE_WORD[el.side] ?? el.side].filter(Boolean).join(' · ')}`;
   } else if (kind === 'hook') {
     const parts = [HOOK_EFFECT_WORD[el.effect] ?? el.effect, HOOK_EVENT_WORD[el.event] ?? el.event, el.matcher].filter(Boolean);
     if (parts.length) label = `${label}<br/>${parts.join(' · ')}`;
-  } else if (kind in DIAMOND_GLYPH && DIAMOND_GLYPH[kind]) {
-    label = `${DIAMOND_GLYPH[kind]} ${label}`;
+  } else if (kind === 'gate') {
+    label = `${label}<br/>${GATE_WORD[gateBy(el)]}`;
   }
-  if (kind === 'hook' || el.deterministic === true) label = `■ ${label}`;
+  const models = modelsOf(el).map((m) => modelShort(byId.get(m)?.label ?? m));
+  if (models.length && familyOf(el) !== 'model') label = `${label}<br/>on ${models.join(', ')}`;
+  if (isDeterministic(el)) label = `■ ${label}`;
   return q(label);
 }
 
@@ -5236,14 +5509,14 @@ function shape(el, text) {
   const id = mid(el.id);
   switch (familyOf(el)) {
     case 'actor':
-      return kind === 'orchestrator' ? `${id}[["${text}"]]` : kind === 'external-system' ? `${id}["${text}"]` : `${id}("${text}")`;
+      return kind === 'external-system' ? `${id}["${text}"]` : `${id}("${text}")`;
     case 'capability':
       return `${id}{{"${text}"}}`;
     case 'context':
       return STORE_KINDS.has(kind) ? `${id}[("${text}")]` : `${id}>"${text}"]`;
     case 'control':
       if (kind === 'hook') return `${id}[\\"${text}"/]`;
-      return OCTAGON_KINDS.has(kind) ? `${id}[/"${text}"\\]` : `${id}{"${text}"}`;
+      return kind === 'gate' ? `${id}[/"${text}"\\]` : `${id}{"${text}"}`;
     case 'event':
       return kind === 'end' ? `${id}((("${text}")))` : `${id}(("${text}"))`;
     case 'model':
@@ -5253,42 +5526,37 @@ function shape(el, text) {
   }
 }
 
-/** @param {any} el */
-function classOf(el) {
+/** @param {any} el @param {Set<string>} delegated */
+function classOf(el, delegated) {
   const kind = effectiveKind(el);
   const fam = familyOf(el);
   let cls = fam;
-  if (kind === 'subagent') cls = 'subagent';
+  if (kind === 'agent' && delegated.has(el.id)) cls = 'delegated';
   else if (kind === 'external-system') cls = 'system';
   else if (kind === 'start') cls = 'start';
   else if (kind === 'end') cls = 'finish';
-  else if (fam === 'event') cls = 'wait';
   return el.inferred ? [cls, 'inferred'] : [cls];
 }
 
 /** @param {any} el */
+const outside = (el) => el.trust === 'third-party' || el.trust === 'untrusted';
+
+/** @param {any} el */
 function containerTitle(el) {
-  const kind = effectiveKind(el);
   const name = el.label ?? el.id;
-  if (kind === 'environment') return `${name} · ${el.env ?? 'environment'}`;
-  if (kind === 'trust-boundary') return `🔒 ${el.label ?? (el.level ?? 'trust boundary')}`;
-  if (kind === 'context-window') return `${name} · context window`;
-  return name;
+  const kind = el.env ?? (outside(el) ? '' : 'environment');
+  return `${outside(el) ? '🔒 ' : ''}${name}${kind && kind !== name ? ` · ${kind}` : ''}`;
 }
 
 const KEY_NAME = {
-  agent: 'Agent', orchestrator: 'Orchestrator', subagent: 'Subagent', human: 'Human', 'external-system': 'External system',
-  tool: 'Tool', 'mcp-server': 'MCP server', skill: 'Skill', 'code-execution': 'Code execution', retrieval: 'Retrieval',
-  'model-call': 'Model call', 'system-prompt': 'System prompt', 'few-shot': 'Few-shot examples', memory: 'Memory',
-  'knowledge-source': 'Knowledge source', artifact: 'Artifact', decision: 'Decision', parallel: 'Parallel', guardrail: 'Guardrail',
-  approval: 'Human approval', hook: '■ Hook: script at a lifecycle point', evaluator: 'Evaluator', start: 'Start event', intermediate: 'Wait', end: 'End event',
-  error: 'Error event', model: 'Model', 'model-router': 'Model router',
+  agent: 'Agent', human: 'Human', 'external-system': 'External system',
+  tool: 'Tool', 'mcp-server': 'MCP server', 'model-call': 'Model call', prompt: 'Prompt', skill: 'Skill',
+  store: 'Store', artifact: 'Artifact', decision: 'Decision', gate: 'Gate: must pass to go on',
+  hook: '■ Hook: script at a lifecycle point', start: 'Start event', end: 'End event', model: 'Model',
 };
 const KEY_CONNECTOR = {
   sequence: 'solid arrow: then', delegate: 'thick arrow: delegate, waits for result', handoff: 'thick arrow labelled handoff: control leaves',
-  return: 'dotted, returns: result comes back', invoke: 'thin arrow: calls a capability', read: 'dotted: reads context',
-  write: 'dotted: writes state', 'read-write': 'dotted both ways: reads and writes', message: 'dotted ✉: asynchronous message',
-  produces: 'dotted, produces: creates an artifact', 'runs-on': 'dashed, no head: runs on a model',
+  invoke: 'thin arrow: calls', read: 'dotted: reads', write: 'dotted: writes', 'read-write': 'dotted both ways: reads and writes',
   attach: 'dotted with circle, hook: hook attached to an agent',
 };
 
@@ -5304,15 +5572,16 @@ function keyLines(elements, usedConnectors, toolsByServer) {
     seen.add(kind);
     const sample = { id: `amn_key_${i++}`, kind, label: KEY_NAME[kind] ?? kind, trigger: el.trigger, outcome: el.outcome };
     out.push(`    ${shape(sample, q(sample.label))}`);
-    classes.push([sample.id, classOf({ ...sample, inferred: false })[0]]);
+    classes.push([sample.id, classOf({ ...sample, inferred: false }, new Set())[0]]);
   }
-  const containers = [...new Set(elements.filter((e) => CONTAINER_KINDS.has(effectiveKind(e))).map((e) => effectiveKind(e)))];
+  const envs = elements.filter((e) => CONTAINER_KINDS.has(effectiveKind(e)));
   const notes = [
-    ...containers.map((k) => ({ environment: 'Box with thick border: where it runs', 'trust-boundary': 'Box with 🔒 and dash-dot border: trust boundary', group: 'Dashed box: group', 'context-window': 'Box: context window' })[k]),
+    ...(envs.some((e) => !outside(e)) ? ['Box with thick border: where it runs'] : []),
+    ...(envs.some(outside) ? ['Box with 🔒 and dash-dot border: someone else\'s system'] : []),
     ...[...usedConnectors].map((k) => KEY_CONNECTOR[k]).filter(Boolean),
-    ...(elements.some((e) => effectiveKind(e) === 'hook' || e.deterministic === true) ? ['■ before a name: deterministic, code not a model'] : []),
+    ...(elements.some((e) => isDeterministic(e)) ? ['■ before a name: deterministic, code not a model'] : []),
     ...(elements.some((e) => effectiveKind(e) === 'tool' && !e.server) || toolsByServer.size
-      ? ['Tool labels say who provides it: built-in (agent harness), MCP (local stdio or remote HTTP), API, own code'] : []),
+      ? ['Tool labels say who provides it: built-in (agent harness), MCP (local or remote), API, own code'] : []),
   ];
   if (notes.length) out.push(`    amn_key_lines["${q(notes.join('\n'))}"]`);
   // Invisible links lay the samples out in a row (they come after every real
@@ -5332,11 +5601,11 @@ function keyLines(elements, usedConnectors, toolsByServer) {
  * @returns {string}
  */
 function toMermaid(model, options = {}) {
-  const view = options.view ?? model.views?.[0]?.type ?? 'flow';
   const direction = options.direction ?? 'LR';
   const elements = Array.isArray(model.elements) ? model.elements : [];
   const connectors = Array.isArray(model.connectors) ? model.connectors : [];
   const byId = new Map(elements.map((e) => [e.id, e]));
+  const delegated = new Set(connectors.filter((c) => c && c.kind === 'delegate').map((c) => c.to));
 
   // MCP tools collapse into their server, as in the SVG renderer.
   /** @type {Map<string, any[]>} */
@@ -5352,11 +5621,7 @@ function toMermaid(model, options = {}) {
   }
 
   const hidden = new Set();
-  if (view === 'structure') {
-    for (const el of elements) if (familyOf(el) === 'event') hidden.add(el.id);
-  }
-  const showModels = view !== 'context' && options.modelLayer !== false;
-  if (!showModels) for (const el of elements) if (familyOf(el) === 'model') hidden.add(el.id);
+  if (options.modelLayer === false) for (const el of elements) if (familyOf(el) === 'model') hidden.add(el.id);
 
   /** @type {Map<string, any[]>} children by container id ('' = top level) */
   const children = new Map();
@@ -5384,18 +5649,17 @@ function toMermaid(model, options = {}) {
         lines.push(`${indent}subgraph ${mid(el.id)}["${q(containerTitle(el))}"]`);
         emit(el.id, indent + '  ');
         lines.push(`${indent}end`);
-        const k = effectiveKind(el);
-        const border = k === 'environment' ? 'stroke-width:3px' : k === 'trust-boundary' ? 'stroke-dasharray:8 3 2 3' : 'stroke-dasharray:4 3';
+        const border = outside(el) ? 'stroke-dasharray:8 3 2 3' : 'stroke-width:3px';
         containerStyles.push(`  style ${mid(el.id)} fill:none,stroke:#111,${border}`);
       } else if (familyOf(el) === 'model' && parent === '') {
         models.push(el);
       } else {
-        lines.push(`${indent}${shape(el, nodeText(el, toolsByServer))}`);
+        lines.push(`${indent}${shape(el, nodeText(el, toolsByServer, byId))}`);
       }
     }
     if (models.length) {
       lines.push(`${indent}subgraph amn_model_layer["Model layer"]`);
-      for (const el of models) lines.push(`${indent}  ${shape(el, nodeText(el, toolsByServer))}`);
+      for (const el of models) lines.push(`${indent}  ${shape(el, nodeText(el, toolsByServer, byId))}`);
       lines.push(`${indent}end`);
       containerStyles.push('  style amn_model_layer fill:#f4f4f4,stroke:#bbb,stroke-dasharray:2 3');
     }
@@ -5410,17 +5674,17 @@ function toMermaid(model, options = {}) {
     const from = alias.get(c.from) ?? c.from;
     const to = alias.get(c.to) ?? c.to;
     if (!byId.has(from) || !byId.has(to) || hidden.has(from) || hidden.has(to)) continue;
-    if (view === 'structure' && c.kind === 'sequence') continue;
-    const [arrow, prefix, dash] = EDGE[c.kind] ?? ['-->', c.kind, null];
+    const k = c.kind === 'delegate' && c.returns === false ? 'handoff' : c.kind;
+    const [arrow, prefix, dash] = EDGE[k] ?? ['-->', c.kind, null];
     const parts = [];
     if (prefix) parts.push(prefix);
     if (c.to !== to) parts.push(byId.get(c.to)?.label ?? c.to);
     if (c.label) parts.push(c.label);
-    if (c.cardinality !== undefined) parts.push(`×${c.cardinality}${c.mode ? ` ${c.mode}` : ''}`);
-    if (c.order !== undefined) parts.push(`#${c.order}`);
+    if (c.count !== undefined) parts.push(`×${c.count}`);
+    if (c.async) parts.push('async');
     const text = parts.length ? `|"${q(parts.join(' · '))}"|` : '';
     lines.push(`  ${mid(from)} ${arrow}${text} ${mid(to)}`);
-    usedConnectors.add(c.kind);
+    usedConnectors.add(k);
     if (dash) styles.push(`  linkStyle ${index} stroke-dasharray:${dash}`);
     else if (c.kind === 'invoke') styles.push(`  linkStyle ${index} stroke-width:1px`);
     index++;
@@ -5449,7 +5713,7 @@ function toMermaid(model, options = {}) {
   const classes = new Map();
   for (const el of elements) {
     if (!visited.has(el.id) || CONTAINER_KINDS.has(effectiveKind(el))) continue;
-    for (const cls of classOf(el)) {
+    for (const cls of classOf(el, delegated)) {
       if (!classes.has(cls)) classes.set(cls, []);
       classes.get(cls)?.push(mid(el.id));
     }
@@ -5461,553 +5725,15 @@ function toMermaid(model, options = {}) {
 return { toMermaid: toMermaid };
 })();
 
-// ---- src/lint.js
-const __m13 = (function () {
-// @ts-check
-/**
- * The AMN linter: well-formedness rules W1–W12 exactly as docs/model.md
- * section 6 defines them, plus a light structural check of the schema's
- * essentials (required fields, enum values), reported as W1.
- *
- * @module lint
- */
-
-const TOOL_PROVIDERS = __m5.TOOL_PROVIDERS; const AMN_VERSION = __m5.AMN_VERSION; const VIEWS = __m5.VIEWS; const CORE_KINDS = __m5.CORE_KINDS; const CONNECTOR_KINDS = __m5.CONNECTOR_KINDS; const ACTOR_KINDS = __m5.ACTOR_KINDS; const REASONING_KINDS = __m5.REASONING_KINDS; const CAPABILITY_KINDS = __m5.CAPABILITY_KINDS; const CONTEXT_KINDS = __m5.CONTEXT_KINDS; const CONTAINER_KINDS = __m5.CONTAINER_KINDS; const FLOW_KINDS = __m5.FLOW_KINDS; const FLOW_CONNECTORS = __m5.FLOW_CONNECTORS; const START_TRIGGERS = __m5.START_TRIGGERS; const WAIT_TRIGGERS = __m5.WAIT_TRIGGERS; const END_OUTCOMES = __m5.END_OUTCOMES; const ENV_KINDS = __m5.ENV_KINDS; const EGRESS = __m5.EGRESS; const TRUST_LEVELS = __m5.TRUST_LEVELS; const MEMORY_SCOPES = __m5.MEMORY_SCOPES; const JOIN_RULES = __m5.JOIN_RULES; const SIDES = __m5.SIDES; const SIDE_RANK = __m5.SIDE_RANK; const CONNECTOR_MODES = __m5.CONNECTOR_MODES; const STEP_STATUSES = __m5.STEP_STATUSES; const KIND_TO_ARROW = __m5.KIND_TO_ARROW; const coreKind = __m5.coreKind; const isProfileKind = __m5.isProfileKind;
-
-/**
- * @typedef {object} Finding
- * @property {string} rule  `W1` … `W12`
- * @property {'error'|'warning'} severity
- * @property {string} message
- * @property {string} [element]  id of the element the finding is about
- * @property {number} [connector]  0-based index into `connectors`
- * @property {number} [step]  0-based index into `run.steps`
- */
-
-const IDENT = /^[A-Za-z][A-Za-z0-9_-]*$/;
-const ELEMENT_ID = /^[A-Za-z][A-Za-z0-9_-]*(\.[A-Za-z][A-Za-z0-9_-]*)?$/;
-
-/** @param {string} rule */
-const severityOf = (rule) => (Number(rule.slice(1)) <= 7 ? 'error' : 'warning');
-
-/** @param {unknown} v @returns {v is Record<string, any>} */
-const isObject = (v) => !!v && typeof v === 'object' && !Array.isArray(v);
-
-/** Short description of a connector for messages: `a ~> pay`. @param {Record<string, any>} c */
-function describeConnector(c) {
-  const arrow = /** @type {Record<string,string>} */ (KIND_TO_ARROW)[c.kind];
-  if (c.kind === 'return') return `${c.to} <= ${c.from}`;
-  return arrow ? `${c.from} ${arrow} ${c.to}` : `${c.from} ${c.kind} ${c.to}`;
-}
-
-/**
- * Check a model against W1–W12. Findings are sorted by rule number, then
- * document-level findings, then element order, then connector order, then
- * run-step order.
- *
- * @param {Record<string, any>} model
- * @returns {Finding[]}
- */
-function lint(model) {
-  /** @type {{ f: Finding, group: number, index: number, seq: number }[]} */
-  const out = [];
-  /**
-   * @param {string} rule @param {string} message
-   * @param {{ element?: number, connector?: number, step?: number }} [where]
-   */
-  const report = (rule, message, where = {}) => {
-    /** @type {Finding} */
-    const f = { rule, severity: severityOf(rule), message };
-    let group = 0;
-    let index = 0;
-    if (where.element !== undefined) {
-      group = 1;
-      index = where.element;
-      const el = elements[index];
-      f.element = isObject(el) && typeof el.id === 'string' ? el.id : `#${index}`;
-    } else if (where.connector !== undefined) {
-      group = 2;
-      index = where.connector;
-      f.connector = index;
-    } else if (where.step !== undefined) {
-      group = 3;
-      index = where.step;
-      f.step = index;
-    }
-    out.push({ f, group, index, seq: out.length });
-  };
-
-  if (!isObject(model)) {
-    report('W1', 'the document is not a JSON object');
-    return out.map((o) => o.f);
-  }
-
-  // -- W1: document structure -------------------------------------------------
-  if (model.amn !== AMN_VERSION) report('W1', `"amn" must be "${AMN_VERSION}"`);
-  if (!Array.isArray(model.elements)) report('W1', '"elements" must be an array');
-  if (!Array.isArray(model.connectors)) report('W1', '"connectors" must be an array');
-  /** @type {any[]} */
-  const elements = Array.isArray(model.elements) ? model.elements : [];
-  /** @type {any[]} */
-  const connectors = Array.isArray(model.connectors) ? model.connectors : [];
-  /** @type {any[]} */
-  const steps = isObject(model.run) && Array.isArray(model.run.steps) ? model.run.steps : [];
-  const views = Array.isArray(model.views) ? model.views : [];
-  if (model.views !== undefined && !Array.isArray(model.views)) report('W1', '"views" must be an array');
-  for (const v of views) {
-    if (!isObject(v) || !VIEWS.includes(v.type)) report('W1', `unknown view type ${JSON.stringify(isObject(v) ? v.type : v)}; expected one of ${VIEWS.join(', ')}`);
-  }
-  const prefixes = new Set();
-  if (model.profiles !== undefined && !Array.isArray(model.profiles)) report('W1', '"profiles" must be an array');
-  for (const p of Array.isArray(model.profiles) ? model.profiles : []) {
-    if (isObject(p) && typeof p.prefix === 'string' && IDENT.test(p.prefix)) prefixes.add(p.prefix);
-    else report('W1', `profile ${JSON.stringify(p)} needs a "prefix" identifier`);
-  }
-
-  // -- W1: elements -------------------------------------------------------------
-  /** @type {Map<string, Record<string, any>>} */
-  const byId = new Map();
-  /** @type {Map<string, number>} */
-  const indexOf = new Map();
-  /** @type {Map<string, string | undefined>} core kind each element behaves as */
-  const kindOf = new Map();
-  elements.forEach((el, i) => {
-    if (!isObject(el)) { report('W1', 'element is not an object', { element: i }); return; }
-    const id = el.id;
-    if (typeof id !== 'string' || !id) report('W1', 'element has no "id"', { element: i });
-    else if (!ELEMENT_ID.test(id)) report('W1', `id "${id}" is not a valid identifier`, { element: i });
-    if (typeof id === 'string' && id) {
-      if (byId.has(id)) report('W1', `duplicate id "${id}"`, { element: i });
-      else { byId.set(id, el); indexOf.set(id, i); }
-    }
-    const k = checkKind(el, i);
-    if (typeof id === 'string' && indexOf.get(id) === i) kindOf.set(id, k);
-    checkFields(el, i);
-  });
-
-  /** @param {Record<string, any>} el @param {number} i @returns {string | undefined} */
-  function checkKind(el, i) {
-    const kind = el.kind;
-    if (typeof kind !== 'string' || !kind) { report('W1', 'element has no "kind"', { element: i }); return undefined; }
-    if (CORE_KINDS.includes(kind)) return kind;
-    if (isProfileKind(kind)) {
-      const prefix = kind.split(':')[0];
-      if (!prefixes.has(prefix)) report('W1', `profile kind "${kind}" uses prefix "${prefix}", which is not listed in "profiles"`, { element: i });
-      const ext = coreKind(el.extends);
-      if (!ext) {
-        report('W1', el.extends === undefined
-          ? `profile kind "${kind}" needs "extends", the core kind to fall back to`
-          : `"extends": ${JSON.stringify(el.extends)} is not a core kind`, { element: i });
-      }
-      return ext;
-    }
-    report('W1', `unknown kind "${kind}"`, { element: i });
-    return undefined;
-  }
-
-  /**
-   * @param {Record<string, any>} el @param {number} i @param {string} field
-   * @param {readonly unknown[]} allowed @param {boolean} [required]
-   */
-  function checkEnum(el, i, field, allowed, required = false) {
-    const v = el[field];
-    if (v === undefined) { if (required) report('W1', `${el.kind} needs "${field}" (one of ${allowed.join(', ')})`, { element: i }); return; }
-    if (!allowed.includes(v)) report('W1', `"${field}": ${JSON.stringify(v)} is not one of ${allowed.join(', ')}`, { element: i });
-  }
-
-  /** Schema essentials for one element. @param {Record<string, any>} el @param {number} i */
-  function checkFields(el, i) {
-    for (const f of ['label', 'description', 'badge', 'extends']) {
-      if (el[f] !== undefined && typeof el[f] !== 'string') report('W1', `"${f}" must be a string`, { element: i });
-    }
-    for (const f of ['x', 'y', 'w', 'h']) {
-      if (el[f] !== undefined && typeof el[f] !== 'number') report('W1', `"${f}" must be a number`, { element: i });
-    }
-    if (el.inferred !== undefined && typeof el.inferred !== 'boolean') report('W1', '"inferred" must be true or false', { element: i });
-    if (el.deterministic !== undefined && typeof el.deterministic !== 'boolean') report('W1', '"deterministic" must be true or false', { element: i });
-    if (el.loop !== undefined) {
-      if (!isObject(el.loop)) report('W1', '"loop" must be an object', { element: i });
-      else if (el.loop.max !== undefined && typeof el.loop.max !== 'number') report('W1', '"loop.max" must be a number', { element: i });
-    }
-    if (el.side !== undefined) checkEnum(el, i, 'side', SIDES);
-    switch (el.kind) {
-      case 'start': checkEnum(el, i, 'trigger', START_TRIGGERS, true); break;
-      case 'end': checkEnum(el, i, 'outcome', END_OUTCOMES, true); break;
-      case 'intermediate': checkEnum(el, i, 'trigger', WAIT_TRIGGERS); break;
-      case 'error': if (el.attachedTo === undefined) report('W1', 'error event needs "attachedTo"', { element: i }); break;
-      case 'hook': if (el.attachedTo === undefined) report('W1', 'hook needs "attachedTo" (write: hook id "Label" at <element>)', { element: i }); break;
-      case 'tool': checkEnum(el, i, 'provider', TOOL_PROVIDERS); break;
-      case 'environment': checkEnum(el, i, 'env', ENV_KINDS, true); checkEnum(el, i, 'egress', EGRESS); break;
-      case 'trust-boundary': checkEnum(el, i, 'level', TRUST_LEVELS); break;
-      case 'memory': checkEnum(el, i, 'scope', MEMORY_SCOPES); break;
-      case 'parallel': checkEnum(el, i, 'join', JOIN_RULES); break;
-      default: break;
-    }
-  }
-
-  // References from elements.
-  elements.forEach((el, i) => {
-    if (!isObject(el)) return;
-    for (const f of ['in', 'parent', 'server', 'attachedTo']) {
-      if (el[f] !== undefined && !byId.has(el[f])) report('W1', `"${f}": "${el[f]}" names no element`, { element: i });
-    }
-  });
-
-  // -- W1: connectors and steps -----------------------------------------------
-  connectors.forEach((c, i) => {
-    if (!isObject(c)) { report('W1', 'connector is not an object', { connector: i }); return; }
-    for (const end of ['from', 'to']) {
-      if (typeof c[end] !== 'string') report('W1', `connector has no "${end}"`, { connector: i });
-      else if (!byId.has(c[end])) report('W1', `"${end}": "${c[end]}" names no element`, { connector: i });
-    }
-    if (!CONNECTOR_KINDS.includes(c.kind)) report('W1', `unknown connector kind ${JSON.stringify(c.kind)}`, { connector: i });
-    if (c.label !== undefined && typeof c.label !== 'string') report('W1', '"label" must be a string', { connector: i });
-    if (c.cardinality !== undefined && c.cardinality !== '*' && !(Number.isInteger(c.cardinality) && c.cardinality >= 1)) {
-      report('W1', '"cardinality" must be a whole number from 1, or "*"', { connector: i });
-    }
-    if (c.mode !== undefined && !CONNECTOR_MODES.includes(c.mode)) report('W1', `"mode" must be one of ${CONNECTOR_MODES.join(', ')}`, { connector: i });
-    if (c.order !== undefined && !(Number.isInteger(c.order) && c.order >= 1)) report('W1', '"order" must be a whole number from 1', { connector: i });
-    if (c.inferred !== undefined && typeof c.inferred !== 'boolean') report('W1', '"inferred" must be true or false', { connector: i });
-  });
-  steps.forEach((s, i) => {
-    if (!isObject(s)) { report('W1', 'run step is not an object', { step: i }); return; }
-    if (typeof s.from !== 'string') report('W1', 'run step has no "from"', { step: i });
-    else if (!byId.has(s.from)) report('W1', `"from": "${s.from}" names no element`, { step: i });
-    if (s.to !== undefined && !byId.has(s.to)) report('W1', `"to": "${s.to}" names no element`, { step: i });
-    if (s.kind !== undefined && !CONNECTOR_KINDS.includes(s.kind)) report('W1', `unknown step kind ${JSON.stringify(s.kind)}`, { step: i });
-    if (s.status !== undefined && !STEP_STATUSES.includes(s.status)) report('W1', `"status" must be one of ${STEP_STATUSES.join(', ')}`, { step: i });
-    if (s.n !== undefined && !(Number.isInteger(s.n) && s.n >= 1)) report('W1', '"n" must be a whole number from 1', { step: i });
-  });
-
-  // -- Shared helpers for the semantic rules -----------------------------------
-  /** Valid connectors (both ends exist, core kind) with their index. */
-  const conns = connectors
-    .map((c, index) => ({ c, index }))
-    .filter(({ c }) => isObject(c) && byId.has(c.from) && byId.has(c.to) && CONNECTOR_KINDS.includes(c.kind));
-  /** @param {string} id */
-  const kind = (id) => kindOf.get(id);
-  /** @param {string} id @param {Set<string>} set */
-  const kindIn = (id, set) => { const k = kind(id); return !!k && set.has(k); };
-  /** @param {string} id */
-  const label = (id) => `${kind(id) || 'element'} "${id}"`;
-  const ids = [...byId.keys()];
-
-  // -- W2: connector endpoints ---------------------------------------------------
-  for (const { c, index } of conns) {
-    const from = c.from;
-    const to = c.to;
-    let ok = true;
-    let expect = '';
-    switch (c.kind) {
-      case 'delegate': case 'handoff': case 'return':
-        ok = kindIn(from, ACTOR_KINDS) && kindIn(to, ACTOR_KINDS);
-        expect = 'from an actor to an actor';
-        break;
-      case 'invoke':
-        ok = (kindIn(from, ACTOR_KINDS) || kind(from) === 'evaluator' || kind(from) === 'guardrail') && kindIn(to, CAPABILITY_KINDS);
-        expect = 'from an actor, evaluator or guardrail to a capability';
-        break;
-      case 'runs-on':
-        ok = (kindIn(from, REASONING_KINDS) || kind(from) === 'guardrail' || kind(from) === 'model-router')
-          && (kind(to) === 'model' || kind(to) === 'model-router');
-        expect = 'from a reasoning element, guardrail or model router to a model or model router';
-        break;
-      case 'read':
-        ok = (kindIn(from, CONTEXT_KINDS) || kind(from) === 'skill') && (kindIn(to, ACTOR_KINDS) || kindIn(to, REASONING_KINDS));
-        expect = 'from a context element or skill to an actor or reasoning element';
-        break;
-      case 'write': case 'read-write':
-        ok = (kindIn(from, ACTOR_KINDS) || kindIn(from, REASONING_KINDS)) && kindIn(to, CONTEXT_KINDS);
-        expect = 'from an actor or reasoning element to a context element';
-        break;
-      case 'produces':
-        ok = (kindIn(from, ACTOR_KINDS) || kindIn(from, REASONING_KINDS)) && kind(to) === 'artifact';
-        expect = 'from an actor or reasoning element to an artifact';
-        break;
-      default: break;
-    }
-    if (!ok) report('W2', `${c.kind} connector goes from ${label(from)} to ${label(to)}; it must go ${expect}`, { connector: index });
-  }
-
-  // -- W3: one parent per subagent -------------------------------------------------
-  for (const id of ids) {
-    if (kind(id) !== 'subagent') continue;
-    const parents = new Set(conns.filter(({ c }) => c.kind === 'delegate' && c.to === id).map(({ c }) => c.from));
-    const el = /** @type {Record<string, any>} */ (byId.get(id));
-    if (el.parent !== undefined) parents.add(el.parent);
-    if (parents.size !== 1) {
-      report('W3', parents.size === 0
-        ? `subagent "${id}" has no parent: add a delegate connector into it or a "parent" field`
-        : `subagent "${id}" has ${parents.size} parents (${[...parents].join(', ')}); it must have exactly one`,
-      { element: /** @type {number} */ (indexOf.get(id)) });
-    }
-  }
-
-  // -- W4: flow reachability -------------------------------------------------------
-  const hasFlowView = views.some((v) => isObject(v) && v.type === 'flow');
-  const touchedBySequence = new Set(conns.filter(({ c }) => c.kind === 'sequence').flatMap(({ c }) => [c.from, c.to]));
-  /** @param {string} id */
-  const isFlowNode = (id) => kindIn(id, FLOW_KINDS) || touchedBySequence.has(id);
-  if (hasFlowView) {
-    const starts = ids.filter((id) => kind(id) === 'start');
-    if (!starts.length) report('W4', 'a flow view needs at least one start event');
-    if (!ids.some((id) => kind(id) === 'end')) report('W4', 'a flow view needs at least one end event');
-    /** @type {Map<string, string[]>} */
-    const forward = new Map();
-    for (const { c } of conns) {
-      if (!FLOW_CONNECTORS.has(c.kind)) continue;
-      if (!forward.has(c.from)) forward.set(c.from, []);
-      /** @type {string[]} */ (forward.get(c.from)).push(c.to);
-    }
-    /** @type {Map<string, string[]>} */
-    const errorsOn = new Map();
-    for (const id of ids) {
-      if (kind(id) !== 'error') continue;
-      const at = /** @type {Record<string, any>} */ (byId.get(id)).attachedTo;
-      if (!errorsOn.has(at)) errorsOn.set(at, []);
-      /** @type {string[]} */ (errorsOn.get(at)).push(id);
-    }
-    const reached = new Set(starts);
-    const queue = [...starts];
-    while (queue.length) {
-      const id = /** @type {string} */ (queue.shift());
-      for (const next of [...(forward.get(id) || []), ...(errorsOn.get(id) || [])]) {
-        if (!reached.has(next)) { reached.add(next); queue.push(next); }
-      }
-    }
-    for (const id of ids) {
-      if (!isFlowNode(id) || reached.has(id) || kind(id) === 'error') continue;
-      if (kind(id) === 'human') {
-        const touching = conns.filter(({ c }) => c.from === id || c.to === id);
-        if (touching.length && touching.every(({ c }) => c.kind === 'message')) continue;
-      }
-      if (kind(id) === 'external-system' && ids.some((t) => kind(t) === 'tool' && /** @type {any} */ (byId.get(t)).system === id)
-        && !conns.some(({ c }) => (c.from === id || c.to === id) && FLOW_CONNECTORS.has(c.kind))) continue;
-      report('W4', `${label(id)} cannot be reached from a start event`, { element: /** @type {number} */ (indexOf.get(id)) });
-    }
-  }
-
-  // -- W5: parallel splits ---------------------------------------------------------
-  /** @type {Map<string, string[]>} */
-  const seqOut = new Map();
-  /** @type {Map<string, number>} */
-  const seqInCount = new Map();
-  for (const { c } of conns) {
-    if (c.kind !== 'sequence') continue;
-    if (!seqOut.has(c.from)) seqOut.set(c.from, []);
-    /** @type {string[]} */ (seqOut.get(c.from)).push(c.to);
-    seqInCount.set(c.to, (seqInCount.get(c.to) || 0) + 1);
-  }
-  for (const id of ids) {
-    if (kind(id) !== 'parallel') continue;
-    const branches = seqOut.get(id) || [];
-    if (branches.length < 2) continue;
-    // A matching join: another parallel with two or more incoming sequences, reachable along sequences.
-    const seen = new Set([id]);
-    const queue = [...branches];
-    let joined = false;
-    while (queue.length) {
-      const n = /** @type {string} */ (queue.shift());
-      if (seen.has(n)) continue;
-      seen.add(n);
-      if (kind(n) === 'parallel' && (seqInCount.get(n) || 0) >= 2) { joined = true; break; }
-      queue.push(...(seqOut.get(n) || []));
-    }
-    if (joined) continue;
-    // Otherwise every branch must end in its own end event(s), without passing another parallel.
-    const endSets = branches.map((b) => {
-      const ends = new Set();
-      const seenB = new Set();
-      const q = [b];
-      while (q.length) {
-        const n = /** @type {string} */ (q.shift());
-        if (seenB.has(n)) continue;
-        seenB.add(n);
-        if (kind(n) === 'parallel') continue;
-        if (kind(n) === 'end') ends.add(n);
-        q.push(...(seqOut.get(n) || []));
-      }
-      return ends;
-    });
-    const ownEnds = endSets.every((s, i) => s.size > 0 && endSets.every((t, k) => k === i || ![...s].some((e) => t.has(e))));
-    if (!ownEnds) {
-      report('W5', `parallel split "${id}" has no matching join, and its branches do not each end in their own end event`,
-        { element: /** @type {number} */ (indexOf.get(id)) });
-    }
-  }
-
-  // -- W6: approval branches -------------------------------------------------------
-  for (const id of ids) {
-    if (kind(id) !== 'approval') continue;
-    const outs = conns.filter(({ c }) => c.kind === 'sequence' && c.from === id).map(({ c }) => c);
-    const labels = outs.map((c) => (typeof c.label === 'string' ? c.label.toLowerCase() : ''));
-    const unlabeled = outs.filter((c) => typeof c.label !== 'string' || c.label === '').length;
-    const approved = labels.some((l) => l.includes('approv')) || unlabeled === 1;
-    const rejected = labels.some((l) => l.includes('reject') || l.includes('declin') || l.includes('deny'));
-    const el = /** @type {Record<string, any>} */ (byId.get(id));
-    const needsTimeout = el.timeout !== undefined && el.timeout !== null;
-    const timedOut = labels.some((l) => l.includes('time'));
-    const missing = [];
-    if (!approved) missing.push('approved');
-    if (!rejected) missing.push('rejected');
-    if (needsTimeout && !timedOut) missing.push('timed out');
-    if (missing.length) {
-      report('W6', `approval "${id}" has no ${missing.join(', ')} branch${missing.length > 1 ? 'es' : ''}`,
-        { element: /** @type {number} */ (indexOf.get(id)) });
-    }
-  }
-
-  // -- W7: containers ----------------------------------------------------------------
-  elements.forEach((el, i) => {
-    if (!isObject(el) || el.in === undefined || !byId.has(el.in)) return;
-    if (!CONTAINER_KINDS.has(/** @type {string} */ (kind(el.in)))) {
-      report('W7', `"in": "${el.in}" is a ${kind(el.in) || 'non-container'}, not a container`, { element: i });
-      return;
-    }
-    const seen = new Set([el.id]);
-    let cur = el.in;
-    while (cur !== undefined && byId.has(cur)) {
-      if (seen.has(cur)) { report('W7', `the "in" chain of "${el.id}" loops back to "${cur}"`, { element: i }); return; }
-      seen.add(cur);
-      cur = /** @type {Record<string, any>} */ (byId.get(cur)).in;
-    }
-  });
-
-  // -- W8: guarded crossings ------------------------------------------------------------
-  /** Environment and trust-boundary containers around an element. @param {string} id */
-  const boundaryChain = (id) => {
-    const out = new Set();
-    const seen = new Set([id]);
-    let cur = /** @type {Record<string, any>} */ (byId.get(id)).in;
-    while (cur !== undefined && byId.has(cur) && !seen.has(cur)) {
-      seen.add(cur);
-      const k = kind(cur);
-      if (k === 'environment' || k === 'trust-boundary') out.add(cur);
-      cur = /** @type {Record<string, any>} */ (byId.get(cur)).in;
-    }
-    return out;
-  };
-  /** The side of an invoke target. @param {string} id */
-  const sideOf = (id) => {
-    const el = /** @type {Record<string, any>} */ (byId.get(id));
-    if (el.side !== undefined) return SIDES.includes(el.side) ? el.side : undefined;
-    if (kind(id) !== 'mcp-server') return undefined;
-    let best;
-    for (const t of byId.values()) {
-      if (t.server !== id || !SIDES.includes(t.side) || (kindOf.get(t.id) !== 'tool')) continue;
-      if (!best || /** @type {Record<string,number>} */ (SIDE_RANK)[t.side] > /** @type {Record<string,number>} */ (SIDE_RANK)[best]) best = t.side;
-    }
-    return best;
-  };
-  /** @type {Map<string, string[]>} */
-  const backward = new Map();
-  for (const { c } of conns) {
-    if (!FLOW_CONNECTORS.has(c.kind)) continue;
-    if (!backward.has(c.to)) backward.set(c.to, []);
-    /** @type {string[]} */ (backward.get(c.to)).push(c.from);
-  }
-  /** Is there a guardrail or approval at or upstream of `id` along flow connectors? @param {string} id */
-  const guarded = (id) => {
-    const seen = new Set();
-    const queue = [id];
-    while (queue.length) {
-      const n = /** @type {string} */ (queue.shift());
-      if (seen.has(n)) continue;
-      seen.add(n);
-      if (kind(n) === 'guardrail' || kind(n) === 'approval') return true;
-      queue.push(...(backward.get(n) || []));
-    }
-    return false;
-  };
-  for (const { c, index } of conns) {
-    if (c.kind !== 'invoke') continue;
-    const side = sideOf(c.to);
-    if (side !== 'write' && side !== 'irreversible') continue;
-    const a = boundaryChain(c.from);
-    const b = boundaryChain(c.to);
-    const crosses = [...a].some((x) => !b.has(x)) || [...b].some((x) => !a.has(x));
-    if (crosses && !guarded(c.from)) {
-      report('W8', `invoke of ${side} ${label(c.to)} crosses an environment or trust boundary with no guardrail or approval upstream of "${c.from}"`,
-        { connector: index });
-    }
-  }
-
-  // -- W9–W11 -----------------------------------------------------------------------------
-  for (const id of ids) {
-    const el = /** @type {Record<string, any>} */ (byId.get(id));
-    const at = { element: /** @type {number} */ (indexOf.get(id)) };
-    if (kind(id) === 'tool' && el.side === undefined) report('W9', `tool "${id}" does not state its side effects (side=read, write or irreversible)`, at);
-    if (kindIn(id, REASONING_KINDS)) {
-      const runsOn = conns.some(({ c }) => c.kind === 'runs-on' && c.from === id);
-      if (!runsOn && el.badge === undefined && el.model === undefined) {
-        report('W10', `${label(id)} reasons but has no runs-on connector, badge or model`, at);
-      }
-    }
-  }
-  for (const id of ids) {
-    const el = /** @type {Record<string, any>} */ (byId.get(id));
-    if (isObject(el.loop) && el.loop.until === undefined && el.loop.max === undefined) {
-      report('W11', `the loop on "${id}" has no stop condition (until) or maximum (max)`, { element: /** @type {number} */ (indexOf.get(id)) });
-    }
-  }
-
-  // -- W12: inferred source of an irreversible invoke ------------------------------------
-  for (const { c, index } of conns) {
-    if (c.kind !== 'invoke' || sideOf(c.to) !== 'irreversible') continue;
-    if (/** @type {Record<string, any>} */ (byId.get(c.from)).inferred === true) {
-      report('W12', `inferred element "${c.from}" invokes irreversible ${label(c.to)}`, { connector: index });
-    }
-  }
-
-  // -- W13: deterministic elements do not run on a model ---------------------------------
-  for (const id of ids) {
-    const el = /** @type {Record<string, any>} */ (byId.get(id));
-    if (!(kind(id) === 'hook' || el.deterministic === true)) continue;
-    if (conns.some(({ c }) => c.kind === 'runs-on' && c.from === id)) {
-      report('W13', `${label(id)} is deterministic (a hook or deterministic=true) but runs on a model`, { element: /** @type {number} */ (indexOf.get(id)) });
-    }
-  }
-
-  // -- W14: every tool says what provides it ----------------------------------------------
-  for (const id of ids) {
-    const el = /** @type {Record<string, any>} */ (byId.get(id));
-    if (kind(id) !== 'tool') continue;
-    const at = { element: /** @type {number} */ (indexOf.get(id)) };
-    if (el.server !== undefined) continue;
-    if (el.provider === 'builtin' || el.provider === 'custom') continue;
-    if (el.provider === 'api') {
-      if (typeof el.system !== 'string' || !byId.has(el.system)) report('W14', `tool "${id}" calls an API but does not name the system it calls (system=<id>)`, at);
-      continue;
-    }
-    if (el.provider === 'mcp') { report('W14', `tool "${id}" says provider=mcp but names no server (declare it with mcp <id> tools …)`, at); continue; }
-    report('W14', `tool "${id}" does not say what provides it: built into the harness (provider=builtin), an MCP server, an API (provider=api system=<id>) or your own code (provider=custom)`, at);
-  }
-
-  out.sort((x, y) => Number(x.f.rule.slice(1)) - Number(y.f.rule.slice(1))
-    || x.group - y.group || x.index - y.index || x.seq - y.seq);
-  return out.map((o) => o.f);
-}
-
-/**
- * True when any finding is an error (W1–W7).
- * @param {Finding[]} findings
- */
-function hasErrors(findings) {
-  return findings.some((f) => f.severity === 'error');
-}
-
-return { describeConnector: describeConnector, lint: lint, hasErrors: hasErrors };
-})();
-
 // ---- src/browser.js
 const __m0 = (function () {
 // Browser entry point: registers <amn-viewer> and exposes window.AMN.
 
 const AmnViewer = __m1.AmnViewer; const defineViewer = __m1.defineViewer;
-const parse = __m10.parse;
-const print = __m11.print;
-const toMermaid = __m12.toMermaid;
-const lint = __m13.lint;
+const parse = __m11.parse;
+const print = __m12.print;
+const toMermaid = __m13.toMermaid;
+const lint = __m6.lint;
 const render = __m2.render; const layout = __m2.layout; const viewFilter = __m2.viewFilter;
 
 /** Load AMN text, a JSON string or a model object. */

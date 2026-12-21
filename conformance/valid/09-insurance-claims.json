@@ -1,13 +1,8 @@
 {
-  "amn": "0.1",
+  "amn": "0.2",
   "meta": {
     "title": "Insurance claim processing agent"
   },
-  "views": [
-    {
-      "type": "flow"
-    }
-  ],
   "elements": [
     {
       "id": "large",
@@ -64,56 +59,62 @@
     },
     {
       "id": "pii",
-      "kind": "guardrail",
+      "kind": "gate",
       "label": "PII redaction",
       "in": "insurer",
-      "type": "pii"
+      "by": "code"
     },
     {
       "id": "orch",
-      "kind": "orchestrator",
+      "kind": "agent",
       "label": "Claims orchestrator",
       "in": "insurer",
+      "model": "large",
       "loop": {
         "max": 5
       }
     },
     {
       "id": "policy",
-      "kind": "knowledge-source",
+      "kind": "store",
       "label": "policy",
-      "in": "insurer"
+      "in": "insurer",
+      "type": "knowledge"
     },
     {
       "id": "history",
-      "kind": "memory",
+      "kind": "store",
       "label": "history",
       "in": "insurer",
       "scope": "project"
     },
     {
       "id": "reader",
-      "kind": "subagent",
+      "kind": "agent",
       "label": "Document reader",
-      "in": "insurer"
+      "in": "insurer",
+      "model": "vision"
     },
     {
       "id": "coverage",
-      "kind": "subagent",
+      "kind": "agent",
       "label": "Coverage check",
-      "in": "insurer"
+      "in": "insurer",
+      "model": "large"
     },
     {
       "id": "fraud",
-      "kind": "subagent",
+      "kind": "agent",
       "label": "Fraud screen",
-      "in": "insurer"
+      "in": "insurer",
+      "model": "large"
     },
     {
       "id": "extract",
       "kind": "model-call",
       "label": "Extract fields",
-      "in": "insurer"
+      "in": "insurer",
+      "model": "vision"
     },
     {
       "id": "pas",
@@ -123,21 +124,31 @@
       "owner": "insurer"
     },
     {
+      "id": "lookup",
+      "kind": "tool",
+      "label": "Policy lookup",
+      "in": "insurer",
+      "side": "read",
+      "provider": "api",
+      "system": "pas"
+    },
+    {
       "id": "classify",
       "kind": "model-call",
       "label": "Fraud classifier",
-      "in": "insurer"
+      "in": "insurer",
+      "model": "fraud_model"
     },
     {
       "id": "score",
-      "kind": "evaluator",
+      "kind": "model-call",
       "label": "Confidence + amount",
       "in": "insurer",
-      "threshold": 0.9
+      "model": "large"
     },
     {
       "id": "handler",
-      "kind": "approval",
+      "kind": "gate",
       "label": "Claims handler",
       "in": "insurer",
       "approver": "claims-handler",
@@ -151,8 +162,8 @@
     },
     {
       "id": "third-party",
-      "kind": "trust-boundary",
-      "level": "third-party"
+      "kind": "environment",
+      "trust": "third-party"
     },
     {
       "id": "psp",
@@ -196,11 +207,6 @@
   ],
   "connectors": [
     {
-      "from": "orch",
-      "to": "large",
-      "kind": "runs-on"
-    },
-    {
       "from": "policy",
       "to": "orch",
       "kind": "read"
@@ -209,36 +215,6 @@
       "from": "orch",
       "to": "history",
       "kind": "read-write"
-    },
-    {
-      "from": "reader",
-      "to": "vision",
-      "kind": "runs-on"
-    },
-    {
-      "from": "coverage",
-      "to": "large",
-      "kind": "runs-on"
-    },
-    {
-      "from": "fraud",
-      "to": "large",
-      "kind": "runs-on"
-    },
-    {
-      "from": "extract",
-      "to": "vision",
-      "kind": "runs-on"
-    },
-    {
-      "from": "classify",
-      "to": "fraud_model",
-      "kind": "runs-on"
-    },
-    {
-      "from": "score",
-      "to": "large",
-      "kind": "runs-on"
     },
     {
       "from": "app",
@@ -263,23 +239,17 @@
     {
       "from": "orch",
       "to": "reader",
-      "kind": "delegate",
-      "cardinality": 3,
-      "mode": "parallel"
+      "kind": "delegate"
     },
     {
       "from": "orch",
       "to": "coverage",
-      "kind": "delegate",
-      "cardinality": 3,
-      "mode": "parallel"
+      "kind": "delegate"
     },
     {
       "from": "orch",
       "to": "fraud",
-      "kind": "delegate",
-      "cardinality": 3,
-      "mode": "parallel"
+      "kind": "delegate"
     },
     {
       "from": "reader",
@@ -298,9 +268,8 @@
     },
     {
       "from": "coverage",
-      "to": "pas",
-      "kind": "message",
-      "label": "policy lookup"
+      "to": "lookup",
+      "kind": "invoke"
     },
     {
       "from": "reader",
@@ -319,14 +288,14 @@
     },
     {
       "from": "score",
+      "to": "route",
+      "kind": "sequence"
+    },
+    {
+      "from": "route",
       "to": "end-handoff",
       "kind": "sequence",
       "label": "fraud signal"
-    },
-    {
-      "from": "score",
-      "to": "route",
-      "kind": "sequence"
     },
     {
       "from": "route",

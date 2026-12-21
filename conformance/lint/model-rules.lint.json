@@ -1,0 +1,32 @@
+[
+  {
+    "rule": "model-stated",
+    "severity": "warning",
+    "element": "a"
+  },
+  {
+    "rule": "model-stated",
+    "severity": "warning",
+    "element": "j"
+  },
+  {
+    "rule": "model-stated",
+    "severity": "warning",
+    "element": "mc"
+  },
+  {
+    "rule": "deterministic-no-model",
+    "severity": "warning",
+    "element": "g"
+  },
+  {
+    "rule": "deterministic-no-model",
+    "severity": "warning",
+    "element": "x"
+  },
+  {
+    "rule": "loop-limit",
+    "severity": "warning",
+    "element": "a"
+  }
+]

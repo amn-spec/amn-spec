@@ -5,7 +5,6 @@ import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { parse } from './parse.js';
 import { render } from './render/index.js';
-import { VIEW_TYPES } from './render/kinds.js';
 
 class UsageError extends Error {}
 
@@ -157,14 +156,14 @@ function guarded(name, usage, fn) {
 
 export const commands = {
   render: {
-    usage: 'amn render <file> [-o out.svg] [--view flow] [--theme dark] [--no-tint]',
+    usage: 'amn render <file> [-o out.svg] [--run] [--theme dark] [--no-tint]',
     summary: 'Draw a model as an SVG diagram (auto layout)',
-    run: guarded('render', 'amn render <file> [-o out.svg] [--view flow] [--theme dark] [--no-tint]', async (args, io) => {
-      const { positional, opts } = parseArgs(args, ['view', 'theme', 'id-prefix']);
-      if (opts.view != null && !VIEW_TYPES.includes(opts.view)) throw new UsageError(`unknown view '${opts.view}' (one of ${VIEW_TYPES.join(', ')})`);
+    run: guarded('render', 'amn render <file> [-o out.svg] [--run] [--theme dark] [--no-tint]', async (args, io) => {
+      const { positional, opts } = parseArgs(args, ['theme', 'id-prefix']);
+      if (opts.view != null) throw new UsageError('--view was removed in AMN 0.2: there is one diagram (use --run for run mode)');
       if (opts.theme != null && opts.theme !== 'light' && opts.theme !== 'dark') throw new UsageError(`unknown theme '${opts.theme}'`);
       const model = readModel(positional[0]);
-      const svg = render(model, { view: opts.view, theme: opts.theme || 'light', tint: opts.tint !== false, idPrefix: opts['id-prefix'] });
+      const svg = render(model, { view: opts.run ? 'run' : undefined, theme: opts.theme || 'light', tint: opts.tint !== false, idPrefix: opts['id-prefix'] });
       write(svg + '\n', opts, io);
       return 0;
     }),

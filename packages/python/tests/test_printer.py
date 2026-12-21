@@ -7,28 +7,28 @@ from . import _support  # noqa: F401
 from amn import parse, print_text
 
 ROUND_TRIP_SAMPLES = {
-    "multi-declaration": 'amn flow "X"\n  models { model m "M" }\n'
-                         '  agent a, b "B" on m produces artifact:r loop max=2\n  start api -> a\n  a -> b -> end returned',
-    "boundary dedupe": "amn structure\n  boundary third-party { tool x side=write }\n"
-                       '  boundary third-party "Second" { tool y side=read }\n  boundary untrusted level=internal { }',
-    "labels": 'amn flow\n  start api\n  agent a; agent b\n  start -> a : "tricky # label; here"\n'
+    "multi-declaration": 'amn "X"\n  models { model m "M" }\n'
+                         '  agent a, b "B" on m writes artifact:r loop max=2\n  start api -> a\n  a -> b -> end returned',
+    "env trust dedupe": "amn\n  env third-party { tool x side=write }\n"
+                        '  env third-party "Second" { tool y side=read }\n  env untrusted trust=internal { }\n'
+                        '  env zone trust=untrusted { }',
+    "labels": 'amn\n  start api\n  agent a; agent b\n  start -> a : "tricky # label; here"\n'
               '  a -> b : with: colon, >= 3\n  a -> b : "  padded  "\n  b -> end failed : "quote \\" inside"',
-    "events": 'amn flow\n  agent a\n  start api\n  start human named "N" via "two words"\n  error at a\n'
-              '  error boom "Boom" at a\n  wait timer "Later"\n  wait human w2\n  start -> a -> end silent',
-    "read and write": 'amn structure\n  agent a\n  memory mem "Mem"\n  skill s\n  a ..> mem\n  mem ..> a\n'
-                      '  s ..> a\n  agent z readwrites memory:other scope=session writes artifact:out produces artifact:out2',
-    "fanout": "amn flow\n  start api\n  orchestrator o; subagent x; subagent y\n  start -> o\n"
-              "  o =>[2, parallel] x, y\n  o =>[*, async] x\n  o =>[async] y\n  x <= y\n  x --> y\n  x =>> y",
-    "nested containers": 'amn deployment\n  env vendor-hosted cloud "Cloud" vendor=acme {\n'
-                         '    models { model local "Local" hosting=local; router r strategy=cascade on local }\n'
-                         '    env sandbox box egress=none { agent a on r }\n    group g { }\n  }\n'
-                         '  window ctx budget=1000 { prompt p "P" version=2 }',
-    "profiles and steps": 'amn run\n  profile mcp "0.1"\n  mcp:resource h "H" extends=knowledge\n'
-                          '  agent a reads h\n  tool t side=read\n  step a ~> t "Called" durationMs=5 cost=0.25\n'
-                          '  step a "Thought" status=retried\n  step h ..> a',
-    "values": 'amn structure\n  agent a text="5" flag=true other="true" n=-3 f=1.5 e=1e-07 list=a,b '
+    "events": 'amn\n  agent a\n  start api\n  start human named "N" via "two words"\n'
+              '  hook h "H" at a event=pre-tool effect=block\n  gate g "G" by=code\n  start -> a -> g -> end silent',
+    "read and write": 'amn\n  agent a\n  store mem "Mem"\n  skill s\n  a ..> mem\n  mem ..> a\n'
+                      '  s ..> a\n  agent z readwrites store:other scope=session writes artifact:out',
+    "fanout": "amn\n  start api\n  agent o; agent x; agent y\n  start -> o\n"
+              "  o =>[2, async] x, y\n  o =>[*] x\n  o =>[async] y\n  x =>> y\n  x =>>[3] y",
+    "nested containers": 'amn\n  env vendor-hosted cloud "Cloud" vendor=acme {\n'
+                         '    models { model local "Local" hosting=local; model other }\n'
+                         '    env sandbox box egress=none { agent a on local, other }\n    env g { }\n  }',
+    "steps": 'amn run\n  store h "H"\n'
+             '  agent a reads h\n  tool t side=read\n  step a ~> t "Called" durationMs=5 cost=0.25\n'
+             '  step a "Thought" status=retried\n  step h ..> a',
+    "values": 'amn\n  agent a text="5" flag=true other="true" n=-3 f=1.5 e=1e-07 list=a,b '
               'esc="back\\\\slash" empty="" spaced="a b" multi="line1\nline2"',
-    "continuation": 'amn structure\n  models { model m }\n  agent a "A"\n    on m\n    reads prompt:p\n    loop until=done',
+    "continuation": 'amn\n  models { model m }\n  agent a "A"\n    on m\n    reads prompt:p\n    loop until=done',
 }
 
 
@@ -42,10 +42,10 @@ class RoundTrip(unittest.TestCase):
                 self.assertEqual(print_text(parse(printed)), printed)
 
     def test_output_shape(self):
-        text = print_text(parse('amn flow "T"\n  models { model m "M" }\n  start api\n'
+        text = print_text(parse('amn "T"\n  models { model m "M" }\n  start api\n'
                                 '  env sandbox box { agent a "A" on m }\n  start -> a -> end returned'))
         self.assertEqual(text, (
-            'amn flow "T"\n'
+            'amn "T"\n'
             '  models { model m "M" }\n'
             '  start api\n'
             '  env sandbox box {\n'
@@ -55,9 +55,9 @@ class RoundTrip(unittest.TestCase):
             '  a -> end returned\n'))
 
     def test_long_declarations_wrap_onto_continuation_lines(self):
-        text = print_text(parse('amn structure\n  agent support "Support agent with a long name" '
-                                'reads prompt:support-policy, fewshot:good-replies '
-                                'readwrites memory:customer-history loop max=5'))
+        text = print_text(parse('amn\n  agent support "Support agent with a long name" '
+                                'reads prompt:support-policy, prompt:good-replies '
+                                'readwrites store:customer-history loop max=5'))
         lines = text.splitlines()
         self.assertEqual(lines[1], '  agent support "Support agent with a long name"')
         self.assertEqual(lines[2], "    reads support-policy, good-replies")
@@ -68,40 +68,38 @@ class FromJson(unittest.TestCase):
 
     def test_spec_example(self):
         model = {
-            "amn": "0.1",
+            "amn": "0.2",
             "meta": {"title": "Code review system", "generatedBy": "human"},
             "elements": [
                 {"id": "start", "kind": "start", "trigger": "human", "channel": "chat"},
                 {"id": "cloud", "kind": "environment", "env": "vendor-hosted", "label": "Vendor platform"},
                 {"id": "box", "kind": "environment", "env": "sandbox", "in": "cloud", "isolation": "microVM"},
                 {"id": "big", "kind": "model", "label": "Large model", "hosting": "vendor-api"},
-                {"id": "lead", "kind": "orchestrator", "label": "Review lead", "in": "cloud"},
-                {"id": "sec", "kind": "subagent", "label": "Security check", "parent": "lead", "in": "box"},
+                {"id": "lead", "kind": "agent", "label": "Review lead", "in": "cloud", "model": "big"},
+                {"id": "sec", "kind": "agent", "label": "Security check", "in": "box", "model": ["big"]},
                 {"id": "skill", "kind": "skill", "label": "code-review"},
-                {"id": "ok", "kind": "approval", "approver": "developer"},
+                {"id": "ok", "kind": "gate", "approver": "developer"},
                 {"id": "end", "kind": "end", "outcome": "artifact"},
             ],
             "connectors": [
                 {"from": "start", "to": "lead", "kind": "sequence"},
-                {"from": "lead", "to": "sec", "kind": "delegate", "cardinality": 1},
+                {"from": "lead", "to": "sec", "kind": "delegate", "count": 1},
                 {"from": "skill", "to": "lead", "kind": "read"},
-                {"from": "lead", "to": "big", "kind": "runs-on"},
                 {"from": "lead", "to": "ok", "kind": "sequence"},
                 {"from": "ok", "to": "end", "kind": "sequence"},
             ],
-            "views": [{"type": "structure"}, {"type": "flow"}],
         }
         text = print_text(model)
         back = parse(text)
-        self.assertEqual(back["elements"], model["elements"])
-        # the late runs-on connector is kept (moved onto lead's declaration)
+        expected = [dict(e) for e in model["elements"]]
+        expected[5]["model"] = "big"  # a one-model list reads back as a string
+        self.assertEqual(back["elements"], expected)
         self.assertCountEqual([tuple(sorted(c.items())) for c in back["connectors"]],
                               [tuple(sorted(c.items())) for c in model["connectors"]])
         self.assertIn("# meta.generatedBy: human", text)
-        self.assertIn("# views: structure, flow", text)
 
     def test_unrepresentable_fields_are_noted(self):
-        model = {"amn": "0.1", "views": [{"type": "flow"}],
+        model = {"amn": "0.2",
                  "elements": [{"id": "a", "kind": "agent", "tags": ["x"]},
                               {"id": "b", "kind": "agent"}],
                  "connectors": [{"from": "a", "to": "b", "kind": "sequence", "id": "c1", "inferred": True}]}
@@ -111,14 +109,14 @@ class FromJson(unittest.TestCase):
         self.assertEqual(parse(text)["connectors"], [{"from": "a", "to": "b", "kind": "sequence"}])
 
     def test_unknown_kind_is_skipped_with_a_note(self):
-        model = {"amn": "0.1", "elements": [{"id": "w", "kind": "wizard"}], "connectors": []}
+        model = {"amn": "0.2", "elements": [{"id": "w", "kind": "wizard"}], "connectors": []}
         text = print_text(model)
         self.assertIn("# skipped element 'w'", text)
         self.assertEqual(parse(text)["elements"], [])
 
     def test_explicit_in_when_container_is_closed(self):
-        model = {"amn": "0.1", "views": [{"type": "structure"}],
-                 "elements": [{"id": "g", "kind": "group"}, {"id": "x", "kind": "agent"},
+        model = {"amn": "0.2",
+                 "elements": [{"id": "g", "kind": "environment"}, {"id": "x", "kind": "agent"},
                               {"id": "y", "kind": "agent", "in": "g"}],
                  "connectors": []}
         self.assertEqual(parse(print_text(model))["elements"], model["elements"])

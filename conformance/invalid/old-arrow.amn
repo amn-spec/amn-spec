@@ -1,0 +1,4 @@
+amn
+  agent a "A"
+  agent b "B"
+  a --> b

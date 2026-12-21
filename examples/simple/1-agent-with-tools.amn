@@ -1,4 +1,4 @@
-amn flow "An agent with two tools"
+amn "An agent with two tools"
   models { model main "General model" }
   start human "User asks" via chat
   agent helper "Helper agent" on main

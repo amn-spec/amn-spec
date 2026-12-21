@@ -111,11 +111,11 @@ footer{border-top:1px solid var(--line)}
     <p class="lead">The symbols of Agent Modelling Notation, drawn as one consistent outline set. The outline says which family a thing belongs to, the glyph says which kind it is, and colour is optional, so every diagram survives greyscale printing and a whiteboard marker.</p>
     <div class="facts">
       <div><b>{{COUNT}}</b><span>SVG icons</span></div>
-      <div><b>8</b><span>shape families</span></div>
-      <div><b>9</b><span>connector types</span></div>
+      <div><b>7</b><span>shape families</span></div>
+      <div><b>5</b><span>connectors</span></div>
       <div><b>2</b><span>worked examples</span></div>
     </div>
-    <p class="note">Draft for AMN v0.1. Symbols follow the v0 spec as of 20 Dec 2026.</p>
+    <p class="note">Draft for AMN v0.2: 17 element kinds, one diagram, a key on every diagram.</p>
   </div>
   <figure>{{ANATOMY}}</figure>
 </header>
@@ -126,7 +126,7 @@ footer{border-top:1px solid var(--line)}
 <main>
 <section class="band" id="families"><div class="wrap">
   <h2>Shape says family</h2>
-  <p>Eight outlines carry the whole notation. A reader can tell an actor from a capability from a piece of context before reading a single label.</p>
+  <p>Seven outlines carry the whole notation. A reader can tell an actor from a capability from a piece of context before reading a single label.</p>
   <div class="strip">{{FAMSTRIP}}</div>
 </div></section>
 
@@ -143,15 +143,15 @@ footer{border-top:1px solid var(--line)}
 
 <section class="band" id="events" style="padding-top:0"><div class="wrap">
   <div class="fam" style="margin-top:0;border:0">
-  <h2>Events: how a run starts, waits and ends</h2>
-  <p>Borrowed from BPMN. The border says when the event happens and the marker inside says how. A flow may have several start events when the same agent can be reached several ways.</p>
+  <h2>Events: how a run starts and ends</h2>
+  <p>Borrowed from BPMN. A thin border starts the run, a thick one ends it, and the marker inside says who or what. A flow may have several start events when the same agent can be reached several ways.</p>
   </div>
   <div class="evs">{{EVENTS}}</div>
 </div></section>
 
 <section class="band" id="connectors" style="padding-top:0"><div class="wrap">
   <h2>Connectors</h2>
-  <p>Line style carries the kind of relationship, the head carries direction. Any connector crossing a trust boundary or environment edge gets a small gate mark where it crosses.</p>
+  <p>Line style carries the kind of relationship, the head carries direction. A call that writes into another environment with no gate or blocking hook before it gets a small gate mark where it crosses: that is the line to look at.</p>
   <div class="scroll"><table class="stack">
     <thead><tr><th>Line</th><th>Connector</th><th>From → to</th><th>Meaning</th><th>Text token</th></tr></thead>
     <tbody>{{CONNECTORS}}</tbody>
@@ -167,7 +167,7 @@ footer{border-top:1px solid var(--line)}
         <li><b>Grid.</b> 48 units, 4-unit padding. Family outlines fill the 40-unit live area so every icon reads the same size.</li>
         <li><b>Stroke.</b> Outlines 2 units, glyphs 1.75, round caps and joins. End events use a 4.2-unit border so they read as final from across a room.</li>
         <li><b>Glyph box.</b> Glyphs live in a 16-unit box at the optical centre of the outline, nudged down inside cylinders and left inside folded documents.</li>
-        <li><b>Line styles mean something.</b> Dashed outline = spawned subagent; double outline = orchestrator; dash-dot = trust boundary; plain dashes = group. Don't use dashes for decoration.</li>
+        <li><b>Line styles mean something.</b> Dashed outline = an agent something delegates to; dash-dot container = someone else's system. Don't use dashes for decoration.</li>
         <li><b>Colour is optional.</b> Stroke-only, in <code>currentColor</code>, so icons follow light and dark themes. Family tints below are an emphasis layer for slides and docs.</li>
         <li><b>Diagram sizes.</b> Actor 156×56, capability 150×46, context 128×54, gateways 54, events 38, model slab 210×40. Labels 13 px semibold, sub-labels 11.5 px.</li>
       </ul>
@@ -181,27 +181,27 @@ footer{border-top:1px solid var(--line)}
 
 <section class="band ex" id="code-review"><div class="wrap">
   <h2>Example: code review agent</h2>
-  <p>A pull-request review agent running in an ephemeral CI sandbox. It combines the flow view with the deployment view: environment, trust boundary and the model band.</p>
+  <p>A pull-request review agent running in an ephemeral CI sandbox: the flow, where it runs, whose systems it calls and which models it uses, in one diagram.</p>
   <figure>
     <div class="fig">{{CR}}</div>
-    <figcaption>Flow and deployment view. Model badges (Large, Fast, Judge) are shorthand for the runs-on lines drawn to the model band; the "×3" marks one line standing for all three reviewers.</figcaption>
+    <figcaption>Drawn by the reference renderer. Model badges (Large, Fast, Judge) say which model each element uses; the band below lists the models. The key lists only the symbols this diagram uses.</figcaption>
   </figure>
   <div class="exg">
     <div><h3 style="margin-bottom:14px">How to read it</h3>{{CR_STEPS}}</div>
-    <div class="code"><h3 style="margin-bottom:14px">Text form</h3><button type="button" class="cp" data-pre="cr-src">Copy</button><pre id="cr-src">{{CR_SYNTAX}}</pre><p class="note">Illustrative: the text syntax is sketched in the spec and its parser is planned for v0.2.</p></div>
+    <div class="code"><h3 style="margin-bottom:14px">Text form</h3><button type="button" class="cp" data-pre="cr-src">Copy</button><pre id="cr-src">{{CR_SYNTAX}}</pre><p class="note">This is conformance fixture valid/08-code-review.amn; <code>amn render</code> draws the diagram above from it.</p></div>
   </div>
 </div></section>
 
 <section class="band" id="claims"><div class="wrap">
   <h2>Example: insurance claim processing agent</h2>
-  <p>A claims agent run by an insurer on its own infrastructure. It shows three invocation types, a human approval with a timeout, a third-party irreversible tool, and a model whose weights run inside the environment.</p>
+  <p>A claims agent run by an insurer on its own infrastructure. It shows three invocation types, a gate where a person approves with a timeout, an irreversible tool in someone else's system, and a model that runs inside the environment.</p>
   <figure>
     <div class="fig">{{IC}}</div>
-    <figcaption>Flow and deployment view. The fraud model slab sits inside the self-hosted environment, which means its weights run there. The large and vision models sit in the band outside every environment, which means they are called as vendor APIs. This is a sample process, not any real insurer's.</figcaption>
+    <figcaption>Drawn by the reference renderer. The fraud model slab sits inside the self-hosted environment, which means its weights run there. The large and vision models sit in the band outside every environment, which means they are called as vendor APIs. This is a sample process, not any real insurer's.</figcaption>
   </figure>
   <div class="exg">
     <div><h3 style="margin-bottom:14px">How to read it</h3>{{IC_STEPS}}</div>
-    <div class="code"><h3 style="margin-bottom:14px">Text form</h3><button type="button" class="cp" data-pre="ic-src">Copy</button><pre id="ic-src">{{IC_SYNTAX}}</pre><p class="note">Illustrative: the text syntax is sketched in the spec and its parser is planned for v0.2.</p></div>
+    <div class="code"><h3 style="margin-bottom:14px">Text form</h3><button type="button" class="cp" data-pre="ic-src">Copy</button><pre id="ic-src">{{IC_SYNTAX}}</pre><p class="note">This is conformance fixture valid/09-insurance-claims.amn; <code>amn render</code> draws the diagram above from it.</p></div>
   </div>
 </div></section>
 

@@ -1,0 +1,17 @@
+[
+  {
+    "rule": "tool-side-effect",
+    "severity": "warning",
+    "element": "v"
+  },
+  {
+    "rule": "tool-provider",
+    "severity": "warning",
+    "element": "t"
+  },
+  {
+    "rule": "tool-provider",
+    "severity": "warning",
+    "element": "u"
+  }
+]

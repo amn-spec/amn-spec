@@ -1,13 +1,8 @@
 {
-  "amn": "0.1",
+  "amn": "0.2",
   "meta": {
     "title": "Single agent with tools"
   },
-  "views": [
-    {
-      "type": "flow"
-    }
-  ],
   "elements": [
     {
       "id": "main",
@@ -32,6 +27,7 @@
       "kind": "agent",
       "label": "Coding agent",
       "in": "laptop",
+      "model": "main",
       "loop": {
         "until": "done",
         "max": 50
@@ -39,15 +35,17 @@
     },
     {
       "id": "shell",
-      "kind": "code-execution",
+      "kind": "tool",
       "label": "Shell",
       "in": "laptop",
-      "side": "write"
+      "side": "write",
+      "provider": "builtin"
     },
     {
       "id": "docs",
       "kind": "mcp-server",
-      "label": "Docs search"
+      "label": "Docs search",
+      "transport": "stdio"
     },
     {
       "id": "docs.search",
@@ -63,11 +61,6 @@
     }
   ],
   "connectors": [
-    {
-      "from": "coder",
-      "to": "main",
-      "kind": "runs-on"
-    },
     {
       "from": "start",
       "to": "coder",

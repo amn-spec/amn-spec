@@ -1,6 +1,6 @@
 # AMN shapes for Lucid
 
-All 51 AMN symbols as SVG files ready to import into a custom shape library in Lucidchart or Lucidspark.
+All 42 AMN symbols as SVG files ready to import into a custom shape library in Lucidchart or Lucidspark.
 
 ## Import
 
@@ -12,10 +12,10 @@ Lucid's menus move from time to time; if the steps differ, search Lucid's help f
 
 ## What's inside
 
-- `svg/AMN <element>.svg`: one shape per element, event marker, environment, boundary and model, on a 48-unit grid drawn at 96 px, outline only in near-black (`#1f1f1f`), with no fonts or embedded metadata.
+- `svg/AMN <element>.svg`: one shape per element, event marker, environment and model, on a 48-unit grid drawn at 96 px, outline only in near-black (`#1f1f1f`), with no fonts or embedded metadata.
 - `amn-lucid-shapes.zip`: the same files in one archive for a single upload.
 
-Imported SVGs are pictures in Lucid: you can resize and recolour them, and add text next to or on top of them, but their outline is fixed. Connectors are drawn with Lucid's own lines; use the line styles from the [connector legend](../../docs/assets/connectors-light.svg) (solid filled arrow for sequence, dotted for read and write, long dash with no head for runs on, and so on).
+Imported SVGs are pictures in Lucid: you can resize and recolour them, and add text next to or on top of them, but their outline is fixed. Connectors are drawn with Lucid's own lines; use the line styles from the [connector legend](../../docs/assets/connectors-light.svg) (solid filled arrow for sequence, dotted for read and write, and so on).
 
 ## Regenerate
 

@@ -9,23 +9,19 @@ import { displayLabel } from './render/layout.js';
 
 // ---------------------------------------------------------------- pure helpers (exported for tests)
 
-const VIEW_NAMES = { flow: 'Flow', structure: 'Structure', deployment: 'Deployment', run: 'Run', context: 'Context' };
-const REASONING = new Set(['agent', 'orchestrator', 'subagent', 'evaluator', 'model-call']);
+const VIEW_NAMES = { diagram: 'Diagram', run: 'Run' };
 
-/** Views that make sense for this model, in display order. */
+/** Modes that make sense for this model: the diagram, plus run when it has steps. */
 export function availableViews(model) {
-  const out = ['flow', 'structure', 'deployment'];
-  const els = (model && Array.isArray(model.elements)) ? model.elements : [];
+  const out = ['diagram'];
   if (model && model.run && Array.isArray(model.run.steps) && model.run.steps.length) out.push('run');
-  if (els.some((e) => e && REASONING.has(coreKind(e)))) out.push('context');
   return out;
 }
 
-/** The view to open first. */
+/** The mode to open first: run when the header says `amn run`, else the diagram. */
 export function defaultView(model) {
   const avail = availableViews(model);
-  const first = model && Array.isArray(model.views) && model.views[0] && model.views[0].type;
-  return avail.includes(first) ? first : 'flow';
+  return model && model.mode === 'run' && avail.includes('run') ? 'run' : 'diagram';
 }
 
 /** Low-value run steps: skipped or retried steps, and reads. */
@@ -232,7 +228,7 @@ export class AmnViewer extends Base {
 <div class="root" part="root">
   <div class="bar">
     <div class="title" part="title"></div>
-    <div class="tabs" role="tablist" aria-label="Diagram view"></div>
+    <div class="tabs" role="tablist" aria-label="Diagram mode"></div>
     <div class="tools">
       <button type="button" data-act="zoom-out" title="Zoom out" aria-label="Zoom out">−</button>
       <button type="button" data-act="zoom-in" title="Zoom in" aria-label="Zoom in">+</button>
@@ -324,7 +320,7 @@ export class AmnViewer extends Base {
     try {
       svg = render(m, { view, theme: dark ? 'dark' : 'light', idPrefix: this._id });
     } catch (e) {
-      E.canvas.innerHTML = `<div class="msg error">Could not draw this view: ${escHtml(e.message || e)}</div>`;
+      E.canvas.innerHTML = `<div class="msg error">Could not draw this diagram: ${escHtml(e.message || e)}</div>`;
       return;
     }
     this._svg = svg;

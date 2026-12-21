@@ -52,11 +52,11 @@ test('defines <amn-viewer> once', () => {
   assert.equal(viewer.defineViewer(), false);
 });
 
-test('offers only the views that make sense', () => {
-  assert.deepEqual(viewer.availableViews(fixture('11')), ['flow', 'structure', 'deployment', 'run', 'context']);
-  assert.deepEqual(viewer.availableViews({ elements: [{ id: 's', kind: 'start' }], connectors: [] }), ['flow', 'structure', 'deployment']);
+test('offers run mode only when there are run steps', () => {
+  assert.deepEqual(viewer.availableViews(fixture('11')), ['diagram', 'run']);
+  assert.deepEqual(viewer.availableViews({ elements: [{ id: 's', kind: 'start' }], connectors: [] }), ['diagram']);
   assert.equal(viewer.defaultView(fixture('11')), 'run');
-  assert.equal(viewer.defaultView(fixture('01')), 'structure');
+  assert.equal(viewer.defaultView(fixture('01')), 'diagram');
 });
 
 test('low-value steps are retries, skips and reads', () => {
@@ -83,8 +83,8 @@ test('detail panels list fields and connectors', () => {
 });
 
 test('loadText reads JSON and AMN text', () => {
-  assert.equal(viewer.loadText('{"amn":"0.1","elements":[],"connectors":[]}').amn, '0.1');
-  assert.ok(viewer.loadText('amn flow "x"\n  agent a\n').elements.length);
+  assert.equal(viewer.loadText('{"amn":"0.2","elements":[],"connectors":[]}').amn, '0.2');
+  assert.ok(viewer.loadText('amn "x"\n  agent a\n').elements.length);
 });
 
 test('the element renders the model, details, and the run panel', () => {
@@ -97,7 +97,7 @@ test('the element renders the model, details, and the run panel', () => {
   assert.match(canvas.innerHTML, /^<svg /);
   assert.match(canvas.innerHTML, /data-view="run"/);
   const tabs = sr.querySelector('.tabs').innerHTML;
-  assert.match(tabs, /data-view="context"/);
+  assert.match(tabs, /data-view="diagram"/);
   const side = sr.querySelector('.side');
   assert.match(side.innerHTML, /Searched the knowledge base/);
   el._goStep(2);
@@ -105,9 +105,9 @@ test('the element renders the model, details, and the run panel', () => {
   el._select({ type: 'el', id: 'helper' });
   assert.match(side.innerHTML, /Helper agent/);
   assert.match(side.innerHTML, /Incoming/);
-  el._view = 'structure';
+  el._view = 'diagram';
   el._update(true);
-  assert.match(canvas.innerHTML, /data-view="structure"/);
+  assert.match(canvas.innerHTML, /data-view="diagram"/);
   el._theme = 'dark';
   el._update(false);
   assert.match(canvas.innerHTML, /amn-dark/);

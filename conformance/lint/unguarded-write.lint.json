@@ -1,0 +1,7 @@
+[
+  {
+    "rule": "unguarded-write",
+    "severity": "warning",
+    "connector": 7
+  }
+]

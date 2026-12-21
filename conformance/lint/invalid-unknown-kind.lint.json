@@ -1,0 +1,31 @@
+[
+  {
+    "rule": "invalid",
+    "severity": "error",
+    "element": "a"
+  },
+  {
+    "rule": "invalid",
+    "severity": "error",
+    "element": "p"
+  },
+  {
+    "rule": "invalid",
+    "severity": "error",
+    "connector": 0
+  },
+  {
+    "rule": "invalid",
+    "severity": "error",
+    "connector": 1
+  },
+  {
+    "rule": "flow-complete",
+    "severity": "warning"
+  },
+  {
+    "rule": "model-stated",
+    "severity": "warning",
+    "element": "a"
+  }
+]

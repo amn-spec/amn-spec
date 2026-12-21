@@ -10,7 +10,7 @@ export function pages(ctx) {
   const cards = examples.map((ex) => `<article class="ex-card" data-tags="${esc(ex.tags.join(' '))}">
   <a class="thumb" href="/examples/${esc(ex.slug)}" aria-label="${esc(ex.title)}"><img src="/examples/${esc(ex.slug)}.svg" alt="" loading="lazy"></a>
   <div class="body">
-    <span class="tag">${esc(ex.groupLabel)} · ${esc(ex.view)} view</span>
+    <span class="tag">${esc(ex.groupLabel)}${ex.view === 'run' ? ' · run' : ''}</span>
     <h3><a href="/examples/${esc(ex.slug)}">${esc(ex.title)}</a></h3>
     ${ex.blurb ? `<p style="margin:0;font-size:.93rem">${esc(ex.blurb)}</p>` : ''}
     <div class="meta">${esc(ex.stats)}</div>
@@ -20,7 +20,7 @@ export function pages(ctx) {
 
   const index = {
     file: 'examples/index.html', urlPath: '/examples/', title: 'Examples',
-    description: 'AMN example diagrams: single agents, subagents, approvals, A2A, sandboxes, deployment views and full systems.',
+    description: 'AMN example diagrams: single agents, delegation, approval gates, A2A, sandboxes, hooks and full systems.',
     body: `
 <section class="wrap hero" style="padding-bottom:4px">
   <span class="eyebrow">Gallery</span>

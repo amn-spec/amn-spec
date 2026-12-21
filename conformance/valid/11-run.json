@@ -1,0 +1,138 @@
+{
+  "amn": "0.2",
+  "meta": {
+    "title": "Answering one question"
+  },
+  "mode": "run",
+  "elements": [
+    {
+      "id": "main",
+      "kind": "model",
+      "label": "General model"
+    },
+    {
+      "id": "small",
+      "kind": "model",
+      "label": "Small model"
+    },
+    {
+      "id": "start",
+      "kind": "start",
+      "label": "User asks",
+      "trigger": "human",
+      "channel": "chat"
+    },
+    {
+      "id": "handbook",
+      "kind": "store",
+      "label": "Team handbook"
+    },
+    {
+      "id": "kb",
+      "kind": "mcp-server",
+      "label": "Knowledge server"
+    },
+    {
+      "id": "kb.search",
+      "kind": "tool",
+      "label": "search",
+      "side": "read",
+      "server": "kb"
+    },
+    {
+      "id": "sys",
+      "kind": "prompt",
+      "label": "System prompt",
+      "version": 4
+    },
+    {
+      "id": "helper",
+      "kind": "agent",
+      "label": "Helper agent",
+      "model": [
+        "main",
+        "small"
+      ],
+      "loop": {
+        "max": 10
+      }
+    },
+    {
+      "id": "answer",
+      "kind": "artifact",
+      "label": "answer"
+    },
+    {
+      "id": "end-returned",
+      "kind": "end",
+      "outcome": "returned"
+    }
+  ],
+  "connectors": [
+    {
+      "from": "handbook",
+      "to": "helper",
+      "kind": "read"
+    },
+    {
+      "from": "sys",
+      "to": "helper",
+      "kind": "read"
+    },
+    {
+      "from": "helper",
+      "to": "answer",
+      "kind": "write"
+    },
+    {
+      "from": "start",
+      "to": "helper",
+      "kind": "sequence"
+    },
+    {
+      "from": "helper",
+      "to": "kb.search",
+      "kind": "invoke"
+    },
+    {
+      "from": "helper",
+      "to": "end-returned",
+      "kind": "sequence"
+    }
+  ],
+  "run": {
+    "steps": [
+      {
+        "n": 1,
+        "from": "start",
+        "to": "helper",
+        "kind": "sequence",
+        "summary": "Question received"
+      },
+      {
+        "n": 2,
+        "from": "helper",
+        "to": "kb.search",
+        "kind": "invoke",
+        "summary": "Searched the knowledge base",
+        "durationMs": 640,
+        "tokens": 1200
+      },
+      {
+        "n": 3,
+        "from": "helper",
+        "summary": "Drafted the answer",
+        "durationMs": 2100,
+        "tokens": 3400,
+        "status": "ok"
+      },
+      {
+        "n": 4,
+        "from": "helper",
+        "to": "end-returned",
+        "kind": "sequence",
+        "summary": "Answer sent"
+      }
+    ]
+  }
+}

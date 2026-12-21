@@ -1,23 +1,86 @@
 {
-  "amn": "0.1",
-  "meta": { "title": "Evaluator-optimizer loop" },
-  "views": [ { "type": "flow" } ],
+  "amn": "0.2",
+  "meta": {
+    "title": "Evaluator-optimizer loop"
+  },
   "elements": [
-    { "id": "main", "kind": "model", "label": "General model" },
-    { "id": "judge", "kind": "model", "label": "Judge model" },
-    { "id": "start", "kind": "start", "label": "Spawned by planner", "trigger": "parent" },
-    { "id": "writer", "kind": "agent", "label": "Writer" },
-    { "id": "accepted-drafts", "kind": "few-shot", "label": "accepted-drafts" },
-    { "id": "score", "kind": "evaluator", "label": "Quality score", "criteria": "rubric", "threshold": 0.8 },
-    { "id": "end-returned", "kind": "end", "outcome": "returned" }
+    {
+      "id": "main",
+      "kind": "model",
+      "label": "General model"
+    },
+    {
+      "id": "judge",
+      "kind": "model",
+      "label": "Judge model"
+    },
+    {
+      "id": "start",
+      "kind": "start",
+      "label": "Spawned by planner",
+      "trigger": "parent"
+    },
+    {
+      "id": "writer",
+      "kind": "agent",
+      "label": "Writer",
+      "model": "main"
+    },
+    {
+      "id": "accepted-drafts",
+      "kind": "prompt",
+      "label": "accepted-drafts"
+    },
+    {
+      "id": "score",
+      "kind": "model-call",
+      "label": "Quality score",
+      "model": "judge",
+      "purpose": "rubric"
+    },
+    {
+      "id": "good",
+      "kind": "decision",
+      "label": "Score at least 0.8?"
+    },
+    {
+      "id": "end-returned",
+      "kind": "end",
+      "outcome": "returned"
+    }
   ],
   "connectors": [
-    { "from": "writer", "to": "main", "kind": "runs-on" },
-    { "from": "accepted-drafts", "to": "writer", "kind": "read" },
-    { "from": "score", "to": "judge", "kind": "runs-on" },
-    { "from": "start", "to": "writer", "kind": "sequence" },
-    { "from": "writer", "to": "score", "kind": "sequence" },
-    { "from": "score", "to": "writer", "kind": "sequence", "label": "below threshold, max=3" },
-    { "from": "score", "to": "end-returned", "kind": "sequence", "label": "pass" }
+    {
+      "from": "accepted-drafts",
+      "to": "writer",
+      "kind": "read"
+    },
+    {
+      "from": "start",
+      "to": "writer",
+      "kind": "sequence"
+    },
+    {
+      "from": "writer",
+      "to": "score",
+      "kind": "sequence"
+    },
+    {
+      "from": "score",
+      "to": "good",
+      "kind": "sequence"
+    },
+    {
+      "from": "good",
+      "to": "writer",
+      "kind": "sequence",
+      "label": "no, max=3"
+    },
+    {
+      "from": "good",
+      "to": "end-returned",
+      "kind": "sequence",
+      "label": "yes"
+    }
   ]
 }

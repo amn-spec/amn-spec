@@ -58,6 +58,8 @@ def main(argv=None):
         p = OUT / rel
         if not p.exists() or p.read_text(encoding="utf-8") != text:
             stale.append(p)
+    extra = [p for p in sorted((OUT / "svg").glob("*.svg")) if f"svg/{p.name}" not in files]
+    stale += extra
     zpath = OUT / "amn-lucid-shapes.zip"
     if not zpath.exists() or zpath.read_bytes() != zipped:
         stale.append(zpath)
@@ -66,6 +68,8 @@ def main(argv=None):
             print(f"out of date: {p.relative_to(ROOT)}")
         print("lucid library is up to date" if not stale else "run tools/libraries/build_lucid.py")
         return 1 if stale else 0
+    for p in extra:
+        p.unlink()
     for rel, text in files.items():
         (OUT / rel).parent.mkdir(parents=True, exist_ok=True)
         (OUT / rel).write_text(text, encoding="utf-8")

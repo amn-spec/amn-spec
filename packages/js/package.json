@@ -1,6 +1,6 @@
 {
   "name": "amn-notation",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Reference JavaScript implementation of AMN (Agent Modelling Notation): text-syntax parser, printer, linter, auto-layout SVG renderer and web viewer.",
   "type": "module",
   "license": "MIT",

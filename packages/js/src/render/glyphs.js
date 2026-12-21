@@ -64,6 +64,9 @@ export const GLYPHS = {
   layers: '<path d="M-7.5 -2L0 -6L7.5 -2L0 2ZM-7.5 2L0 6L7.5 2"/>',
   branch: '<path d="M-7.5 0H-2.5M-2.5 0L4 -5.5M-2.5 0H4.5M-2.5 0L4 5.5"/><circle cx="6" cy="-5.5" r="1.6"/><circle cx="6.5" cy="0" r="1.6"/><circle cx="6" cy="5.5" r="1.6"/>',
   bolt: '<path d="M2 -8L-4.5 1H0L-2 8L4.5 -1H0Z"/>',
+  bookmark: '<path d="M-5 -8H5V8L0 3.8L-5 8Z"/>',
+  pointer: '<path d="M-2 4H-7A1 1 0 0 1 -8 3V-6A1 1 0 0 1 -7 -7H7A1 1 0 0 1 8 -6V-1"/>' +
+    '<path d="M0.5 -2.5L8 4L4.6 4.6L6.4 8L4.8 8.8L3 5.4L0.5 7.5Z"/>',
   hook: '<circle cx="2.5" cy="-6" r="2"/><path d="M2.5 -4V2.5A4.5 4.5 0 0 1 -6.5 2.5V-1.5M-6.5 -1.5L-4 1"/>',
   none: '',
 };
@@ -79,15 +82,13 @@ export function glyph(name, cx, cy, size = 16, sw = 1.75) {
 
 // ---------- glyph choice per kind ----------
 export const KIND_GLYPH = {
-  agent: 'spark', orchestrator: 'hub', subagent: 'spark', human: 'person', 'external-system': 'gear',
-  tool: 'wrench', 'mcp-server': 'plug', skill: 'book', 'code-execution': 'terminal', retrieval: 'magnifier',
-  'model-call': 'chip', 'system-prompt': 'slash', 'few-shot': 'list', memory: 'clock', 'knowledge-source': 'book',
-  artifact: 'lines', 'context-window': 'frame', decision: 'none', parallel: 'plus', guardrail: 'shield',
-  approval: 'person', evaluator: 'check', 'trust-boundary': 'lock', group: 'none', model: 'layers',
-  'model-router': 'branch', hook: 'hook',
+  agent: 'spark', human: 'person', 'external-system': 'gear',
+  tool: 'wrench', 'mcp-server': 'plug', 'model-call': 'chip',
+  prompt: 'slash', skill: 'book', store: 'none', artifact: 'lines',
+  decision: 'none', gate: 'person', model: 'layers', hook: 'hook',
 };
 export const START_GLYPH = { human: 'person', a2a: 'a2a', mcp: 'plug', parent: 'spawn', spawn: 'spawn', schedule: 'clock',
-  event: 'envelope', webhook: 'envelope', api: 'braces', timer: 'clock' };
+  event: 'envelope', webhook: 'envelope', api: 'braces' };
 export const END_GLYPH = { returned: 'back', result: 'back', artifact: 'page', handoff: 'dbl', escalated: 'person',
   failed: 'cross', silent: 'none' };
 export const ENV_GLYPH = { 'developer-machine': 'laptop', sandbox: 'sandbox', 'vendor-hosted': 'cloud',

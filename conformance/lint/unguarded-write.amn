@@ -1,0 +1,19 @@
+amn
+  models { model m "M" }
+  start api "Call"
+  env sandbox box "Sandbox" {
+    agent a "Agent" on m
+    agent b "Guarded agent" on m
+    agent c "Hooked agent" on m
+    hook stop "Block payments" at c event=pre-tool effect=block
+  }
+  env third-party {
+    tool pay "Pay" side=irreversible provider=custom
+  }
+  start -> a -> gate ok "Approve" -> b
+  ok -> end failed : rejected
+  b -> end returned
+  start -> c -> end returned
+  a ~> pay
+  b ~> pay
+  c ~> pay

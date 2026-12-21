@@ -1,0 +1,11 @@
+amn "Model and loop warnings"
+  models { model m "Model" }
+  start human "Ask" via chat
+  agent a "Agent" loop
+  hook h "Audit log" at a event=post-tool effect=log
+  gate g "Regex filter" by=code on m
+  gate j "Judge" by=model
+  modelcall mc "Summarise"
+  tool x "Script" side=read provider=custom deterministic=true on m
+  start -> a -> g -> j -> mc -> end returned
+  a ~> x

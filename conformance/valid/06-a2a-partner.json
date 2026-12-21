@@ -1,13 +1,8 @@
 {
-  "amn": "0.1",
+  "amn": "0.2",
   "meta": {
     "title": "Agent called by another organisation over A2A"
   },
-  "views": [
-    {
-      "type": "flow"
-    }
-  ],
   "elements": [
     {
       "id": "main",
@@ -30,16 +25,18 @@
     },
     {
       "id": "check",
-      "kind": "guardrail",
+      "kind": "gate",
       "label": "Injection and policy check",
       "in": "svc",
-      "type": "injection"
+      "by": "model",
+      "model": "main"
     },
     {
       "id": "booker",
       "kind": "agent",
       "label": "Booking agent",
-      "in": "svc"
+      "in": "svc",
+      "model": "main"
     },
     {
       "id": "book",
@@ -56,11 +53,6 @@
     }
   ],
   "connectors": [
-    {
-      "from": "booker",
-      "to": "main",
-      "kind": "runs-on"
-    },
     {
       "from": "start",
       "to": "check",

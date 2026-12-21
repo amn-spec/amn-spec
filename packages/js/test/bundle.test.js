@@ -30,7 +30,7 @@ test('dist/amn.js is a classic script that exposes window.AMN', () => {
   for (const k of ['parse', 'print', 'lint', 'render', 'layout', 'load']) assert.equal(typeof AMN[k], 'function', k);
   assert.ok(registry.has('amn-viewer'));
   const model = AMN.load(fs.readFileSync(path.join(fixtures, '08-code-review.amn'), 'utf8'));
-  const svg = AMN.render(model, { view: 'flow' });
+  const svg = AMN.render(model);
   assert.match(svg, /^<svg xmlns="http:\/\/www.w3.org\/2000\/svg"/);
   assert.match(svg, /data-id="lead"/);
   assert.ok(Array.isArray(AMN.lint(model)));
@@ -65,17 +65,20 @@ function capture() {
 
 test('amn render writes an SVG', async () => {
   const io = capture();
-  const code = await commands.render.run([path.join(fixtures, '04-router-handoffs.amn'), '--view', 'structure', '--theme', 'dark', '--no-tint'], io);
+  const code = await commands.render.run([path.join(fixtures, '11-run.amn'), '--theme', 'dark', '--no-tint'], io);
   assert.equal(code, 0);
   assert.match(io.o, /amn-dark/);
-  assert.match(io.o, /data-view="structure"/);
+  assert.match(io.o, /data-view="run"/);
+  const forced = capture();
+  assert.equal(await commands.render.run([path.join(fixtures, '04-router-handoffs.amn'), '--run'], forced), 0);
+  assert.match(forced.o, /data-view="run"/);
   const bad = capture();
-  assert.equal(await commands.render.run([path.join(fixtures, '04-router-handoffs.amn'), '--view', 'nope'], bad), 2);
+  assert.equal(await commands.render.run([path.join(fixtures, '04-router-handoffs.amn'), '--view', 'flow'], bad), 2);
 });
 
 test('amn page inlines the viewer and the model', async () => {
   const io = capture();
-  const code = await commands.page.run([path.join(fixtures, '11-run-and-profile.json'), '--title', 'My run', '--summary', 'What happened.'], io);
+  const code = await commands.page.run([path.join(fixtures, '11-run.json'), '--title', 'My run', '--summary', 'What happened.'], io);
   assert.equal(code, 0);
   assert.match(io.o, /^<!DOCTYPE html>/);
   assert.match(io.o, /<title>My run<\/title>/);
@@ -94,16 +97,16 @@ test('amn page refuses models that contain secrets', async () => {
     'eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxMjM0NTY3ODkwIn0.abc', 'Bearer abcdefghijklmnopqrstuvwxyz012345',
   ];
   for (const s of secrets) {
-    const model = { amn: '0.1', elements: [{ id: 'a', kind: 'agent', description: `uses ${s}` }], connectors: [] };
+    const model = { amn: '0.2', elements: [{ id: 'a', kind: 'agent', description: `uses ${s}` }], connectors: [] };
     assert.equal(findSecrets(model).length, 1, s);
   }
-  assert.equal(findSecrets({ amn: '0.1', elements: [{ id: 'sk-learn', kind: 'agent', label: 'Ask the desk' }], connectors: [] }).length, 0);
+  assert.equal(findSecrets({ amn: '0.2', elements: [{ id: 'sk-learn', kind: 'agent', label: 'Ask the desk' }], connectors: [] }).length, 0);
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'amn-page-'));
   const f = path.join(dir, 'm.json');
-  fs.writeFileSync(f, JSON.stringify({ amn: '0.1', elements: [{ id: 'a', kind: 'agent', token: 'ghp_abcdefghijklmnopqrstuvwxyz0123' }], connectors: [] }));
+  fs.writeFileSync(f, JSON.stringify({ amn: '0.2', elements: [{ id: 'a', kind: 'agent', token: 'ghp_abcdefghijklmnopqrstuvwxyz0123' }], connectors: [] }));
   const io = capture();
   assert.equal(await commands.page.run([f, '-o', path.join(dir, 'out.html')], io), 1);
   assert.match(io.e, /look like secrets/);
   assert.ok(!fs.existsSync(path.join(dir, 'out.html')));
-  assert.match(pageHtml({ amn: '0.1', meta: { title: '</script><b>' }, elements: [], connectors: [] }, ''), /&lt;\/script&gt;/);
+  assert.match(pageHtml({ amn: '0.2', meta: { title: '</script><b>' }, elements: [], connectors: [] }, ''), /&lt;\/script&gt;/);
 });

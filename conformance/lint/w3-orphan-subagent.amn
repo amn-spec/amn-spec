@@ -1,5 +1,0 @@
-amn structure
-  models { model m "M" }
-  agent a "Agent" on m
-  subagent s "Helper" on m
-  a ~> s

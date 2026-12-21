@@ -9,7 +9,7 @@ export function pages(ctx) {
 <section class="hero wrap">
   <span class="eyebrow">Open standard · v${esc(catalogue.AMN_VERSION)} draft</span>
   <h1>Draw agent systems <em>everyone can read</em>.</h1>
-  <p class="lead">AMN, the Agent Modelling Notation, is an open visual language for agentic AI: who the agents are, what they can call, what context they carry, where they run, which models they use, and where humans step in. Think BPMN or UML, built for agents.</p>
+  <p class="lead">AMN, the Agent Modelling Notation, is an open visual language for agentic AI: boxes and arrows, plus six facts you must state (how a run starts and ends, which model each step uses, where it runs, what each tool does and who provides it, and where something must say yes), with a key on every diagram and a linter that checks the facts.</p>
   <div class="btn-row">
     <a class="btn primary" href="/play">Open the playground</a>
     <a class="btn" href="/learn">Learn AMN in 5 minutes</a>
@@ -20,16 +20,16 @@ export function pages(ctx) {
 <section class="wrap demo" aria-label="Interactive example">
   ${amnScript('hero-src', hero.text)}
   ${viewer('hero-src')}
-  <p class="muted" style="font-size:.9rem;margin-top:10px">Live and interactive: switch views, click any element to see what it connects to, zoom and pan. This is <a href="/examples/${esc(hero.slug)}">${esc(hero.title)}</a>, written as ${hero.text.split('\n').length} lines of AMN text.</p>
+  <p class="muted" style="font-size:.9rem;margin-top:10px">Live and interactive: click any element to see what it connects to, zoom and pan. This is <a href="/examples/${esc(hero.slug)}">${esc(hero.title)}</a>, written as ${hero.text.split('\n').length} lines of AMN text.</p>
 </section>
 
 <section class="wrap section">
   <h2>Why a notation for agents?</h2>
   <div class="grid cols-3">
-    <div class="card"><div class="feature-num">01</div><h3>Shapes you can read before the labels</h3><p>${nKinds} elements in eight families. Actors are rounded boxes, capabilities are hexagons, context is a document, control borrows BPMN's diamonds. Sketchable on a whiteboard.</p></div>
-    <div class="card"><div class="feature-num">02</div><h3>The things agent reviews ask about</h3><p>MCP servers, skills, subagents, few-shot examples, memory, trust boundaries, sandboxes, model routers and human approvals each have a symbol, so a security or design review can see them.</p></div>
-    <div class="card"><div class="feature-num">03</div><h3>Text and JSON, not just pictures</h3><p>Write a diagram as a few lines of text, keep it in git, lint it against twelve rules (W1 to W12) and render it anywhere. Agents can read and write it too.</p></div>
-    <div class="card"><div class="feature-num">04</div><h3>One model, five views</h3><p>The same file renders as structure, flow, deployment, a single recorded run, or one agent's context window.</p></div>
+    <div class="card"><div class="feature-num">01</div><h3>Shapes you can read before the labels</h3><p>${nKinds} kinds of element in seven families. Actors are rounded boxes, capabilities are hexagons, context is a document or a cylinder, control borrows BPMN's diamonds. Sketchable on a whiteboard.</p></div>
+    <div class="card"><div class="feature-num">02</div><h3>The things agent reviews ask about</h3><p>MCP servers, skills, stores, gates, hooks, sandboxes, third-party systems and models each have a symbol, so a security or design review can see them. Nothing that plain boxes and arrows already say.</p></div>
+    <div class="card"><div class="feature-num">03</div><h3>Text and JSON, not just pictures</h3><p>Write a diagram as a few lines of text, keep it in git, lint it (one error rule and eight named warnings) and render it anywhere. Agents can read and write it too.</p></div>
+    <div class="card"><div class="feature-num">04</div><h3>One diagram, with a key</h3><p>Every diagram carries a key listing only the symbols it uses, so a reader needs no training. Add <code>step</code> lines and the same file replays one recorded run.</p></div>
     <div class="card"><div class="feature-num">05</div><h3>Agents that document themselves</h3><p>The <a href="${REPO_URL}/tree/${BRANCH}/skills/document-my-process">document-my-process</a> skill lets an agent draw its own process as an interactive page at the end of a task.</p></div>
     <div class="card"><div class="feature-num">06</div><h3>Open and vendor-neutral</h3><p>Spec and icons under CC BY 4.0, code under MIT. ${nConn} connector kinds, an open RFC process, and libraries for draw.io, Excalidraw, Lucid and Mermaid.</p></div>
   </div>
@@ -39,7 +39,7 @@ export function pages(ctx) {
   <h2>The symbols at a glance</h2>
   <picture class="figure" style="display:block">
     <source media="(prefers-color-scheme: dark)" srcset="/repo/docs/assets/symbols-dark.svg">
-    <img src="/repo/docs/assets/symbols-light.svg" alt="The AMN symbol families: actors, capabilities, context, control, boundaries, events, environments and models">
+    <img src="/repo/docs/assets/symbols-light.svg" alt="The AMN symbol families: actors, capabilities, context, control, events, environments and models">
   </picture>
   <p><a class="btn small" href="/symbols">Full symbol reference</a></p>
 </section>

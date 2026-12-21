@@ -12,20 +12,20 @@ const roundTrip = (text) => {
 
 describe('print', () => {
   test('canonical layout: models block, nested containers, clauses, inline ends', () => {
-    const out = roundTrip(`amn flow "T"
+    const out = roundTrip(`amn "T"
 models { model m "M" }
 start human "Hi" via chat
 env sandbox box "Box" egress=none {
-  agent a "A" on m loop max=2 reads prompt:p writes memory:mem scope=user
+  agent a "A" on m loop max=2 reads prompt:p writes store:mem scope=user
 }
 start -> a -> end returned : done`);
-    assert.equal(out, `amn flow "T"
+    assert.equal(out, `amn "T"
   models { model m "M" }
   start human "Hi" via chat
   env sandbox box "Box" egress=none {
     agent a "A" on m loop max=2
       reads prompt:p
-      writes memory:mem scope=user
+      writes store:mem scope=user
   }
   start -> a
   a -> end returned : done
@@ -34,23 +34,24 @@ start -> a -> end returned : done`);
 
   test('round-trips tricky constructs', () => {
     roundTrip(`amn run
-profile x "1"
-models { model a "A"; model b "B"; router r "R" on a, b }
+models { model a "A"; model b "B" }
 start api s1 "S"
 start api
-x:thing t "T" extends=tool side=read
-agent ag "Agent" on r reads x-ctx, skill:sk produces artifact:out
+tool t "T" side=read provider=builtin
+agent ag "Agent" on a, b reads x-ctx, skill:sk writes artifact:out
 prompt x-ctx "Ctx" version="4"
-group g "G" { subagent sub "Sub" parent=ag on b }
-error "Oops" at ag
-wait timer w "Wait"
+env third-party { agent sub "Sub" on b }
+env g "G" trust=untrusted { tool u "U" side=write provider=custom }
+gate chk "Check" by=code
+hook h "Hook" at ag event=pre-tool effect=block
 s1 -> ag
 ag =>[*, async] sub : "has ; semicolon"
-sub <= ag
+ag =>> sub
+ag =>[3] sub
 ag ~> t
 sub ..> x-ctx
 x-ctx ..> sub
-ag -> end failed "F" code=7
+ag -> chk -> end failed "F" code=7
 ag -> end failed
 step s1 -> ag "go" status=ok
 step ag "think"`);
@@ -58,19 +59,19 @@ step ag "think"`);
 
   test('JSON that text cannot order exactly still prints to valid text with every connector', () => {
     const m = {
-      amn: '0.1',
-      views: [{ type: 'structure' }],
+      amn: '0.2',
       elements: [
         { id: 'box', kind: 'environment', env: 'sandbox' },
         { id: 'a', kind: 'agent' },
         { id: 'b', kind: 'agent', in: 'box' },
         { id: 'm', kind: 'model' },
-        { id: 'k', kind: 'memory', label: 'k' },
+        { id: 'c', kind: 'agent', model: 'm' },
+        { id: 'k', kind: 'store', label: 'k' },
       ],
       connectors: [
         { from: 'a', to: 'b', kind: 'delegate' },
         { from: 'b', to: 'k', kind: 'read-write' },
-        { from: 'a', to: 'm', kind: 'runs-on' },
+        { from: 'c', to: 'a', kind: 'delegate', returns: false },
       ],
     };
     const back = parse(print(m));
@@ -81,8 +82,7 @@ step ag "think"`);
 
   test('quotes values that would read back differently', () => {
     const out = print({
-      amn: '0.1',
-      views: [{ type: 'flow' }],
+      amn: '0.2',
       elements: [{ id: 'a', kind: 'agent', label: 'Say "hi"', v: '42', t: 'true', s: 'two words', ok: 'kebab-case', n: 1.5, b: false }],
       connectors: [],
     });
@@ -90,7 +90,7 @@ step ag "think"`);
   });
 
   test('elements that have no text form become comments, not errors', () => {
-    const out = print({ amn: '0.1', elements: [{ id: 'w', kind: 'wizard' }, { id: 'e', kind: 'end', outcome: 'returned' }], connectors: [] });
+    const out = print({ amn: '0.2', elements: [{ id: 'w', kind: 'wizard' }, { id: 'e', kind: 'end', outcome: 'returned' }], connectors: [] });
     assert.match(out, /# element 'w'/);
     assert.match(out, /# end event 'e'/);
     parse(out);

@@ -1,10 +1,17 @@
 // Draw a laid-out AMN model as a standalone SVG string.
 
+import { GATE_GLYPHS, TYPE_GLYPHS, gateBy } from '../catalogue.js';
 import {
   f, glyph, rrect, hexa, doc, cyl, diamond, octa, slab, circleEvent, esc, textWidth, hookBox, detMark,
   KIND_GLYPH, START_GLYPH, END_GLYPH, ENV_GLYPH, FAMILY_CLASS,
 } from './glyphs.js';
 import { drawLegend, legendWidth } from './legend.js';
+
+/** Glyph for a store or tool, picked by its `type` when it has one. */
+function typedGlyph(kind, el, fallback) {
+  const byType = TYPE_GLYPHS[kind] && TYPE_GLYPHS[kind][el.type];
+  return byType || KIND_GLYPH[kind] || fallback;
+}
 
 const FONT = "Inter,system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif";
 
@@ -39,14 +46,10 @@ const STY = {
   sequence: ['1.7', null, 'fill', null],
   delegate: ['1.7', null, 'open', 'dot'],
   handoff: ['1.7', null, 'dopen', null],
-  return: ['1.5', '6 4', 'open', null],
-  invoke: ['1.2', null, 'small', null],
+  invoke: ['1.2', null, 'vee', null],
   read: ['1.7', '0.1 4', 'open', null],
   write: ['1.7', '0.1 4', 'open', null],
   'read-write': ['1.7', '0.1 4', 'open', 'open'],
-  message: ['1.5', '7 4', 'open', null],
-  produces: ['1.7', '0.1 4', 'fill', null],
-  'runs-on': ['1.4', '12 6', 'bar', null],
   attach: ['1.4', '2 3', 'sq', null],
 };
 
@@ -55,11 +58,10 @@ function defs(P) {
     `markerHeight="10" markerUnits="userSpaceOnUse" orient="auto-start-reverse">${body}</marker>`;
   return '<defs>' +
     m('fill', 11, 10, '<path d="M0 1L11 5L0 9Z" fill="currentColor"/>') +
-    m('small', 8, 7.5, '<path d="M0 2L8 5L0 8Z" fill="currentColor"/>') +
+    m('vee', 9, 8.5, '<path d="M1 2L8 5L1 8" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>') +
     m('open', 11, 10, '<path d="M1 1L10 5L1 9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>') +
     m('dopen', 15, 14, '<path d="M1 1L9 5L1 9M6 1L14 5L6 9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>') +
     m('dot', 10, 5, '<circle cx="5" cy="5" r="3.4" class="paper" stroke="currentColor" stroke-width="1.6"/>') +
-    m('bar', 10, 5, '<path d="M5 0V10" stroke="currentColor" stroke-width="3"/>') +
     m('sq', 9, 7, '<rect x="1" y="1.5" width="7" height="7" fill="currentColor"/>') +
     '</defs>';
 }
@@ -97,32 +99,16 @@ function pointAlong(pts, t) {
   return [l[0], l[1], true];
 }
 
-function longestMid(pts) {
-  let best = -1, mid = pts[0], hor = true;
-  for (let i = 0; i + 1 < pts.length; i++) {
-    const [x0, y0] = pts[i], [x1, y1] = pts[i + 1];
-    const L = Math.abs(x1 - x0) + Math.abs(y1 - y0);
-    if (L > best) { best = L; mid = [(x0 + x1) / 2, (y0 + y1) / 2]; hor = Math.abs(x1 - x0) > Math.abs(y1 - y0); }
-  }
-  return [mid[0], mid[1], hor];
-}
-
 function drawEdge(P, e) {
   const [sw, dash0, end, start] = STY[e.kind] || STY.sequence;
   const inferred = e.connector && e.connector.inferred;
   const dash = dash0 || (inferred ? '3 3' : null);
   let a = dash ? ` stroke-dasharray="${dash}"` : '';
   if (dash === '0.1 4') a += ' stroke-linecap="round"';
-  if (e.kind === 'runs-on') a += ' opacity=".65"';
   const d = pathD(e.points);
   let s = `<path class="ln" d="${d}" fill="none" stroke="currentColor" stroke-width="${sw}"${a} marker-end="url(#${P}-${end})"` +
     (start ? ` marker-start="url(#${P}-${start})"` : '') + '/>';
   s += `<path class="hit" d="${d}"/>`;
-  if (e.kind === 'message') {
-    const [x, y] = longestMid(e.points);
-    s += `<g transform="translate(${f(x)} ${f(y)})"><rect x="-7" y="-5" width="14" height="10" rx="1.5" class="paper" stroke="currentColor" stroke-width="1.3"/>` +
-      '<path d="M-7 -4L0 1L7 -4" fill="none" stroke="currentColor" stroke-width="1.3"/></g>';
-  }
   for (const g of e.gates) {
     if (g.o === 'v') {
       s += `<rect x="${f(g.x - 4)}" y="${f(g.y - 7)}" width="8" height="14" rx="1.5" class="paper" stroke="currentColor" stroke-width="1.5"/>` +
@@ -145,16 +131,13 @@ function drawEdgeText(e) {
       s += `<text x="${f(x)}" y="${f(y - h / 2 + 14 + i * 15)}" text-anchor="middle" class="el">${esc(l)}</text>`;
     });
   }
-  const last = e.points[e.points.length - 1], prev = e.points[e.points.length - 2] || last;
+  // a fan-out count sits once at the fork, just after the source
+  const first = e.points[0], next = e.points[1] || first;
   if (e.card != null && e.card !== '') {
-    const hor = Math.abs(prev[1] - last[1]) < 0.5;
-    const tx = hor ? last[0] - 16 * Math.sign(last[0] - prev[0] || 1) : last[0] + 8;
-    const ty = hor ? last[1] - 7 : last[1] - 16 * Math.sign(last[1] - prev[1] || 1) + 4;
-    s += `<text x="${f(tx)}" y="${f(ty)}" text-anchor="${hor && last[0] > prev[0] ? 'end' : 'start'}" class="card">${esc(e.card === '*' ? '*' : '×' + e.card)}</text>`;
-  }
-  if (e.kind === 'runs-on' && e.order != null) {
-    s += `<circle cx="${f(last[0] + 11)}" cy="${f(last[1] - 11)}" r="7.5" class="paper" stroke="currentColor" stroke-width="1.2"/>` +
-      `<text x="${f(last[0] + 11)}" y="${f(last[1] - 7.3)}" text-anchor="middle" class="el b" style="font-size:10px">${esc(e.order)}</text>`;
+    const hor = Math.abs(next[1] - first[1]) < 0.5;
+    const tx = hor ? first[0] + 14 * Math.sign(next[0] - first[0] || 1) : first[0] + 8;
+    const ty = hor ? first[1] - 7 : first[1] + 18 * Math.sign(next[1] - first[1] || 1);
+    s += `<text x="${f(tx)}" y="${f(ty)}" text-anchor="${hor && next[0] < first[0] ? 'end' : 'start'}" class="card">${esc(e.card === '*' ? '× each' : '×' + e.card)}</text>`;
   }
   if (e.steps && e.steps.length) {
     const [x, y] = e.stepPos || pointAlong(e.points, 0.32);
@@ -178,9 +161,8 @@ function badge(x, y, text) {
 
 function eventGlyph(n) {
   const el = n.el;
-  if (n.kind === 'start' || n.kind === 'intermediate') return START_GLYPH[el.trigger] || (n.kind === 'start' ? 'none' : 'clock');
-  if (n.kind === 'end') return END_GLYPH[el.outcome] || 'none';
-  return 'bolt';
+  if (n.kind === 'start') return START_GLYPH[el.trigger] || 'none';
+  return END_GLYPH[el.outcome] || 'none';
 }
 
 function drawNode(n) {
@@ -194,25 +176,23 @@ function drawNode(n) {
   switch (m.shape) {
     case 'act': {
       const c = fc + (kind === 'external-system' ? ' ext' : '');
-      if (kind === 'orchestrator') {
-        s += rrect(x, y, w, h, c, 1.5, 12, dash) + `<rect x="${f(x + 4)}" y="${f(y + 4)}" width="${f(w - 8)}" height="${f(h - 8)}" rx="8" fill="none" stroke="currentColor" stroke-width="1.5"${dash ? ` stroke-dasharray="${dash}"` : ''}/>`;
-      } else s += rrect(x, y, w, h, c, 1.8, 12, kind === 'subagent' ? '5 3' : dash);
+      // an agent that something delegates to is drawn dashed: it runs for its caller
+      s += rrect(x, y, w, h, c, 1.8, 12, n.delegated ? '5 3' : dash);
       s += glyph(KIND_GLYPH[kind] || 'spark', x + 24, cy, 18);
       tx = x + m.tx;
       break;
     }
     case 'cap':
       if (kind === 'mcp-server') s += hexa(x + 5, y - 5, w, h, fc, 1.4, dash);
-      s += hexa(x, y, w, h, fc, 1.8, dash) + glyph(KIND_GLYPH[kind] || 'wrench', x + 30, cy, 16);
+      s += hexa(x, y, w, h, fc, 1.8, dash) + glyph(typedGlyph(kind, n.el, 'wrench'), x + 30, cy, 16);
       tx = x + m.tx;
       break;
     case 'doc':
-      if (kind === 'few-shot') s += doc(x + 5, y - 5, w, h, fc, 1.4, false, dash);
       s += doc(x, y, w, h, fc, 1.8, kind === 'artifact', dash) + glyph(KIND_GLYPH[kind] || 'lines', x + 20, cy - 3, 15);
       tx = x + m.tx;
       break;
     case 'cyl':
-      s += cyl(x, y, w, h, fc, 1.8, dash) + glyph(KIND_GLYPH[kind] || 'clock', x + 20, cy + 3, 15);
+      s += cyl(x, y, w, h, fc, 1.8, dash) + glyph(typedGlyph(kind, n.el, 'clock'), x + 20, cy + 3, 15);
       tx = x + m.tx;
       break;
     case 'slab':
@@ -221,21 +201,17 @@ function drawNode(n) {
       break;
     case 'dia':
       s += diamond(x, y, w, h, fc, 1.8, dash);
-      if (kind !== 'decision') s += glyph(KIND_GLYPH[kind], cx, cy, 17, kind === 'parallel' ? 2.4 : 1.9);
       break;
     case 'hook':
       s += hookBox(x, y, w, h, fc, 1.8, dash) + glyph(KIND_GLYPH.hook, x + 24, cy, 16);
       tx = x + m.tx;
       break;
     case 'oct':
-      s += octa(x, y, w, h, fc, 1.8, dash) + glyph(KIND_GLYPH[kind], cx, cy, 18);
+      s += octa(x, y, w, h, fc, 1.8, dash) + glyph(GATE_GLYPHS[gateBy(n.el)], cx, cy, 18);
       break;
     case 'ev':
-      s += circleEvent(cx, cy, 19, kind === 'start' ? 'start' : kind === 'end' ? 'end' : 'mid', 'f-event', dash);
+      s += circleEvent(cx, cy, 19, kind === 'start' ? 'start' : 'end', 'f-event', dash);
       s += glyph(eventGlyph(n), cx, cy, kind === 'end' ? 15 : 16);
-      break;
-    case 'error':
-      s += circleEvent(cx, cy, 11, 'mid', 'f-event') + glyph('bolt', cx, cy, 11, 1.6);
       break;
     default:
       s += rrect(x, y, w, h, fc, 1.8, 12, dash);
@@ -246,8 +222,6 @@ function drawNode(n) {
     let ty = cy - total / 2 + 12;
     for (const l of lines) { s += `<text x="${f(tx)}" y="${f(ty)}" class="nl b">${esc(l)}</text>`; ty += 16; }
     for (const l of sub) { s += `<text x="${f(tx)}" y="${f(ty - 1)}" class="nl s">${esc(l)}</text>`; ty += 14; }
-  } else if (m.shape === 'error') {
-    if (m.lines[0] && m.lines[0] !== 'Error') s += `<text x="${f(x + w + 4)}" y="${f(y + h + 10)}" class="el">${esc(m.lines[0])}</text>`;
   } else {
     let ly = y + h + 15;
     for (const l of m.lines) { s += `<text x="${f(cx)}" y="${f(ly)}" text-anchor="middle" class="nl b">${esc(l)}</text>`; ly += 15; }
@@ -275,31 +249,20 @@ function drawNode(n) {
 }
 
 function drawContainer(c) {
-  const { x, y, w, h, kind } = c;
+  const { x, y, w, h } = c;
   const dash = c.el && c.el.inferred ? '4 3' : null;
   let s = '';
-  if (kind === 'environment') {
-    const tabw = c.tabW;
-    const g = ENV_GLYPH[c.el.env] || 'server';
-    s += `<rect x="${f(x)}" y="${f(y)}" width="${f(w)}" height="${f(h)}" rx="4" class="cbox" stroke="currentColor" stroke-width="1.8"${dash ? ` stroke-dasharray="${dash}"` : ''}/>` +
-      `<path d="M${f(x + 2)} ${f(y + 1.5)}H${f(x + w - 2)}" stroke="currentColor" stroke-width="5" stroke-linecap="round"/>` +
-      `<path d="M${f(x)} ${f(y)}V${f(y - 24)}Q${f(x)} ${f(y - 28)} ${f(x + 4)} ${f(y - 28)}H${f(x + tabw - 4)}Q${f(x + tabw)} ${f(y - 28)} ${f(x + tabw)} ${f(y - 24)}V${f(y)}" class="paper" stroke="currentColor" stroke-width="1.6"/>` +
-      glyph(g, x + 16, y - 14, 15, 1.6) + `<text x="${f(x + 30)}" y="${f(y - 9.5)}" class="nl b">${esc(c.label)}</text>`;
-    if (c.sub) s += `<text x="${f(x + 12)}" y="${f(y + 24)}" class="nl s">${esc(c.sub)}</text>`;
-    return s;
-  }
-  if (kind === 'context-window') {
-    s += `<path d="M${f(x + 16)} ${f(y)}H${f(x)}V${f(y + h)}H${f(x + 16)}M${f(x + w - 16)} ${f(y)}H${f(x + w)}V${f(y + h)}H${f(x + w - 16)}" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>` +
-      glyph('frame', x + 22, y + 16, 13, 1.5) + `<text x="${f(x + 34)}" y="${f(y + 20.5)}" class="el b">${esc(c.label)}</text>`;
-    if (c.sub) s += `<text x="${f(x + 40 + textWidth(c.label, 11.5, true))}" y="${f(y + 20.5)}" class="el s">${esc(c.sub)}</text>`;
-    return s;
-  }
-  const trust = kind === 'trust-boundary';
-  s += `<rect x="${f(x)}" y="${f(y)}" width="${f(w)}" height="${f(h)}" rx="6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="${trust ? '9 4 2 4' : '6 4'}"/>` +
-    `<rect x="${f(x)}" y="${f(y - 22)}" width="${f(c.tabW)}" height="22" rx="4" class="paper" stroke="currentColor" stroke-width="1.4"/>`;
-  if (trust) s += glyph('lock', x + 14, y - 11, 12, 1.5) + `<text x="${f(x + 27)}" y="${f(y - 6.5)}" class="el b">${esc(c.label)}</text>`;
-  else s += `<text x="${f(x + 9)}" y="${f(y - 6.5)}" class="el b">${esc(c.label)}</text>`;
-  if (c.sub) s += `<text x="${f(x + 12)}" y="${f(y + 20)}" class="el s">${esc(c.sub)}</text>`;
+  // an environment; one that belongs to someone else gets a dash-dot border and a lock
+  const tabw = c.tabW;
+  const outside = c.el && (c.el.trust === 'third-party' || c.el.trust === 'untrusted');
+  const g = outside && !ENV_GLYPH[c.el.env] ? 'lock' : ENV_GLYPH[c.el.env] || 'server';
+  const border = outside ? '9 4 2 4' : dash;
+  s += `<rect x="${f(x)}" y="${f(y)}" width="${f(w)}" height="${f(h)}" rx="4" class="cbox" stroke="currentColor" stroke-width="1.8"${border ? ` stroke-dasharray="${border}"` : ''}/>`;
+  if (!outside) s += `<path d="M${f(x + 2)} ${f(y + 1.5)}H${f(x + w - 2)}" stroke="currentColor" stroke-width="5" stroke-linecap="round"/>`;
+  s += `<path d="M${f(x)} ${f(y)}V${f(y - 24)}Q${f(x)} ${f(y - 28)} ${f(x + 4)} ${f(y - 28)}H${f(x + tabw - 4)}Q${f(x + tabw)} ${f(y - 28)} ${f(x + tabw)} ${f(y - 24)}V${f(y)}" class="paper" stroke="currentColor" stroke-width="1.6"/>` +
+    glyph(g, x + 16, y - 14, 15, 1.6) + `<text x="${f(x + 30)}" y="${f(y - 9.5)}" class="nl b">${esc(c.label)}</text>`;
+  if (outside && ENV_GLYPH[c.el.env]) s += glyph('lock', x + tabw - 14, y - 14, 12, 1.5);
+  if (c.sub) s += `<text x="${f(x + 12)}" y="${f(y + 24)}" class="nl s">${esc(c.sub)}</text>`;
   return s;
 }
 
@@ -322,7 +285,7 @@ export function toSVG(L, model, opts = {}) {
   const tint = opts.tint !== false;
   const meta = (model && model.meta) || {};
   const title = meta.title ? String(meta.title) : 'AMN diagram';
-  const aria = `AMN ${L.view.type} view: ${title}`;
+  const aria = `AMN ${L.view.type === 'run' ? 'run' : 'diagram'}: ${title}`;
   // The key is at most 4 rows deep and grows sideways, so a long key can make the canvas wider than the drawing.
   const W = opts.legend === false ? L.width : Math.max(L.width, legendWidth(L));
   const legend = opts.legend === false ? { svg: '', height: 0 } : drawLegend(L, W, L.height, P);
@@ -353,7 +316,7 @@ export function toSVG(L, model, opts = {}) {
     }
     out.push(`<g class="amn-conn" data-index="${e.connectorIndex}" data-kind="${esc(e.kind)}" data-from="${esc(e.connector.from)}" data-to="${esc(e.connector.to)}">${drawEdge(P, e)}</g>`);
   }
-  const nodes = Object.values(L.nodes).sort((a, b) => (a.kind === 'error') - (b.kind === 'error'));
+  const nodes = Object.values(L.nodes);
   for (const n of nodes) {
     const cls = 'amn-el' + (n.el.inferred ? ' inferred' : '');
     out.push(`<g class="${cls}" data-id="${esc(n.id)}" data-kind="${esc(n.el.kind)}" data-family="${esc(n.family)}">${drawNode(n)}</g>`);

@@ -41,24 +41,25 @@ class Cli(unittest.TestCase):
     def test_print_and_fmt(self):
         code, text, _ = run("print", str(CONFORMANCE / "valid" / "01-support-agent.json"))
         self.assertEqual(code, 0)
-        self.assertTrue(text.startswith('amn structure "Support agent"'))
+        self.assertTrue(text.startswith('amn "Support agent"'))
         code, formatted, _ = run("fmt", VALID01)
         self.assertEqual((code, formatted), (0, text))
         src = self.dir / "x.amn"
-        src.write_text("amn flow\n start api\n  start->end returned\n")
+        src.write_text("amn\n start api\n  start->end returned\n")
         self.assertEqual(run("fmt", "-w", str(src))[0], 0)
-        self.assertEqual(src.read_text(), "amn flow\n  start api\n  start -> end returned\n")
+        self.assertEqual(src.read_text(), "amn\n  start api\n  start -> end returned\n")
 
     def test_lint_exit_codes(self):
         self.assertEqual(run("lint", VALID01)[0], 0)
-        code, out, err = run("lint", str(CONFORMANCE / "lint" / "w4-unreachable.amn"))
+        code, out, err = run("lint", str(CONFORMANCE / "lint" / "invalid-endpoints.amn"))
         self.assertEqual(code, 1)
-        self.assertIn("W4 error: element 'b'", out)
+        self.assertIn("invalid error: connector 2", out)
         self.assertIn("2 error(s)", err)
-        code, out, _ = run("lint", "--json", str(CONFORMANCE / "lint" / "w9-w10-w11.amn"))
+        code, out, _ = run("lint", "--json", str(CONFORMANCE / "lint" / "model-rules.amn"))
         self.assertEqual(code, 0)   # warnings only
-        self.assertEqual([f["rule"] for f in json.loads(out)], ["W9", "W10", "W11"])
-        code, out, _ = run("lint", "--json", str(CONFORMANCE / "lint" / "w7-container-cycle.json"))
+        self.assertEqual([f["rule"] for f in json.loads(out)],
+                         ["model-stated"] * 3 + ["deterministic-no-model"] * 2 + ["loop-limit"])
+        code, out, _ = run("lint", "--json", str(CONFORMANCE / "lint" / "invalid-container-cycle.json"))
         self.assertEqual(code, 1)
 
     def test_syntax_error_reports_position(self):

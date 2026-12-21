@@ -86,7 +86,7 @@ jobs:
           pip install --quiet jsonschema
           python - <<'PY'
           import json, glob, jsonschema
-          schema = json.load(open("spec/schema/amn-0.1.schema.json"))
+          schema = json.load(open("spec/schema/amn-0.2.schema.json"))
           files = sorted(glob.glob("conformance/valid/*.json"))
           files = [f for f in files if not f.endswith(".lint.json")]
           for f in files:

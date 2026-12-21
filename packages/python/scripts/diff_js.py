@@ -47,18 +47,16 @@ from amn import AmnSyntaxError, lint, parse  # noqa: E402
 # Random AMN generator
 # ---------------------------------------------------------------------------
 
-PLAIN = ["agent", "orchestrator", "subagent", "human", "system", "tool", "skill", "exec",
-         "retrieval", "modelcall", "prompt", "fewshot", "memory", "knowledge", "artifact",
-         "decision", "parallel", "guardrail", "approval", "evaluator"]
-REASONING = ["agent", "orchestrator", "subagent", "evaluator", "modelcall"]
-ACTORS = ["agent", "orchestrator", "subagent", "human", "system"]
-CONTEXT = ["prompt", "fewshot", "memory", "knowledge", "artifact"]
-REF_KINDS = ["prompt", "fewshot", "memory", "knowledge", "artifact", "skill", "tool"]
+PLAIN = ["agent", "human", "system", "tool", "skill", "modelcall", "prompt", "store", "artifact",
+         "decision", "gate"]
+REASONING = ["agent", "modelcall"]
+ACTORS = ["agent", "human", "system"]
+CONTEXT = ["prompt", "skill", "store", "artifact"]
+REF_KINDS = ["prompt", "store", "artifact", "skill", "tool"]
 STARTS = ["human", "a2a", "mcp", "parent", "schedule", "event", "api", "webhook", "spawn"]
-WAITS = ["human", "a2a", "timer"]
 OUTCOMES = ["returned", "artifact", "handoff", "escalated", "failed", "silent", "result"]
 ENVS = ["developer-machine", "sandbox", "vendor-hosted", "self-hosted", "client-device", "client"]
-ARROWS = ["->", "->", "->", "=>", "=>>", "<=", "~>", "..>", "-->"]
+ARROWS = ["->", "->", "->", "=>", "=>>", "~>", "..>"]
 WORDS = ["alpha", "beta", "gamma", "delta", "ops", "core", "edge", "data", "web", "fast"]
 LABEL_TEXT = ["ok", "approved", "rejected", "timed out", "fetch diff", "retry later",
               "deny", "send it", "user-facing reply"]
@@ -108,12 +106,12 @@ class Gen:
             ms = self.r.sample(self.models, k=min(len(self.models), self.r.choice([1, 1, 2])))
             parts.append("on " + ", ".join(ms))
         if kw in ACTORS + REASONING:
-            for clause in ("reads", "writes", "readwrites", "produces"):
+            for clause in ("reads", "writes", "readwrites"):
                 if self.r.random() < 0.25:
                     refs = []
                     for _ in range(self.r.choice([1, 1, 2])):
                         if self.r.random() < 0.75:
-                            k = "artifact" if clause == "produces" else self.r.choice(REF_KINDS if clause == "reads" else CONTEXT)
+                            k = self.r.choice(REF_KINDS if clause == "reads" else CONTEXT)
                             rid = self.fresh("ctx")
                             refs.append(f"{k}:{rid}")
                             self.ids.append((rid, k))
@@ -125,7 +123,7 @@ class Gen:
                     (cont if allow_cont and self.r.random() < 0.4 else parts).append(text)
         if self.r.random() < 0.3:
             parts.append(self.attr())
-        if kw in ACTORS + ["parallel"] and self.r.random() < 0.15:
+        if kw in ACTORS and self.r.random() < 0.15:
             loop = self.r.choice(["loop", "loop max=3", 'loop until="done" max=5'])
             parts.append(loop)
             if self.r.random() < 0.3:
@@ -176,11 +174,6 @@ class Gen:
             lines.append(f"model {m}{self.label()}" + (" provider=acme" if self.r.random() < 0.3 else ""))
             self.models.append(m)
             self.ids.append((m, "model"))
-        if self.r.random() < 0.3:
-            r_ = self.fresh("router")
-            lines.append(f"router {r_} strategy=fallback on " + ", ".join(self.models[-2:]))
-            self.models.append(r_)
-            self.ids.append((r_, "router"))
         if self.r.random() < 0.4:
             self.emit("models { " + "; ".join(lines) + " }")
         else:
@@ -190,29 +183,18 @@ class Gen:
             self.emit("}")
 
     def event(self) -> None:
-        kind = self.r.choice(["start", "start", "wait", "error"])
-        if kind == "start":
+        if True:
             use_id = self.r.random() < 0.5
             id_ = self.fresh("s") if use_id else None
             via = " via chat" if self.r.random() < 0.3 else ""
             self.emit(f"start {self.r.choice(STARTS)}{' ' + id_ if id_ else ''}{self.label()}{via}")
             if id_:
                 self.ids.append((id_, "start"))
-        elif kind == "wait":
-            id_ = self.fresh("w") if self.r.random() < 0.5 else None
-            self.emit(f"wait {self.r.choice(WAITS)}{' ' + id_ if id_ else ''}{self.label()}")
-            if id_:
-                self.ids.append((id_, "wait"))
-        elif self.ids:
-            id_ = self.fresh("err") if self.r.random() < 0.5 else None
-            self.emit(f"error{' ' + id_ if id_ else ''}{self.label()} at {self.any_id()}")
-            if id_:
-                self.ids.append((id_, "error"))
 
     def node(self) -> str:
         p = self.r.random()
         if p < 0.12:
-            kw = self.r.choice(["approval", "decision", "guardrail", "agent", "parallel"])
+            kw = self.r.choice(["gate", "decision", "agent"])
             id_ = self.fresh()
             self.ids.append((id_, kw))
             return f"{kw} {id_}{self.label()}" + (self.clauses(kw, allow_cont=False) if self.r.random() < 0.4 else "")
@@ -227,7 +209,8 @@ class Gen:
         for _ in range(self.r.choice([1, 1, 2, 3])):
             arrow = self.r.choice(ARROWS)
             if self.r.random() < 0.15:
-                arrow += self.r.choice(["[3]", "[*, async]", "[2, parallel]", "[*]"])
+                if arrow.startswith("=>"):
+                    arrow += self.r.choice(["[3]", "[*, async]", "[async]", "[*]"])
             parts.append(arrow)
             parts.append(", ".join(self.node() for _ in range(self.r.choice([1, 1, 2]))))
         line = " ".join(parts)
@@ -257,16 +240,11 @@ class Gen:
         self.emit(line)
 
     def container(self, budget: int) -> None:
-        kw = self.r.choice(["env", "boundary", "boundary", "group", "window"])
-        if kw == "env":
+        if self.r.random() < 0.6:
             head = f"env {self.r.choice(ENVS)} {self.fresh('env')}"
-        elif kw == "boundary":
-            bid = self.r.choice(["internal", "third-party", "untrusted", self.fresh("zone")])
-            head = f"boundary {bid}"
-        elif kw == "group":
-            head = f"group {self.fresh('grp')}"
         else:
-            head = f"window {self.fresh('win')}" + (" budget=8000" if self.r.random() < 0.5 else "")
+            bid = self.r.choice(["internal", "third-party", "untrusted", self.fresh("zone")])
+            head = f"env {bid}"
         head += self.label()
         self.emit(head + " {")
         self.depth += 1
@@ -293,12 +271,9 @@ class Gen:
                 self.step()
 
     def document(self) -> str:
-        view = self.r.choice(["flow", "flow", "structure", "run", "context", "deployment"])
+        mode = self.r.choice(["", "", " run"])
         title = ' "Generated"' if self.r.random() < 0.7 else ""
-        self.emit(f"amn {view}{title}")
-        if self.r.random() < 0.15:
-            self.emit('profile acme "0.1"')
-            self.emit(f"acme:thing {self.fresh('p')} extends=tool side=read")
+        self.emit(f"amn{mode}{title}")
         if self.r.random() < 0.8:
             self.models_block()
         if self.r.random() < 0.6:
