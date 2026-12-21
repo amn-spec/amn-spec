@@ -1,0 +1,40 @@
+amn flow "Insurance claim processing agent"
+  models {
+    model large "Large model" hosting=vendor-api region=eu
+    model vision "Vision model" hosting=vendor-api region=eu
+  }
+  env self-hosted insurer "Insurer cloud, EU" region=eu {
+    models { model fraud_model "Fraud model" hosting=local }
+    start human app "Claim filed" via app
+    start event mail "Claim email" source=inbox
+    start a2a broker "Broker agent" protocol=a2a caller=broker
+    guardrail pii "PII redaction" type=pii
+    orchestrator orch "Claims orchestrator" on large loop max=5
+      reads knowledge:policy
+      readwrites memory:history scope=project
+    subagent reader "Document reader" on vision
+    subagent coverage "Coverage check", fraud "Fraud screen" on large
+    modelcall extract "Extract fields" on vision
+    system pas "Policy admin API" owner=insurer
+    modelcall classify "Fraud classifier" on fraud_model
+    evaluator score "Confidence + amount" on large threshold=0.9
+    approval handler "Claims handler" approver=claims-handler timeout=48h
+  }
+  boundary third-party {
+    tool pay "Payments API" side=irreversible
+  }
+  app, mail, broker -> pii -> orch
+  orch =>[3, parallel] reader, coverage, fraud
+  reader ~> extract
+  coverage ~> classify
+  fraud ~> classify
+  coverage --> pas : policy lookup
+  reader, coverage, fraud -> score
+  score -> end handoff "SIU agent" : fraud signal
+  score -> decision route "Route"
+  route -> pay : auto, >= 0.9 and < 5000 GBP
+  route -> handler : refer
+  handler -> pay : approved
+  handler -> end artifact "Decline letter" : rejected
+  handler -> end escalated "Senior adjuster" : timed out
+  pay -> end returned "Decision sent"

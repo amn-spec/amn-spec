@@ -1,0 +1,11 @@
+amn flow
+  models { model m "M" }
+  start api "Call"
+  env sandbox box "Sandbox" {
+    agent a "Agent" on m
+  }
+  boundary third-party {
+    tool pay "Pay" side=irreversible
+  }
+  start -> a -> end returned
+  a ~> pay

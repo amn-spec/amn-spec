@@ -1,0 +1,3 @@
+amn flow
+  agent a "A"
+  a <-> a

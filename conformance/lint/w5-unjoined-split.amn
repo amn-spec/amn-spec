@@ -1,0 +1,11 @@
+amn flow
+  models { model m "M" }
+  start api "Call"
+  agent a "A" on m
+  agent b "B" on m
+  agent c "C" on m
+  parallel split "Split"
+  start -> split
+  split -> a
+  split -> b
+  a, b -> c -> end returned

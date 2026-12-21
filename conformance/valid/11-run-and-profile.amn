@@ -1,0 +1,24 @@
+amn run "Answering one question"
+  profile mcp "0.1"
+  models {
+    model main "General model"
+    model small "Small model"
+    router pick "Model router" strategy=fallback on main, small
+  }
+  start human "User asks" via chat
+  mcp:resource handbook "Team handbook" extends=knowledge
+  mcp kb "Knowledge server" tools search(read)
+  window ctx "Helper context" budget=200000 {
+    prompt sys "System prompt" version=4
+    fewshot ex "Good answers" count=3
+  }
+  agent helper "Helper agent" on pick loop max=10
+    reads handbook, sys, ex
+    produces artifact:answer
+  start -> helper
+  helper ~> kb.search
+  helper -> end returned
+  step start -> helper "Question received"
+  step helper ~> kb.search "Searched the knowledge base" durationMs=640 tokens=1200
+  step helper "Drafted the answer" durationMs=2100 tokens=3400 status=ok
+  step helper -> end-returned "Answer sent"

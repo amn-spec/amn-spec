@@ -1,0 +1,3 @@
+amn flow
+  start api "Call"
+  start -> ghost

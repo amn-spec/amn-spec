@@ -1,0 +1,10 @@
+amn flow "Prompt chain with a gate"
+  models { model fast "Fast model" }
+  start api "Article submitted"
+  modelcall outline "Outline" on fast
+  modelcall draft "Draft" on fast
+  guardrail style "Style check" type=policy
+  start -> outline -> style
+  style -> draft : pass
+  style -> end failed : fail
+  draft -> end artifact "Article"

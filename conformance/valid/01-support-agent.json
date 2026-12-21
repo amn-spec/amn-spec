@@ -1,0 +1,36 @@
+{
+  "amn": "0.1",
+  "meta": { "title": "Support agent" },
+  "views": [ { "type": "structure" } ],
+  "elements": [
+    { "id": "main", "kind": "model", "label": "General model" },
+    { "id": "start", "kind": "start", "label": "Customer writes", "trigger": "human", "channel": "chat" },
+    { "id": "host", "kind": "environment", "label": "Support platform", "env": "vendor-hosted" },
+    { "id": "support", "kind": "agent", "label": "Support agent", "in": "host" },
+    { "id": "support-policy", "kind": "system-prompt", "label": "support-policy", "in": "host" },
+    { "id": "good-replies", "kind": "few-shot", "label": "good-replies", "in": "host" },
+    { "id": "customer-history", "kind": "memory", "label": "customer-history", "in": "host", "scope": "user" },
+    { "id": "third-party", "kind": "trust-boundary", "level": "third-party" },
+    { "id": "orders", "kind": "mcp-server", "label": "Orders", "in": "third-party" },
+    { "id": "orders.lookup_order", "kind": "tool", "label": "lookup_order", "side": "read", "server": "orders", "in": "third-party" },
+    { "id": "orders.issue_refund", "kind": "tool", "label": "issue_refund", "side": "irreversible", "server": "orders", "in": "third-party" },
+    { "id": "refund_ok", "kind": "approval", "label": "Agent lead approves" },
+    { "id": "end-escalated", "kind": "end", "label": "Lead takes over", "outcome": "escalated" },
+    { "id": "end-returned", "kind": "end", "outcome": "returned" },
+    { "id": "end-escalated-2", "kind": "end", "outcome": "escalated" }
+  ],
+  "connectors": [
+    { "from": "support", "to": "main", "kind": "runs-on" },
+    { "from": "support-policy", "to": "support", "kind": "read" },
+    { "from": "good-replies", "to": "support", "kind": "read" },
+    { "from": "support", "to": "customer-history", "kind": "read-write" },
+    { "from": "start", "to": "support", "kind": "sequence" },
+    { "from": "support", "to": "orders.lookup_order", "kind": "invoke" },
+    { "from": "support", "to": "refund_ok", "kind": "sequence" },
+    { "from": "refund_ok", "to": "support", "kind": "sequence" },
+    { "from": "support", "to": "orders.issue_refund", "kind": "invoke" },
+    { "from": "refund_ok", "to": "end-escalated", "kind": "sequence", "label": "rejected" },
+    { "from": "support", "to": "end-returned", "kind": "sequence" },
+    { "from": "support", "to": "end-escalated-2", "kind": "sequence" }
+  ]
+}

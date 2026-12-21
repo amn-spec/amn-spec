@@ -1,0 +1,9 @@
+amn flow
+  models { model m "M" }
+  start api "Call"
+  agent a "Agent" on m
+  tool t "Tool" side=read
+  decision d "Pick"
+  start -> a -> d
+  d ~> t
+  d -> end returned

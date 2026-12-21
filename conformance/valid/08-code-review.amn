@@ -1,0 +1,34 @@
+amn flow "Code review agent"
+  models {
+    model large "Large model" provider=vendor-a hosting=vendor-api
+    model fast "Fast model" provider=vendor-a hosting=vendor-api
+    model judge "Judge model" provider=vendor-b hosting=vendor-api
+  }
+  env sandbox ci "CI microVM" isolation=microVM egress=allowlist lifetime=ephemeral {
+    start event pr "PR opened" source=github
+    start human ask "/review" via chat
+    guardrail scan "Injection + secret scan" type=injection
+    orchestrator lead "Review lead" on large loop max=3
+      reads prompt:sys, skill:checklist
+      readwrites memory:conventions scope=project
+    subagent sec "Security", cor "Correctness", sty "Style + tests" on fast
+    retrieval adv "Advisory search" index=cve-feeds
+    exec run "Run tests" side=read
+    tool lint "Linter" side=read
+    parallel join "Join" join=all
+    evaluator judge_step "Dedupe + score" on judge criteria=severity
+  }
+  boundary third-party {
+    mcp gh "GitHub MCP" tools get_diff(read), post_review(write)
+  }
+  pr, ask -> scan -> lead
+  lead ~> gh.get_diff : fetch diff
+  lead =>[3, parallel] sec, cor, sty
+  sec ~> adv
+  cor ~> run
+  sty ~> lint
+  sec, cor, sty -> join -> judge_step -> decision verdict "Verdict"
+  lead ~> gh.post_review : post review
+  verdict -> end artifact "Request changes" : blocking issues
+  verdict -> end artifact "Approve" : clean
+  verdict -> end escalated "Maintainer decides" : unsure

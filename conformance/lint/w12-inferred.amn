@@ -1,0 +1,7 @@
+amn flow
+  models { model m "M" }
+  start api "Call"
+  agent a "Agent" on m inferred=true
+  tool t "Delete" side=irreversible
+  start -> a -> end returned
+  a ~> t

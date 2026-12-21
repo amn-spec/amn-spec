@@ -1,0 +1,4 @@
+amn structure
+  agent a "Agent" loop
+  tool t "Tool"
+  a ~> t

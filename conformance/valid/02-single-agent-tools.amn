@@ -1,0 +1,12 @@
+amn flow "Single agent with tools"
+  models { model main "General model" }
+  start human "User asks" via cli
+  env developer-machine laptop "Developer laptop" {
+    agent coder "Coding agent" on main loop until=done max=50
+    exec shell "Shell" side=write
+  }
+  mcp docs "Docs search" tools search(read)
+  start -> coder
+  coder ~> shell
+  coder ~> docs.search
+  coder -> end returned

@@ -1,0 +1,8 @@
+amn flow "Evaluator-optimizer loop"
+  models { model main "General model"; model judge "Judge model" }
+  start parent "Spawned by planner"
+  agent writer "Writer" on main reads fewshot:accepted-drafts
+  evaluator score "Quality score" on judge criteria=rubric threshold=0.8
+  start -> writer -> score
+  score -> writer : below threshold, max=3
+  score -> end returned : pass

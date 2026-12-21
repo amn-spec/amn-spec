@@ -1,0 +1,8 @@
+amn flow
+  models { model m "M" }
+  start api "Call"
+  agent a "Agent" on m
+  approval ok "Lead approves" timeout=24h
+  start -> a -> ok
+  ok -> end returned : approved
+  ok -> end failed : rejected

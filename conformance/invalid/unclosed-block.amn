@@ -1,0 +1,3 @@
+amn flow
+  env sandbox box "Box" {
+    agent a "A"
