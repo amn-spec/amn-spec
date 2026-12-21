@@ -8,7 +8,7 @@ amn "A coding agent with a hook, and where its tools come from"
     hook nopush "Block force push" at coder event=pre-tool matcher="Bash(git push --force*)" effect=block
   }
   env third-party {
-    mcp tracker "Issue tracker" transport=http tools search_issues(read)
+    mcp tracker "Issue tracker" transport=http untrusted=true tools search_issues(read)
   }
   start -> coder
   coder ~> bash

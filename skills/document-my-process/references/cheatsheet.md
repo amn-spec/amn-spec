@@ -14,7 +14,7 @@ There is one diagram. Add `"mode": "run"` (text: `amn run`) and `run.steps` for 
 
 ## Elements
 
-Every element: `id` (unique; letters, digits, `-`, `_`), `kind`, optional `label`, `description`, `in` (id of its environment), `model` (a model id, or a list: main one first), `inferred: true`, `badge`, `loop: { until, max }`, `deterministic: true` (plain code, not a model).
+Every element: `id` (unique; letters, digits, `-`, `_`), `kind`, optional `label`, `description`, `in` (id of its environment), `model` (a model id, or a list: main one first), `inferred: true`, `badge`, `loop: { until, max, budget }` (`budget` is text such as `"$5"`), `deterministic: true` (plain code, not a model), `untrusted: true` (only on a start, tool, MCP server, store or external system: text written by outsiders gets in here).
 
 | Family | kind (text keyword) | Useful fields |
 | --- | --- | --- |
@@ -28,12 +28,12 @@ Every element: `id` (unique; letters, digits, `-`, `_`), `kind`, optional `label
 
 ## Connectors
 
-`{ "from": "a", "to": "b", "kind": "…", "label"? }`, plus on a delegate: `returns: false` (a handoff), `count` (a number or `"*"`), `async: true`.
+`{ "from": "a", "to": "b", "kind": "…", "label"? }`, plus on a delegate: `returns: false` (a handoff), `count` (a number or `"*"`), `async: true`, `context` (`full` or `brief`).
 
 | kind | Text | From → to |
 | --- | --- | --- |
 | `sequence` | `->` | flow node → flow node |
-| `delegate` | `=>`, `=>>` (no return), `=>[3]`, `=>[*, async]` | agent or person → agent |
+| `delegate` | `=>`, `=>>` (no return), `=>[3]`, `=>[*, async, context=brief]` | agent or person → agent |
 | `invoke` | `~>` | actor, model call or gate → tool, MCP server or model call |
 | `read` | `..>` / `reads` | prompt, skill, store or artifact → actor |
 | `write`, `read-write` | `..>` / `writes`, `readwrites` | actor → store or artifact |
@@ -69,5 +69,5 @@ amn "Title"
 ## Lint rules
 
 Error: **invalid**: the document is malformed (unknown kind, missing reference, a connector between the wrong kinds).
-Warnings: **flow-complete** a start, an end, everything reachable · **gate-reject-path** a person's gate draws its rejected branch · **unguarded-write** a write or irreversible call into another environment has a gate or a blocking hook before it · **tool-side-effect** every tool states its side · **tool-provider** every tool says what provides it · **model-stated** everything that uses a model names it · **deterministic-no-model** hooks and code do not name a model · **loop-limit** loops have a stop condition.
+Warnings: **flow-complete** a start, an end, everything reachable · **gate-reject-path** a person's gate draws its rejected branch · **unguarded-write** a write or irreversible call into another environment has a gate or a blocking hook before it · **tool-side-effect** every tool states its side · **tool-provider** every tool says what provides it · **model-stated** everything that uses a model names it · **deterministic-no-model** hooks and code do not name a model · **loop-limit** loops have a stop condition or a limit.
 Skill checks: **secret** secret-like strings (error) · **page-title** missing title · **inferred-irreversible** an inferred element makes an irreversible call · **run-size** over 200 steps · **step-summary** steps without a summary.

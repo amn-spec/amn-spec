@@ -93,6 +93,7 @@ describe('lint', () => {
   test('loop-limit', () => {
     assert.deepEqual(rules(`amn\n${M}\nstart api\nagent a "A" on m loop\nstart -> a -> end returned`), ['loop-limit']);
     assert.deepEqual(rules(`amn\n${M}\nstart api\nagent a "A" on m loop max=5\nstart -> a -> end returned`), []);
+    assert.deepEqual(rules(`amn\n${M}\nstart api\nagent a "A" on m loop budget=$5\nstart -> a -> end returned`), []);
   });
 
   test('findings are sorted by rule order, then element, then connector', () => {

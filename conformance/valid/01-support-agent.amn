@@ -1,6 +1,6 @@
 amn "Support agent"
   models { model main "General model" }
-  start human "Customer writes" via chat
+  start human "Customer writes" via chat untrusted=true
   env vendor-hosted host "Support platform" {
     agent support "Support agent" on main
       reads prompt:support-policy

@@ -89,6 +89,10 @@ function q(text) {
 /** @param {string} label */
 const modelShort = (label) => String(label).replace(/\s+model$/i, '');
 
+/** Untrusted text gets in here; an MCP server carries the mark for its tools. @param {any} el @param {Map<string, any[]>} toolsByServer */
+const isUntrusted = (el, toolsByServer) => el.untrusted === true
+  || (effectiveKind(el) === 'mcp-server' && (toolsByServer.get(el.id) ?? []).some((t) => t.untrusted === true));
+
 /**
  * @param {any} el
  * @param {Map<string, any[]>} toolsByServer
@@ -117,9 +121,15 @@ function nodeText(el, toolsByServer, byId) {
   } else if (kind === 'gate') {
     label = `${label}<br/>${GATE_WORD[gateBy(el)]}`;
   }
+  if (el.loop && typeof el.loop === 'object') {
+    const l = el.loop;
+    const limits = [l.max !== undefined ? `max ${l.max}` : '', l.budget !== undefined ? l.budget : ''].filter(Boolean);
+    label = `${label}<br/>↻ ${limits.join(', ') || 'loop'}`;
+  }
   const models = modelsOf(el).map((m) => modelShort(byId.get(m)?.label ?? m));
   if (models.length && familyOf(el) !== 'model') label = `${label}<br/>on ${models.join(', ')}`;
   if (isDeterministic(el)) label = `■ ${label}`;
+  if (isUntrusted(el, toolsByServer)) label = `⚠ ${label}`;
   return q(label);
 }
 
@@ -181,7 +191,7 @@ const KEY_CONNECTOR = {
 };
 
 /** A "Key" subgraph showing one sample of each element kind used, and what each line means. */
-function keyLines(elements, usedConnectors, toolsByServer) {
+function keyLines(elements, usedConnectors, toolsByServer, usedContext) {
   const seen = new Set();
   const out = ['  subgraph amn_key["Key: AMN symbols used here"]', '    direction LR'];
   const classes = [];
@@ -200,6 +210,9 @@ function keyLines(elements, usedConnectors, toolsByServer) {
     ...(envs.some(outside) ? ['Box with 🔒 and dash-dot border: someone else\'s system'] : []),
     ...[...usedConnectors].map((k) => KEY_CONNECTOR[k]).filter(Boolean),
     ...(elements.some((e) => isDeterministic(e)) ? ['■ before a name: deterministic, code not a model'] : []),
+    ...(elements.some((e) => isUntrusted(e, toolsByServer)) ? ['⚠ before a name: untrusted text gets in here'] : []),
+    ...(elements.some((e) => e.loop && typeof e.loop === 'object') ? ['↻ under a name: repeats, up to the limit shown'] : []),
+    ...(usedContext ? ['full context / brief only: what the caller passes on'] : []),
     ...(elements.some((e) => effectiveKind(e) === 'tool' && !e.server) || toolsByServer.size
       ? ['Tool labels say who provides it: built-in (agent harness), MCP (local or remote), API, own code'] : []),
   ];
@@ -290,6 +303,7 @@ export function toMermaid(model, options = {}) {
   let index = 0;
   /** @type {Set<string>} */
   const usedConnectors = new Set();
+  let usedContext = false;
   for (const c of connectors) {
     const from = alias.get(c.from) ?? c.from;
     const to = alias.get(c.to) ?? c.to;
@@ -302,6 +316,7 @@ export function toMermaid(model, options = {}) {
     if (c.label) parts.push(c.label);
     if (c.count !== undefined) parts.push(`×${c.count}`);
     if (c.async) parts.push('async');
+    if (c.context) { parts.push(c.context === 'full' ? 'full context' : 'brief only'); usedContext = true; }
     const text = parts.length ? `|"${q(parts.join(' · '))}"|` : '';
     lines.push(`  ${mid(from)} ${arrow}${text} ${mid(to)}`);
     usedConnectors.add(k);
@@ -324,7 +339,7 @@ export function toMermaid(model, options = {}) {
     else styles.push(`  linkStyle ${index} stroke-width:1px`);
     index++;
   }
-  if (options.legend !== false) lines.push(...keyLines(elements.filter((e) => visited.has(e.id)), usedConnectors, toolsByServer));
+  if (options.legend !== false) lines.push(...keyLines(elements.filter((e) => visited.has(e.id)), usedConnectors, toolsByServer, usedContext));
   lines.push(...styles, ...containerStyles);
   if (options.legend !== false) lines.push('  style amn_key fill:none,stroke:#999,stroke-dasharray:2 3');
 

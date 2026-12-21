@@ -130,6 +130,15 @@ const GATE_WORD = { human: 'person approves', code: 'code check', model: 'model 
 export function isDeterministic(el, kind) {
   return kind === 'hook' || (kind === 'gate' && !!el && el.by === 'code') || (!!el && el.deterministic === true);
 }
+/** Words drawn on a delegate arrow that says what context it passes. */
+export const CONTEXT_WORD = { full: 'full context', brief: 'brief only' };
+
+/** The limits written on a loop badge, for example "max 30 · $5". `until` stays in the tooltip. */
+export function loopLimits(loop) {
+  if (!loop || typeof loop !== 'object') return '';
+  return [loop.max != null ? `max ${loop.max}` : '', loop.budget != null ? String(loop.budget) : ''].filter(Boolean).join(' · ');
+}
+
 /** An environment that belongs to someone else: drawn with a dash-dot border and a lock. */
 export function isOutside(el) {
   return !!el && (el.trust === 'third-party' || el.trust === 'untrusted');
@@ -272,8 +281,14 @@ function metrics(el, kind, extra) {
       m.fp.t = Math.max(m.fp.t, 6); m.fp.r = Math.max(m.fp.r, m.badgeW - 8);
     }
   }
-  if (extra.loop) { m.loop = true; m.fp.b = Math.max(m.fp.b, m.inside ? 10 : m.fp.b); }
+  if (extra.loop) {
+    m.loop = true;
+    m.loopText = loopLimits(extra.loop);
+    m.loopW = m.loopText ? 28 + textWidth(m.loopText, 10.5, true) : 20;
+    if (m.inside) m.fp.b = Math.max(m.fp.b, 10); else m.fp.r = Math.max(m.fp.r, m.loopW - 10);
+  }
   if (extra.lock) { m.lock = true; m.fp.l = Math.max(m.fp.l, 8); m.fp.t = Math.max(m.fp.t, 8); }
+  if (extra.untrusted) { m.untrusted = true; m.fp.l = Math.max(m.fp.l, 8); m.fp.t = Math.max(m.fp.t, 8); }
   if (extra.det) { m.det = true; m.fp.l = Math.max(m.fp.l, 5); m.fp.t = Math.max(m.fp.t, 5); }
   if (kind === 'mcp-server') { m.stacked = true; m.fp.t = Math.max(m.fp.t, 5); m.fp.r = Math.max(m.fp.r, 5); }
   return m;
@@ -362,8 +377,10 @@ function buildGraph(model, vf) {
     const m = metrics(e, k, {
       sub: subLabel(e, k, serverTools.get(id)),
       badge: FAMILY[k] === 'model' || FAMILY[k] === 'event' ? null : b,
-      loop: e.loop && typeof e.loop === 'object',
+      loop: e.loop && typeof e.loop === 'object' ? e.loop : null,
       lock: !!(e.lock || e.credentials),
+      // an MCP server carries the mark for the tools drawn inside it
+      untrusted: e.untrusted === true || (serverTools.get(id) || []).some((t) => t.untrusted === true),
       det: isDeterministic(e, k),
     });
     nodes.set(id, { id, el: e, kind: k, fam: FAMILY[k], parent: parent.get(id), m, order: nodes.size });
@@ -380,7 +397,7 @@ function buildGraph(model, vf) {
     if (!label && alias.has(c.to)) label = displayLabel(byId.get(c.to));
     else if (!label && alias.has(c.from)) label = displayLabel(byId.get(c.from));
     const k = c.kind === 'delegate' && c.returns === false ? 'handoff' : c.kind;
-    edges.push({ idx, c, kind: k, from: a, to: b, label, card: c.count, risky: risky.has(idx) });
+    edges.push({ idx, c, kind: k, from: a, to: b, label, context: c.kind === 'delegate' ? CONTEXT_WORD[c.context] || '' : '', card: c.count, risky: risky.has(idx) });
   }
   // Drawn-only lines that the model implies: a hook to the agent it is attached
   // to, and an API tool to the system it calls. They carry no connector index.
@@ -986,7 +1003,7 @@ export function layout(model, opts = {}) {
       let need = MIN_CHANNEL;
       const trackSpan = nT ? 22 + (nT - 1) * TRACK : 0;
       for (const h of hs) {
-        const lab = h.last && h.l.ch.be.e.label ? labelBox(h.l.ch.be.e.label) : null;
+        const lab = h.last && (h.l.ch.be.e.label || h.l.ch.be.e.context) ? labelBox(h.l.ch.be.e.label, h.l.ch.be.e.context) : null;
         const card = h.last && h.l.ch.be.e.card != null ? 30 : 0;
         if (Math.abs(h.y1 - h.y2) > 1) {
           const t = trackOf.get(h) || 0;
@@ -1160,10 +1177,14 @@ export function layout(model, opts = {}) {
     if (group && usedGroup.has(id + '|' + side + '|' + group)) return usedGroup.get(id + '|' + side + '|' + group);
     const u = (used.get(id) || { l: [], r: [], u: [], d: [] })[side];
     const cands = side === 'u' || side === 'd' ? [0.5, 0.72, 0.28, 0.6, 0.4, 0.84, 0.16] : [0.5, 0.3, 0.7];
-    if (side === 'd' && n.m.loop) cands.splice(0, 1);
+    if (side === 'd' && n.m.loop) {
+      // keep clear of the loop badge in the middle of the bottom edge
+      const clear = cands.filter((c) => Math.abs(c - 0.5) * n.w > n.m.loopW / 2);
+      if (clear.length) cands.splice(0, cands.length, ...clear); else cands.splice(0, 1);
+    }
     if (side === 'u' && n.m.inside) {
       const lim = n.m.badge ? (n.w - n.m.badgeW - 4) / n.w : 0.9;
-      const lo = n.m.lock ? 16 / n.w : 0.1;
+      const lo = n.m.untrusted && (n.m.lock || n.m.det) ? 40 / n.w : n.m.lock || n.m.untrusted ? 16 / n.w : 0.1;
       for (let i = cands.length - 1; i >= 0; i--) if (cands[i] > lim || cands[i] < lo) cands.splice(i, 1);
       if (!cands.length) cands.push(Math.max(lo, Math.min(0.5, lim)));
     }
@@ -1217,7 +1238,7 @@ export function layout(model, opts = {}) {
     const info = satInfo.get(e);
     const M = outNodes[info.main], S = outNodes[info.sat];
     const frac = (info.slot + 1) / (info.of + 1);
-    const fm = info.of === 1 && info.side === 'below' && M.m.loop ? 0.75 : frac;
+    const fm = info.of === 1 && info.side === 'below' && M.m.loop ? Math.max(0.75, Math.min(0.9, 0.5 + (M.m.loopW / 2 + 6) / M.w)) : frac;
     let pm, ps;
     if (info.side === 'above') { pm = port(M, 'u', fm); ps = port(S, 'd', 0.5); } else { pm = port(M, 'd', fm); ps = port(S, 'u', 0.5); }
     if (info.side === 'above' && S.m.shape === 'doc') ps.y -= 2;
@@ -1357,8 +1378,8 @@ export function layout(model, opts = {}) {
     if (!r) continue;
     const pts = r.points;
     let labelPos = null, lb = null;
-    if (e.label) {
-      lb = labelBox(e.label);
+    if (e.label || e.context) {
+      lb = labelBox(e.label, e.context);
       const segs = [];
       for (let i = 0; i + 1 < pts.length; i++) {
         const [x1, y1] = pts[i], [x2, y2] = pts[i + 1];
@@ -1404,7 +1425,7 @@ export function layout(model, opts = {}) {
         }
       }
     }
-    outEdges.push({ connectorIndex: e.idx, kind: e.kind, from: e.from, to: e.to, points: pts, label: e.label || '',
+    outEdges.push({ connectorIndex: e.idx, kind: e.kind, from: e.from, to: e.to, points: pts, label: e.label || '', context: e.context || '',
       labelPos, labelBox: lb, stepPos: e.stepPos || null, card: e.card, gates, steps: vf.connectorSteps[e.idx] || [], connector: e.c });
   }
   outEdges.sort((p, q) => p.connectorIndex - q.connectorIndex);
@@ -1428,8 +1449,8 @@ export function pointAlongPath(pts, t) {
   return [l[0], l[1]];
 }
 
-export function labelBox(text) {
-  const lines = wrapText(text, 150, 11.5);
+export function labelBox(text, context = '') {
+  const lines = [...(text ? wrapText(text, 150, 11.5) : []), ...(context ? [context] : [])];
   const w = Math.max(...lines.map((l) => textWidth(l, 11.5))) + 10;
   return { w: Math.ceil(w), h: 15 * lines.length + 4, lines };
 }

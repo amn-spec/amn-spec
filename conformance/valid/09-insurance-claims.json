@@ -38,7 +38,8 @@
       "label": "Claim filed",
       "in": "insurer",
       "trigger": "human",
-      "channel": "app"
+      "channel": "app",
+      "untrusted": true
     },
     {
       "id": "mail",
@@ -46,7 +47,8 @@
       "label": "Claim email",
       "in": "insurer",
       "trigger": "event",
-      "source": "inbox"
+      "source": "inbox",
+      "untrusted": true
     },
     {
       "id": "broker",
@@ -55,7 +57,8 @@
       "in": "insurer",
       "trigger": "a2a",
       "protocol": "a2a",
-      "caller": "broker"
+      "caller": "broker",
+      "untrusted": true
     },
     {
       "id": "pii",
@@ -239,17 +242,20 @@
     {
       "from": "orch",
       "to": "reader",
-      "kind": "delegate"
+      "kind": "delegate",
+      "context": "brief"
     },
     {
       "from": "orch",
       "to": "coverage",
-      "kind": "delegate"
+      "kind": "delegate",
+      "context": "brief"
     },
     {
       "from": "orch",
       "to": "fraud",
-      "kind": "delegate"
+      "kind": "delegate",
+      "context": "brief"
     },
     {
       "from": "reader",

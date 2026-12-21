@@ -144,6 +144,10 @@ STORE_SCOPES: Tuple[str, ...] = ("turn", "session", "user", "project", "shared")
 STORE_TYPES: Tuple[str, ...] = ("memory", "knowledge", "database", "files")
 # What a tool does, where it matters for review; absent means an ordinary tool.
 TOOL_TYPES: Tuple[str, ...] = ("code", "computer")
+# Kinds that can carry ``untrusted: true``: the places text written by outsiders gets in.
+UNTRUSTED_KINDS: FrozenSet[str] = frozenset({"start", "tool", "mcp-server", "store", "external-system"})
+# How much of its own context a caller passes to the agent it delegates to.
+CONTEXT_MODES: Tuple[str, ...] = ("full", "brief")
 MODEL_HOSTING: Tuple[str, ...] = ("vendor-api", "cloud-marketplace", "local")
 STEP_STATUSES: Tuple[str, ...] = ("ok", "error", "retried", "skipped")
 

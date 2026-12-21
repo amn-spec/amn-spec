@@ -40,7 +40,8 @@
       "label": "PR opened",
       "in": "ci",
       "trigger": "event",
-      "source": "github"
+      "source": "github",
+      "untrusted": true
     },
     {
       "id": "ask",
@@ -64,7 +65,8 @@
       "in": "ci",
       "model": "large",
       "loop": {
-        "max": 3
+        "max": 3,
+        "budget": "$2"
       }
     },
     {
@@ -149,7 +151,8 @@
       "kind": "mcp-server",
       "label": "GitHub MCP",
       "in": "third-party",
-      "transport": "http"
+      "transport": "http",
+      "untrusted": true
     },
     {
       "id": "gh.get_diff",
@@ -231,17 +234,20 @@
     {
       "from": "lead",
       "to": "sec",
-      "kind": "delegate"
+      "kind": "delegate",
+      "context": "brief"
     },
     {
       "from": "lead",
       "to": "cor",
-      "kind": "delegate"
+      "kind": "delegate",
+      "context": "brief"
     },
     {
       "from": "lead",
       "to": "sty",
-      "kind": "delegate"
+      "kind": "delegate",
+      "context": "brief"
     },
     {
       "from": "sec",

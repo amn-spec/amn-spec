@@ -1,0 +1,7 @@
+amn
+  start api "Call"
+  agent a "Lead" badge="any"
+  agent b "Helper" badge="any"
+  start -> a
+  a =>[context=some] b
+  a -> end returned

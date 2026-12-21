@@ -2,7 +2,7 @@
 
 import { GATE_GLYPHS, TYPE_GLYPHS, gateBy } from '../catalogue.js';
 import {
-  f, glyph, rrect, hexa, doc, cyl, diamond, octa, slab, circleEvent, esc, textWidth, hookBox, detMark,
+  f, glyph, rrect, hexa, doc, cyl, diamond, octa, slab, circleEvent, esc, textWidth, hookBox, detMark, warnMark,
   KIND_GLYPH, START_GLYPH, END_GLYPH, ENV_GLYPH, FAMILY_CLASS,
 } from './glyphs.js';
 import { drawLegend, legendWidth } from './legend.js';
@@ -31,7 +31,7 @@ export function css(P, theme = 'light', tint = true) {
     `${S} .badge{fill:${t.badge}}${S} .bl{font-size:10.5px;font-weight:600;fill:${t.badgeInk}}` +
     `${S} .mband{fill:${t.band}}${S} .cbox{fill:none}` +
     `${S} text{fill:currentColor}${S} .nl{font-size:13px}${S} .b{font-weight:600}${S} .s{font-size:11.5px;opacity:.72}${S} .el{font-size:11.5px}` +
-    `${S} .card{font-size:11.5px;font-weight:700}` +
+    `${S} .lim{font-size:10.5px;font-weight:600}${S} .i{font-style:italic}${S} .card{font-size:11.5px;font-weight:700}` +
     `${S} .inferred{opacity:.55}` +
     `${S} .hit{stroke:transparent;fill:none;stroke-width:12}` +
     `${S} .stepn{fill:currentColor}${S} .stept{fill:${t.paper};font-size:10px;font-weight:700}` +
@@ -123,12 +123,12 @@ function drawEdge(P, e) {
 
 function drawEdgeText(e) {
   let s = '';
-  if (e.label && e.labelPos) {
+  if ((e.label || e.context) && e.labelPos) {
     const [x, y] = e.labelPos;
     const { w, h, lines } = e.labelBox;
     s += `<rect x="${f(x - w / 2)}" y="${f(y - h / 2)}" width="${f(w)}" height="${f(h)}" rx="4" class="paper" opacity=".92"/>`;
     lines.forEach((l, i) => {
-      s += `<text x="${f(x)}" y="${f(y - h / 2 + 14 + i * 15)}" text-anchor="middle" class="el">${esc(l)}</text>`;
+      s += `<text x="${f(x)}" y="${f(y - h / 2 + 14 + i * 15)}" text-anchor="middle" class="el${e.context && i === lines.length - 1 ? ' i' : ''}">${esc(l)}</text>`;
     });
   }
   // a fan-out count sits once at the fork, just after the source
@@ -219,7 +219,7 @@ function drawNode(n) {
   if (m.inside) {
     const lines = m.lines, sub = m.sub;
     const total = lines.length * 16 + sub.length * 14;
-    let ty = cy - total / 2 + 12;
+    let ty = cy - total / 2 + (m.shape === 'cyl' ? 17 : 12); // clear of a cylinder's lid
     for (const l of lines) { s += `<text x="${f(tx)}" y="${f(ty)}" class="nl b">${esc(l)}</text>`; ty += 16; }
     for (const l of sub) { s += `<text x="${f(tx)}" y="${f(ty - 1)}" class="nl s">${esc(l)}</text>`; ty += 14; }
   } else {
@@ -234,13 +234,20 @@ function drawNode(n) {
   if (m.loop) {
     const lx = m.inside ? cx : x + w, ly = m.inside ? y + h : y + h - 4;
     const lp = n.el.loop || {};
-    const tip = [lp.until ? `until ${lp.until}` : '', lp.max != null ? `max ${lp.max}` : ''].filter(Boolean).join(', ');
-    s += `<g class="loop"><title>${esc('Loop' + (tip ? ': ' + tip : ''))}</title><circle cx="${f(lx)}" cy="${f(ly)}" r="10" class="paper" stroke="currentColor" stroke-width="1.4"/>` +
-      glyph('loop', lx, ly, 12, 1.5) + '</g>';
+    const tip = [lp.until ? `until ${lp.until}` : '', lp.max != null ? `max ${lp.max}` : '', lp.budget != null ? `budget ${lp.budget}` : ''].filter(Boolean).join(', ');
+    s += `<g class="loop"><title>${esc('Loop' + (tip ? ': ' + tip : ''))}</title>`;
+    if (m.loopText) {
+      const px = m.inside ? lx - m.loopW / 2 : lx - 10;
+      s += `<rect x="${f(px)}" y="${f(ly - 10)}" width="${f(m.loopW)}" height="20" rx="10" class="paper" stroke="currentColor" stroke-width="1.4"/>` +
+        glyph('loop', px + 11, ly, 11, 1.5) + `<text x="${f(px + 21)}" y="${f(ly + 3.8)}" class="lim">${esc(m.loopText)}</text></g>`;
+    } else {
+      s += `<circle cx="${f(lx)}" cy="${f(ly)}" r="10" class="paper" stroke="currentColor" stroke-width="1.4"/>` + glyph('loop', lx, ly, 12, 1.5) + '</g>';
+    }
   }
   if (m.lock) {
     s += `<circle cx="${f(x + 2)}" cy="${f(y + 2)}" r="10" class="paper" stroke="currentColor" stroke-width="1.4"/>` + glyph('lock', x + 2, y + 2.5, 11, 1.4);
   }
+  if (m.untrusted) s += warnMark(x + (m.lock || m.det ? 26 : 3), y + 2);
   if (m.det) {
     // on shapes without corners, put the mark at the top-left of the bounding box
     s += m.lock ? detMark(x + 2, y + h - 2) : detMark(x + (m.shape === 'oct' || m.shape === 'dia' ? 4 : 1), y + (m.shape === 'oct' || m.shape === 'dia' ? 4 : 1));
@@ -330,7 +337,7 @@ export function toSVG(L, model, opts = {}) {
   for (const [id, ns] of Object.entries(es)) {
     const n = L.nodes[id];
     if (!n) continue;
-    out.push(`<g class="amn-el-steps" data-id="${esc(id)}">${ns.map((k, i) => stepBadge(n.x + 4 + i * 22, n.y - 2, k)).join('')}</g>`);
+    out.push(`<g class="amn-el-steps" data-id="${esc(id)}">${ns.map((k, i) => stepBadge(n.x + (n.m.untrusted ? 26 : 4) + i * 22, n.y - 2, k)).join('')}</g>`);
   }
   if (legend.svg) out.push(legend.svg);
   out.push('</svg>');

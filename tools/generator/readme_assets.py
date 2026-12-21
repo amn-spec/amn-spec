@@ -129,7 +129,7 @@ ROWS = [
     ("Context", "document and cylinder · what an actor knows",
      [("prompt", "Prompt"), ("skill", "Skill"), ("store", "Store"), ("store-memory", "Agent memory"), ("store-knowledge", "Knowledge base"), ("artifact", "Artifact")]),
     ("Control", "diamond, octagon, notched block",
-     [("decision", "Decision"), ("gate", "Gate: person"), ("gate-code", "Gate: code"), ("gate-model", "Gate: model"), ("hook", "Hook"), ("deterministic", "Deterministic"), ("loop", "Loop")]),
+     [("decision", "Decision"), ("gate", "Gate: person"), ("gate-code", "Gate: code"), ("gate-model", "Gate: model"), ("hook", "Hook"), ("deterministic", "Deterministic"), ("loop", "Loop"), ("untrusted", "Untrusted input")]),
     ("Start events", "thin circle · marker says who invoked it",
      [("start-human", "Human"), ("start-a2a", "Agent (A2A)"), ("start-mcp", "MCP / tool"), ("start-spawn", "Parent spawn"), ("start-schedule", "Schedule"), ("start-webhook", "Webhook"), ("start-api", "API / SDK")]),
     ("End events", "thick circle · marker says how it ends",
@@ -144,7 +144,7 @@ ROWS = [
 def sheet(theme):
     t = THEMES[theme]
     w = 1280
-    left, cell, s, rh, top = 48, 132, 52, 104, 96
+    left, cell, s, rh, top = 48, 115, 52, 104, 96
     h = top + len(ROWS) * rh + 28
     b = [f'<text x="{left}" y="56" font-family="{FONT}" font-size="26" font-weight="700" fill="{t["fg"]}">The AMN symbol set</text>',
          f'<text x="{w - left}" y="56" text-anchor="end" font-family="{FONT}" font-size="15" fill="{t["muted"]}">'

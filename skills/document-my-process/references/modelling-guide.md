@@ -19,7 +19,7 @@ Put everything you can touch directly inside it. Services you reach over the net
 ## 2. Who you are and what you run on
 
 - You are an `agent`. Set your `model` to the id of a `model` declared outside every environment, unless the weights run inside your environment.
-- Any agent you spawned is also an `agent`, joined to you by a `delegate` connector. Set `returns: false` if you gave control away for good, and `async: true` if you did not wait.
+- Any agent you spawned is also an `agent`, joined to you by a `delegate` connector. Set `returns: false` if you gave control away for good, and `async: true` if you did not wait. Say what it started with when you know: `context: brief` if it only got the task you wrote, `context: full` if it started with your whole conversation.
 - The person who asked is a `start` event with `trigger: human`. Another agent calling you is `trigger: a2a`; a scheduler is `schedule`; a webhook is `event`.
 
 ## 3. Your tools, and where each comes from
@@ -34,6 +34,10 @@ Every tool says what provides it. This is the question readers ask first: where 
 | A function in the team's own code | `tool` with `provider: custom` |
 
 Give every tool a `side`: `read`, `write` or `irreversible` (cannot be undone: payments, sends, deletes, force pushes).
+
+Mark every place outsiders' text reached you with `untrusted: true`: web search and fetch, a browser, an inbox, public issues, uploaded files. Leave it off your user's own messages and your team's own files.
+
+If you worked under limits you can see, put them on your `loop`: `max` for rounds or turns, `budget` for a spend cap with its unit (`"$5"`).
 
 ## 4. Hooks and deterministic checks
 

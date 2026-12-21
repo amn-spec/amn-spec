@@ -2,7 +2,7 @@ amn "An agent with two tools"
   models { model main "General model" }
   start human "User asks" via chat
   agent helper "Helper agent" on main
-  tool search "Web search" side=read provider=builtin
+  tool search "Web search" side=read provider=builtin untrusted=true
   mcp mail "Email server" transport=stdio tools send(write)
   start -> helper
   helper ~> search

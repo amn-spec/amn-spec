@@ -157,6 +157,14 @@ export function detMark(x, y, s = 9) {
   return `<rect class="amn-det" x="${f(x - s / 2)}" y="${f(y - s / 2)}" width="${f(s)}" height="${f(s)}" fill="currentColor"/>`;
 }
 
+/** Untrusted input mark: a warning triangle where text written by outsiders gets in. */
+export function warnMark(cx, cy, s = 20) {
+  const k = s / 20;
+  const at = (dx, dy) => `${f(cx + dx * k)} ${f(cy + dy * k)}`;
+  return `<g class="amn-untrusted"><path d="M${at(0, -9)}L${at(10, 8)}H${f(cx - 10 * k)}Z" class="paper" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>` +
+    `<path d="M${at(0, -3)}V${f(cy + 2.4 * k)}M${at(0, 5.3)}V${f(cy + 5.4 * k)}" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></g>`;
+}
+
 export function slab(x, y, w, h, cls, sw = 2, dash = null) {
   const s = h * 0.42;
   return `<polygon points="${pts([x + s, y], [x + w, y], [x + w - s, y + h], [x, y + h])}" ${attrs(cls, sw, dash)}/>`;

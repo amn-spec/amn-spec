@@ -15,7 +15,8 @@
       "label": "Partner agent request",
       "trigger": "a2a",
       "caller": "partner",
-      "protocol": "a2a"
+      "protocol": "a2a",
+      "untrusted": true
     },
     {
       "id": "svc",

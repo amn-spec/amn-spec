@@ -45,7 +45,7 @@ def fmt(v):
 
 
 # =====================================================================
-# 1. Catalogue: 42 symbols + 5 connectors
+# 1. Catalogue: 43 symbols + 5 connectors
 # =====================================================================
 FAMILY_ORDER = ["actor", "capability", "context", "control", "event", "environment", "model"]
 
@@ -479,6 +479,13 @@ def drawio_symbol(it):
             p = e.vertex(st, 0, 0, w, h, label, amn=amn)
             e.glyph(g, p, 17, (0.5, 0.5), (0, 0), sw=1.6)
             return e, w, h
+        if iid == "untrusted":
+            w, h = 28, 25
+            sten = outline_stencil("untrusted", w, h, [("fill", [poly((w / 2, 0), (w, h), (0, h))])])
+            st = NODE.replace("whiteSpace=wrap;", "") + BELOW + f"shape=stencil({drawio_compress(sten)});aspect=fixed;strokeWidth=1.5;"
+            p = e.vertex(st, 0, 0, w, h, label, amn=amn)
+            e.glyph(g, p, 15, (0.5, 0.5), (0, 3), sw=1.7)
+            return e, w, h
         if iid == "hook":
             w, h = SZ["capability"]
             n = h * 0.2
@@ -769,6 +776,10 @@ def ex_symbol(it):
             w = h = 34
             g.ellipse(0, 0, w, h)
             g.glyph(gl, w / 2, h / 2, 20)
+        elif iid == "untrusted":
+            w, h = 36, 32
+            g.line([(w / 2, 0), (w, h), (0, h), (w / 2, 0)], closed=True)
+            g.glyph(gl, w / 2, h / 2 + 4, 20)
         elif iid == "hook":
             w, h = 170, 52
             n = h * 0.2
@@ -887,11 +898,11 @@ def validate_excalidraw(text, expected):
 def main():
     check = "--check" in sys.argv
     items = catalogue()
-    assert len(items) == 42, len(items)
+    assert len(items) == 43, len(items)
     drawio, meta = build_drawio(items)
-    validate_drawio(drawio, 42 + len(CONNECTORS))
+    validate_drawio(drawio, 43 + len(CONNECTORS))
     exc = build_excalidraw(items)
-    validate_excalidraw(exc, 42 + len(CONNECTORS))
+    validate_excalidraw(exc, 43 + len(CONNECTORS))
     files = {os.path.join(OUT, "drawio", "amn.drawio.xml"): drawio,
              os.path.join(OUT, "excalidraw", "amn.excalidrawlib"): exc}
     stale = []

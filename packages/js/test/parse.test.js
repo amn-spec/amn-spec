@@ -237,6 +237,22 @@ describe('environments', () => {
 });
 
 describe('flow statements', () => {
+  test('delegate options: count, async and context, each optional', () => {
+    const del = (/** @type {string} */ opts) => { const { from, to, kind, ...rest } = doc(`agent a "A"\nagent b "B"\na =>${opts} b`).connectors[0]; return rest; };
+    assert.deepEqual(del('[context=brief]'), { context: 'brief' });
+    assert.deepEqual(del('[async, context=full]'), { async: true, context: 'full' });
+    assert.deepEqual(del('[3, context=brief]'), { count: 3, context: 'brief' });
+    assert.deepEqual(del('[*, async, context=full]'), { count: '*', async: true, context: 'full' });
+    for (const bad of ['[context=some]', '[context]', '[depth=2]', '[context=brief, async]', '[]']) assert.throws(() => del(bad), AmnSyntaxError, bad);
+    assert.throws(() => doc('agent a "A"\nagent b "B"\na ->[context=brief] b'), AmnSyntaxError);
+  });
+
+  test('untrusted and loop budget', () => {
+    const m = doc('start event mail untrusted=true\nagent a "A" loop max=30 budget=$5');
+    assert.equal(el(m, 'mail').untrusted, true);
+    assert.deepEqual(el(m, 'a').loop, { max: 30, budget: '$5' });
+  });
+
   test('fan-out: every left node to every right node', () => {
     const m = doc('agent a "A"; agent b "B"; agent c "C"; agent d "D"\na, b -> c, d');
     assert.deepEqual(m.connectors.map((c) => `${c.from}>${c.to}`), ['a>c', 'a>d', 'b>c', 'b>d']);

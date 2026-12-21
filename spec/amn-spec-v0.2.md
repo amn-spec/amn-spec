@@ -51,10 +51,11 @@ Seven families. The outline names the family; the glyph inside names the kind.
 | **Environments**: where it runs | box with a thick top edge | `env <kind>`; `env third-party` is dashed with a lock |
 | **Models** | slab | `model`, declared in a `models { }` block |
 
-Two markers go on any symbol:
+Three markers add a fact to a symbol:
 
 - **Deterministic**: a solid square on the top-left corner means plain code, not a model. Hooks and code gates always carry it; write `deterministic=true` for anything else.
-- **Loop**: a circular arrow badge means the element repeats. Write `loop max=3` or `loop until="tests pass"`.
+- **Loop**: a circular arrow badge means the element repeats. Write `loop until="tests pass" max=30 budget=$5`; the badge shows the limits, a number of rounds and what it may spend.
+- **Untrusted**: a warning triangle marks where text written by outsiders gets in, such as an inbound email, a web page or a public issue. Write `untrusted=true` on a start, tool, MCP server, store or external system. Follow the arrows from a triangle to see which agents read that text, and what those agents can do.
 
 ### Starts and ends
 
@@ -118,7 +119,7 @@ Four kinds of store and tool matter enough in agent systems to get their own gly
 
 ### Environments
 
-An environment is where something runs. Kinds: `developer-machine`, `sandbox`, `vendor-hosted`, `self-hosted`, `client-device`. A place you do not run and cannot see into, such as a third-party MCP server or a payment provider, is `env third-party { … }`, drawn dashed with a lock. Environments nest.
+An environment is where something runs. Kinds: `developer-machine`, `sandbox`, `vendor-hosted`, `self-hosted`, `client-device`. A place you do not run and cannot see into, such as a third-party MCP server or a payment provider, is `env third-party { … }`, drawn dashed with a lock. Environments nest. `third-party` says who owns the place; the [untrusted marker](#symbols) says where outsiders' text gets in. A payments provider is usually the first and not the second.
 
 ### Models
 
@@ -144,6 +145,7 @@ Four lines. The line style carries the relation; the head carries direction.
 | **Delegate** | `a => b` | Hand a task to another agent and wait for the result |
 | | `a =>> b` | Hand it over for good (a handoff: no return) |
 | | `a =>[3] b`, `a =>[*, async] b` | Fan out to several copies, or don't wait |
+| | `a =>[context=brief] b`, `a =>[context=full] b` | What the agent starts with: only the task it is given, or everything the caller has seen. Drawn as *brief only* or *full context* on the arrow |
 | **Invoke** | `a ~> t` | Call a tool, an MCP tool (`a ~> server.tool`) or a model call |
 | **Read / write** | `a reads store:x`, `a writes artifact:y`, `a readwrites store:z`, or `a ..> y` | Load context or persist state; the arrow points the way data moves |
 
@@ -163,7 +165,7 @@ One error and eight warnings, each with a name you can search for. The exact che
 | `tool-provider` | A tool does not say what provides it |
 | `model-stated` | An agent, model call or model gate does not name its model |
 | `deterministic-no-model` | Something marked as plain code names a model |
-| `loop-limit` | A loop has no `until` and no `max` |
+| `loop-limit` | A loop has no `until`, no `max` and no `budget` |
 
 ## The diagram
 
@@ -187,7 +189,7 @@ amn run "Answering one question"
 
 ## Examples
 
-Each example is a conformance fixture; the rendered SVGs are in [`examples/rendered/`](../examples/rendered/).
+The rendered SVGs are in [`examples/simple/`](../examples/simple/) and [`examples/rendered/`](../examples/rendered/).
 
 ### An agent with two tools
 
@@ -196,7 +198,7 @@ amn "An agent with two tools"
   models { model main "General model" }
   start human "User asks" via chat
   agent helper "Helper agent" on main
-  tool search "Web search" side=read provider=builtin
+  tool search "Web search" side=read provider=builtin untrusted=true
   mcp mail "Email server" transport=stdio tools send(write)
   start -> helper
   helper ~> search
@@ -209,7 +211,7 @@ amn "An agent with two tools"
 ```amn
 amn "Ask a person before an irreversible action"
   models { model main "General model" }
-  start human "Customer asks for a refund" via chat
+  start human "Customer asks for a refund" via chat untrusted=true
   agent support "Support agent" on main
   gate ok "Team lead approves"
   env third-party {
@@ -228,7 +230,7 @@ amn "Ask a person before an irreversible action"
 ```amn
 amn "Router with handoffs"
   models { model main "General model"; model small "Small model" }
-  start human "Customer writes" via chat
+  start human "Customer writes" via chat untrusted=true
   agent triage "Triage" on small
   agent billing "Billing agent" on main
   agent tech "Tech support agent" on main
@@ -265,13 +267,47 @@ amn "A coding agent with a hook, and where its tools come from"
     hook nopush "Block force push" at coder event=pre-tool matcher="Bash(git push --force*)" effect=block
   }
   env third-party {
-    mcp tracker "Issue tracker" transport=http tools search_issues(read)
+    mcp tracker "Issue tracker" transport=http untrusted=true tools search_issues(read)
   }
   start -> coder
   coder ~> bash
   coder ~> git.commit
   coder ~> tracker.search_issues
   coder -> end returned "Done"
+```
+
+### A team working from one shared list
+
+The lead writes tasks to a shared store and starts three workers. Each worker gets only a brief, then takes tasks from the store and marks them done until none are left. Nobody passes work along by message; the store is the one place to look.
+
+```amn
+amn "A team working from one shared task list"
+  models { model big "Large model"; model fast "Fast model" }
+  start human "User sets a goal" via chat
+  store tasks "Task list" type=database scope=shared
+  agent lead "Team lead" on big writes tasks
+  agent worker "Worker" on fast loop until="no open tasks" max=30 budget=$5
+    readwrites tasks
+  start -> lead
+  lead =>[3, async, context=brief] worker
+  lead -> end artifact "Finished work"
+```
+
+### A long job, one session at a time
+
+Some jobs outlast one context window. A setup session writes a plan to a store and hands over for good. Every work session after that starts fresh, reads the plan and progress, does one piece and writes down where it got to. What the next session knows is exactly what is in the store.
+
+```amn
+amn "A long job, one session at a time"
+  models { model main "Coding model" }
+  start human "Project brief" via cli
+  store notes "Plan and progress" type=files scope=project
+  agent setup "Setup session" on main writes notes
+  agent work "Work session" on main loop until="every task done" max=20 budget=$50
+    readwrites notes
+  start -> setup
+  setup =>>[context=brief] work
+  work -> end artifact "Finished project"
 ```
 
 ## Text syntax
@@ -291,7 +327,8 @@ clause      := "on" id ("," id)* | ("reads" | "writes" | "readwrites") ref ("," 
 flow        := nodes (arrow nodes)+ [":" label]
 nodes       := node ("," node)*
 node        := id | id "." id | keyword id [string] clause* | "end" outcome [string] attr*
-arrow       := "->" | "~>" | "..>" | ("=>" | "=>>") ["[" (count | "*" | "async") ("," "async")? "]"]
+arrow       := "->" | "~>" | "..>" | ("=>" | "=>>") ["[" option ("," option)* "]"]
+option      := count | "*" | "async" | "context=" ("full" | "brief")        # each at most once, in this order
 step        := "step" id [arrow id] [string] attr*
 ref         := [keyword ":"] id
 attr        := key "=" (number | string | word | "true" | "false")
@@ -311,7 +348,7 @@ The JSON model is the source of truth; the text and the picture are views of it.
   "meta": { "title": "Ask a person before an irreversible action" },
   "elements": [
     { "id": "main", "kind": "model", "label": "General model" },
-    { "id": "start", "kind": "start", "trigger": "human", "label": "Customer asks for a refund", "channel": "chat" },
+    { "id": "start", "kind": "start", "trigger": "human", "label": "Customer asks for a refund", "channel": "chat", "untrusted": true },
     { "id": "support", "kind": "agent", "label": "Support agent", "model": "main" },
     { "id": "ok", "kind": "gate", "label": "Team lead approves" },
     { "id": "third-party", "kind": "environment", "trust": "third-party" },
@@ -355,6 +392,7 @@ Spec and icons under CC BY 4.0, code under MIT. Semantic versions: v0.x may brea
 | Term | Meaning in AMN |
 | --- | --- |
 | Actor | Something that reasons and decides: an agent, a human or an external system |
+| Brief | A delegate whose agent starts fresh with only the task it is given, not the caller's context |
 | Capability | Something an actor calls: a tool, an MCP server or a model call |
 | Delegate | Passing a task to another agent; by default the caller waits for the result |
 | Deterministic | Plain code, not a model: the same input always gives the same result |
@@ -366,3 +404,4 @@ Spec and icons under CC BY 4.0, code under MIT. Semantic versions: v0.x may brea
 | Side effect | Whether a tool only reads, writes, or does something that cannot be undone |
 | Store | Anything an agent reads from or writes to that outlives one call: memory, a knowledge base, a database, files |
 | Tool provider | What a tool belongs to: the harness, an MCP server, an outside API, or your own code |
+| Untrusted | Text written by outsiders gets in here, so it may carry instructions meant to mislead the agent |

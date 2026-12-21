@@ -38,9 +38,10 @@ Every element has `id` (unique; a letter, then letters, digits, `-` or `_`, with
 | `in` | `id` of the environment that holds this element |
 | `model` | The model the element uses: one model id, or a list (first is the main one, the rest are fallbacks). Text: `on m1, m2` |
 | `badge` | Short text for the top-right badge (by default the name of the model in `model`) |
-| `loop` | `{ "until": "…", "max": n }`: the element repeats |
+| `loop` | `{ "until": "…", "max": n, "budget": "$5" }`: the element repeats. `max` is a number of rounds; `budget` is text with its unit (`"$5"`, `"200k tokens"`). Renderers write `max` and `budget` on the loop badge |
 | `side` | `read`, `write` or `irreversible`: what a call does to the world |
 | `deterministic` | `true` when the element is plain code, not a model: the same input always gives the same result. Drawn as a solid square on the top-left corner. Implied for `hook` and for a gate with `by: "code"` |
+| `untrusted` | `true` where text written by outsiders gets in: an inbound email, a web page, a file someone uploaded. Only on `start`, `tool`, `mcp-server`, `store` and `external-system`. Drawn as a warning triangle. An MCP server also carries the mark when one of its tools has it. This is not the same as an environment's `trust`, which says who owns a place |
 | `inferred` | `true` when the author (usually an agent) guessed the element rather than observed it. Viewers draw it faded |
 | `x`, `y`, `w`, `h` | Optional layout hints. Renderers may ignore them |
 
@@ -106,7 +107,7 @@ Hook `effect` values: `block`, `modify`, `inject`, `allow`, `log`.
 | `write` | `..>` into a context element, or `writes` | actor or model call → store or artifact |
 | `read-write` | `readwrites` | actor or model call → store or artifact, both ways |
 
-Optional connector fields: `id`, `label`, `inferred`. On `delegate` only: `returns` (`false` when the caller hands the work over for good, a handoff; absent means it waits for the result), `count` (a whole number from 1, or `"*"` for "as many as needed"), `async` (`true` when the caller does not wait).
+Optional connector fields: `id`, `label`, `inferred`. On `delegate` only: `returns` (`false` when the caller hands the work over for good, a handoff; absent means it waits for the result), `count` (a whole number from 1, or `"*"` for "as many as needed"), `async` (`true` when the caller does not wait), `context` (`full` when the agent starts with everything the caller has seen, `brief` when it starts fresh with only the task it is given; absent means not stated).
 
 Flow nodes are events, actors, decisions and gates, plus anything a `sequence` connector touches. Flow connectors are `sequence` and `delegate`.
 
@@ -176,14 +177,14 @@ A **ref** `k:id` names an element. If no element with that id exists by the end 
 
 ### Flow statements
 
-`nodes arrow [fan-out] nodes [arrow [fan-out] nodes]… [: label]`
+`nodes arrow [options] nodes [arrow [options] nodes]… [: label]`
 
 - `nodes` is a comma-separated list. Each is a reference (`id` or `server.tool`), an inline declaration (`gate ok "Sign-off"`), or `end <outcome> ["Label"]`.
 - Each arrow connects every node on its left to every node on its right.
 - A reference to an id not declared anywhere in the document is an error.
 - `: label` sets `label` on the connectors made by the **last** arrow of the statement. The label is the rest of the line up to `;` or `#`, trimmed; write it as a string (`: "a; b"`) to include those characters.
 - `=>>` makes a delegate with `returns: false`.
-- A fan-out after a delegate arrow sets fields on every connector that arrow makes: `=>[3]` sets `count: 3`, `=>[*]` sets `count: "*"`, `=>[async]` sets `async: true`, `=>[*, async]` sets both.
+- Options in brackets after a delegate arrow set fields on every connector that arrow makes: `=>[3]` sets `count: 3`, `=>[*]` sets `count: "*"`, `=>[async]` sets `async: true` and `=>[context=brief]` sets `context: "brief"`. Write them in that order when there are several: `=>[*, async, context=brief]`.
 - `..>` makes a `read` connector when the left node is a context element, and a `write` connector otherwise (decided once the whole document is read).
 - `-->` and `<=` were removed; using them is an error that says what to write instead.
 - An inline declaration's own clause connectors come before the connectors of the arrow that leads into it.
@@ -217,7 +218,7 @@ Terms used below:
 
 | Rule | Severity | Check |
 | --- | --- | --- |
-| `invalid` | error | `amn` is `"0.2"`; `elements` and `connectors` are arrays; `mode`, when present, is `"run"`. Every element has a valid unique `id` and a core `kind`; enum fields hold allowed values (`side`, `trigger`, `outcome`, `provider`, `by`, `env`, `trust`, `egress`, `scope`); `start` has `trigger`, `end` has `outcome`, `hook` has `attachedTo` naming an agent. `in`, `server`, `system`, `attachedTo` and every id in `model` name existing elements (`model` ids name models, `server` an MCP server, `in` an environment, and the `in` chain does not loop). Every connector has a core kind and existing ends; `returns`, `count` and `async` appear only on `delegate`. Connector ends match the table in section 3. Every run step's `from` and `to` exist. |
+| `invalid` | error | `amn` is `"0.2"`; `elements` and `connectors` are arrays; `mode`, when present, is `"run"`. Every element has a valid unique `id` and a core `kind`; enum fields hold allowed values (`side`, `trigger`, `outcome`, `provider`, `by`, `env`, `trust`, `egress`, `scope`); `start` has `trigger`, `end` has `outcome`, `hook` has `attachedTo` naming an agent. `in`, `server`, `system`, `attachedTo` and every id in `model` name existing elements (`model` ids name models, `server` an MCP server, `in` an environment, and the `in` chain does not loop). Every connector has a core kind and existing ends; `returns`, `count`, `async` and `context` appear only on `delegate`, and `context` is `full` or `brief`. `untrusted` is a boolean and appears only on the kinds listed in section 2; `loop.max` is a number and `loop.budget` a string. Connector ends match the table in section 3. Every run step's `from` and `to` exist. |
 | `flow-complete` | warning | There is at least one `start` and one `end`, and every flow node is reachable from a start along flow connectors. A human or external system with no flow connectors is exempt (it is called, not stepped through). |
 | `gate-reject-path` | warning | A gate decided by a person (`by` absent or `human`) has an approved branch and a rejected branch among its outgoing `sequence` connectors, and a timed-out branch when it has `timeout`. Labels match case-insensitively: containing `approv` → approved; `reject`, `declin` or `deny` → rejected; `time` → timed out. If exactly one outgoing connector has no label, it counts as approved. |
 | `unguarded-write` | warning | An `invoke` whose target side is `write` or `irreversible` and that crosses an environment edge, where no gate reaches the caller along flow connectors (walking backwards any distance; a caller that is itself a gate counts) and no hook with `effect` `block` or `modify` is attached to the caller. |
@@ -225,6 +226,6 @@ Terms used below:
 | `tool-provider` | warning | A `tool` without `server` does not say what provides it: `provider` `builtin` or `custom` passes; `api` needs `system` naming an existing element; `mcp` without `server` warns; no `provider` warns. |
 | `model-stated` | warning | A reasoning element that is not deterministic has no `model` and no `badge`. |
 | `deterministic-no-model` | warning | A deterministic element names a model (code that calls a model is not deterministic). |
-| `loop-limit` | warning | A `loop` has neither `until` nor `max`. |
+| `loop-limit` | warning | A `loop` has none of `until`, `max` and `budget`. |
 
 Findings are sorted by rule in the order of the table, then document-level findings, then element order, then connector order, then run-step order.

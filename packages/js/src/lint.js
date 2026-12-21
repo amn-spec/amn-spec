@@ -10,7 +10,7 @@ import {
   TOOL_PROVIDERS, AMN_VERSION, CORE_KINDS, CONNECTOR_KINDS, ACTOR_KINDS, REASONING_KINDS,
   CAPABILITY_KINDS, CONTEXT_KINDS, CONTAINER_KINDS, FLOW_KINDS, FLOW_CONNECTORS,
   START_TRIGGERS, END_OUTCOMES, ENV_KINDS, EGRESS, TRUST_LEVELS, STORE_SCOPES, STORE_TYPES, TOOL_TYPES, GATE_BY,
-  SIDES, SIDE_RANK, STEP_STATUSES, KIND_TO_ARROW, RULES, modelsOf, isDeterministic, gateBy,
+  CONTEXT_MODES, UNTRUSTED_KINDS, SIDES, SIDE_RANK, STEP_STATUSES, KIND_TO_ARROW, RULES, modelsOf, isDeterministic, gateBy,
 } from './catalogue.js';
 
 /**
@@ -134,13 +134,20 @@ export function lint(model) {
     }
     if (el.inferred !== undefined && typeof el.inferred !== 'boolean') bad('"inferred" must be true or false', { element: i });
     if (el.deterministic !== undefined && typeof el.deterministic !== 'boolean') bad('"deterministic" must be true or false', { element: i });
+    if (el.untrusted !== undefined) {
+      if (typeof el.untrusted !== 'boolean') bad('"untrusted" must be true or false', { element: i });
+      if (CORE_KINDS.includes(el.kind) && !UNTRUSTED_KINDS.has(el.kind)) bad('"untrusted" belongs on a start, tool, MCP server, store or external system', { element: i });
+    }
     if (el.model !== undefined && typeof el.model !== 'string'
       && !(Array.isArray(el.model) && el.model.length && el.model.every((/** @type {unknown} */ m) => typeof m === 'string'))) {
       bad('"model" must be a model id or a list of model ids', { element: i });
     }
     if (el.loop !== undefined) {
       if (!isObject(el.loop)) bad('"loop" must be an object', { element: i });
-      else if (el.loop.max !== undefined && typeof el.loop.max !== 'number') bad('"loop.max" must be a number', { element: i });
+      else {
+        if (el.loop.max !== undefined && typeof el.loop.max !== 'number') bad('"loop.max" must be a number', { element: i });
+        if (el.loop.budget !== undefined && typeof el.loop.budget !== 'string') bad('"loop.budget" must be text with its unit, such as "$5"', { element: i });
+      }
     }
     if (el.side !== undefined) checkEnum(el, i, 'side', SIDES);
     switch (el.kind) {
@@ -209,8 +216,11 @@ export function lint(model) {
     for (const f of ['returns', 'async', 'inferred']) {
       if (c[f] !== undefined && typeof c[f] !== 'boolean') bad(`"${f}" must be true or false`, { connector: i });
     }
-    if ((c.returns !== undefined || c.count !== undefined || c.async !== undefined) && c.kind !== 'delegate') {
-      bad('"returns", "count" and "async" belong on a delegate connector', { connector: i });
+    if (c.context !== undefined && !CONTEXT_MODES.includes(c.context)) {
+      bad(`"context": ${JSON.stringify(c.context)} is not one of ${CONTEXT_MODES.join(', ')}`, { connector: i });
+    }
+    if ((c.returns !== undefined || c.count !== undefined || c.async !== undefined || c.context !== undefined) && c.kind !== 'delegate') {
+      bad('"returns", "count", "async" and "context" belong on a delegate connector', { connector: i });
     }
   });
   steps.forEach((s, i) => {
@@ -345,8 +355,8 @@ export function lint(model) {
     if (det && modelsOf(el).length) {
       report('deterministic-no-model', `${label(id)} is plain code (a hook, a code gate or deterministic=true) but names a model`, at);
     }
-    if (isObject(el.loop) && el.loop.until === undefined && el.loop.max === undefined) {
-      report('loop-limit', `the loop on "${id}" has no stop condition (until) or maximum (max)`, at);
+    if (isObject(el.loop) && el.loop.until === undefined && el.loop.max === undefined && el.loop.budget === undefined) {
+      report('loop-limit', `the loop on "${id}" has no stop condition (until), maximum (max) or budget`, at);
     }
   }
 

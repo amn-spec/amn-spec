@@ -30,6 +30,7 @@ Everything you need is in this folder. It needs Python 3.9+ and nothing else.
 - **Honesty over polish.** Mark anything you did not directly observe with `"inferred": true` (elements, connectors or run steps). The viewer draws inferred items faded. Never invent tools, models or steps.
 - **Side effects.** Give every tool a `side`: `read`, `write` or `irreversible`.
 - **Where tools come from.** Give every tool a `provider`: `builtin` for your harness's own tools (Read, Write, Bash, web fetch), `api` with `system` naming the `external-system` it calls, or `custom`. Put MCP tools under their `mcp-server` and set its `transport` (`stdio` for a local server, `http` for a remote one).
+- **Untrusted input.** Set `untrusted: true` on each start, tool, MCP server, store or external system where text written by outsiders reached you, such as web pages, inbound email or public issues.
 - **Hooks.** Draw each hook your harness runs (settings hooks, pre-commit checks, policy scripts) as a `hook` with `attachedTo` your agent, its `event`, `matcher` and `effect`. Mark other pure-code checks `deterministic: true`. Only draw hooks you can see in your configuration; mark guesses `inferred`.
 - **Models.** Give every agent and model call a `model`. Mark plain-code checks as gates with `by: code`.
 - **Bounded size.** Keep diagrams to about 30 elements. Runs over about 200 steps: give each step a `phase` and collapse to one step per phase.

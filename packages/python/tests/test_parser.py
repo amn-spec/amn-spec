@@ -189,6 +189,23 @@ class Declarations(unittest.TestCase):
         with self.assertRaises(AmnSyntaxError):
             parse('amn\n  mcp s tools x(delete)')
 
+    def test_delegate_options(self):
+        def options(text):
+            c = parse(f'amn\n  agent a\n  agent b\n  a =>{text} b\n')["connectors"][0]
+            return {k: v for k, v in c.items() if k not in ("from", "to", "kind")}
+        self.assertEqual(options("[context=brief]"), {"context": "brief"})
+        self.assertEqual(options("[async, context=full]"), {"async": True, "context": "full"})
+        self.assertEqual(options("[3, context=brief]"), {"count": 3, "context": "brief"})
+        self.assertEqual(options("[*, async, context=full]"), {"count": "*", "async": True, "context": "full"})
+        for bad in ("[context=some]", "[context]", "[depth=2]", "[context=brief, async]", "[]"):
+            with self.assertRaises(AmnSyntaxError, msg=bad):
+                options(bad)
+
+    def test_untrusted_and_budget(self):
+        m = parse('amn\n  start event mail untrusted=true\n  agent a loop max=30 budget=$5\n')
+        self.assertIs(els(m)["mail"]["untrusted"], True)
+        self.assertEqual(els(m)["a"]["loop"], {"max": 30, "budget": "$5"})
+
     def test_loop_forms(self):
         m = parse('amn\n  agent a loop\n  agent b loop until=done max=50\n')
         self.assertEqual(els(m)["a"]["loop"], {})

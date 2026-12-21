@@ -1,17 +1,17 @@
-// "Learn AMN": the four README examples as a guided tour, then the cheatsheet.
+// "Learn AMN": the README examples as a guided tour, then the cheatsheet.
 const NOTES = {
   'agent-with-tools': {
     h: 'Start with an agent, its tools and its model',
     p: [
       'Line one is <code>amn</code> and the title. <code>models { … }</code> declares the models; <code>on main</code> says which one an element uses, and the badge on the element shows it.',
       'Every flow begins at a <strong>start event</strong>, whose marker says who invoked the agent (here a person in chat), and finishes at an <strong>end event</strong>, whose marker says how the result leaves.',
-      '<code>-&gt;</code> is a sequence ("then this happens"), <code>~&gt;</code> invokes a capability. Tools say their side effects: <code>read</code>, <code>write</code> or <code>irreversible</code>. They also say what provides them (<code>provider=builtin</code>, an MCP server, an API, or your own code). The linter warns when either is missing.',
+      '<code>-&gt;</code> is a sequence ("then this happens"), <code>~&gt;</code> invokes a capability. Tools say their side effects: <code>read</code>, <code>write</code> or <code>irreversible</code>. They also say what provides them (<code>provider=builtin</code>, an MCP server, an API, or your own code). The linter warns when either is missing. The warning triangle (<code>untrusted=true</code>) marks where outsiders\' text gets in, here from web pages.',
     ],
   },
   'delegate-to-helpers': {
     h: 'Delegate work to other agents',
     p: [
-      '<code>=&gt;</code> delegates: the caller hands a task to another agent. <code>[async]</code> says it does not wait; <code>=&gt;&gt;</code> hands the work over for good. Agents that run because of a delegate get a dashed border.',
+      '<code>=&gt;</code> delegates: the caller hands a task to another agent. <code>async</code> says it does not wait, and <code>context=brief</code> says the helper starts with only the task it is given; <code>=&gt;&gt;</code> hands the work over for good. Agents that run because of a delegate get a dashed border.',
       'Several elements can share one line, and the clauses after them (like <code>on fast</code>) apply to each. Mixed models show up at a glance in the badges and the model band.',
     ],
   },
@@ -32,8 +32,22 @@ const NOTES = {
   'where-it-runs': {
     h: 'Show where it runs',
     p: [
-      '<strong>Environments</strong> are containers with a thick top edge: a developer machine, a sandbox, vendor-hosted or self-hosted infrastructure, or a client device. Everything inside runs there.',
+      '<strong>Environments</strong> are containers with a thick top edge: a developer machine, a sandbox, vendor-hosted or self-hosted infrastructure, or a client device. Everything inside runs there. The loop badge shows the limits the agent works under: rounds (<code>max</code>) and spend (<code>budget</code>).',
       'A place you do not control, such as a third-party API or a remote MCP server, goes in <code>env third-party { … }</code>, drawn dashed with a lock.',
+    ],
+  },
+  'team-on-a-shared-list': {
+    h: 'Template: a team on one shared list',
+    p: [
+      'The lead writes tasks to a shared <strong>store</strong> and starts three workers with <code>=&gt;[3, async, context=brief]</code>. Each worker takes tasks from the store until none are left.',
+      'Workers never message each other, so the store is the one place to look when something goes wrong.',
+    ],
+  },
+  'long-job-across-sessions': {
+    h: 'Template: a long job across sessions',
+    p: [
+      'Some jobs outlast one context window. A setup session writes a plan and hands over for good with <code>=&gt;&gt;</code>.',
+      'Every work session after that starts fresh, reads the plan and progress from the store, does one piece and writes down where it got to.',
     ],
   },
 };
@@ -80,5 +94,5 @@ ${cheat}
   <a class="card" href="/examples/"><h3>Examples</h3><p>Common agent patterns and two full systems to copy from.</p></a>
 </div>
 </div>`;
-  return [{ file: 'learn.html', urlPath: '/learn', title: 'Learn', description: 'Learn the AMN text syntax in five minutes with four live examples and a cheatsheet.', body, scripts: ['/amn.js'] }];
+  return [{ file: 'learn.html', urlPath: '/learn', title: 'Learn', description: 'Learn the AMN text syntax in five minutes with live examples and a cheatsheet.', body, scripts: ['/amn.js'] }];
 }

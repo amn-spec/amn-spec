@@ -1,0 +1,168 @@
+{
+  "amn": "0.2",
+  "meta": {
+    "title": "Inbox assistant with untrusted input, passed context and loop limits"
+  },
+  "elements": [
+    {
+      "id": "main",
+      "kind": "model",
+      "label": "General model"
+    },
+    {
+      "id": "small",
+      "kind": "model",
+      "label": "Small model"
+    },
+    {
+      "id": "mail",
+      "kind": "start",
+      "label": "Email arrives",
+      "trigger": "event",
+      "source": "inbox",
+      "untrusted": true
+    },
+    {
+      "id": "uploads",
+      "kind": "store",
+      "label": "Customer uploads",
+      "type": "files",
+      "untrusted": true
+    },
+    {
+      "id": "forum",
+      "kind": "external-system",
+      "label": "Public forum",
+      "untrusted": true
+    },
+    {
+      "id": "search",
+      "kind": "tool",
+      "label": "Web search",
+      "side": "read",
+      "provider": "builtin",
+      "untrusted": true
+    },
+    {
+      "id": "posts",
+      "kind": "tool",
+      "label": "Read forum posts",
+      "side": "read",
+      "provider": "api",
+      "system": "forum"
+    },
+    {
+      "id": "lead",
+      "kind": "agent",
+      "label": "Inbox lead",
+      "model": "main",
+      "loop": {
+        "until": "inbox empty",
+        "max": 20,
+        "budget": "$5"
+      }
+    },
+    {
+      "id": "sorter",
+      "kind": "agent",
+      "label": "Sorter",
+      "model": "small",
+      "loop": {
+        "budget": "200k tokens"
+      }
+    },
+    {
+      "id": "reader",
+      "kind": "agent",
+      "label": "Reader",
+      "model": "small"
+    },
+    {
+      "id": "critic",
+      "kind": "agent",
+      "label": "Critic",
+      "model": "main"
+    },
+    {
+      "id": "writer",
+      "kind": "agent",
+      "label": "Reply writer",
+      "model": "main"
+    },
+    {
+      "id": "ask",
+      "kind": "start",
+      "label": "Ask by hand",
+      "trigger": "human",
+      "channel": "chat"
+    },
+    {
+      "id": "end-returned",
+      "kind": "end",
+      "label": "Reply sent",
+      "outcome": "returned"
+    }
+  ],
+  "connectors": [
+    {
+      "from": "uploads",
+      "to": "lead",
+      "kind": "read"
+    },
+    {
+      "from": "mail",
+      "to": "lead",
+      "kind": "sequence"
+    },
+    {
+      "from": "ask",
+      "to": "lead",
+      "kind": "sequence"
+    },
+    {
+      "from": "lead",
+      "to": "sorter",
+      "kind": "delegate",
+      "context": "brief"
+    },
+    {
+      "from": "lead",
+      "to": "reader",
+      "kind": "delegate",
+      "label": "one per email",
+      "count": "*",
+      "async": true,
+      "context": "brief"
+    },
+    {
+      "from": "lead",
+      "to": "writer",
+      "kind": "delegate",
+      "returns": false,
+      "async": true,
+      "context": "full"
+    },
+    {
+      "from": "reader",
+      "to": "search",
+      "kind": "invoke"
+    },
+    {
+      "from": "reader",
+      "to": "posts",
+      "kind": "invoke"
+    },
+    {
+      "from": "writer",
+      "to": "critic",
+      "kind": "delegate",
+      "count": 2,
+      "context": "full"
+    },
+    {
+      "from": "writer",
+      "to": "end-returned",
+      "kind": "sequence"
+    }
+  ]
+}

@@ -1,0 +1,22 @@
+[
+  {
+    "rule": "invalid",
+    "severity": "error",
+    "element": "start"
+  },
+  {
+    "rule": "invalid",
+    "severity": "error",
+    "element": "a"
+  },
+  {
+    "rule": "invalid",
+    "severity": "error",
+    "connector": 0
+  },
+  {
+    "rule": "invalid",
+    "severity": "error",
+    "connector": 1
+  }
+]

@@ -1,6 +1,6 @@
 amn "Ask a person before an irreversible action"
   models { model main "General model" }
-  start human "Customer asks for a refund" via chat
+  start human "Customer asks for a refund" via chat untrusted=true
   agent support "Support agent" on main
   gate ok "Team lead approves"
   env third-party {

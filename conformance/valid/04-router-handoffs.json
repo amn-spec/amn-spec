@@ -19,7 +19,8 @@
       "kind": "start",
       "label": "Customer writes",
       "trigger": "human",
-      "channel": "chat"
+      "channel": "chat",
+      "untrusted": true
     },
     {
       "id": "triage",

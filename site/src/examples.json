@@ -3,6 +3,8 @@
   "delegate-to-helpers": "A lead agent hands work to two helper agents on a cheaper model.",
   "approval-before-irreversible": "A person approves at a gate before an irreversible call into a payments provider, with the rejected branch drawn.",
   "where-it-runs": "A scheduled coding agent in a throwaway sandbox with limited network access.",
+  "team-on-a-shared-list": "Template: a lead fills a shared task list and three workers take tasks from it until none are left.",
+  "long-job-across-sessions": "Template: a job too long for one context window, handed from session to session through a store.",
   "support-agent": "A customer support agent: what it can call, what it reads and remembers, and where a person approves refunds.",
   "single-agent-tools": "The classic tool-using agent, drawn as a flow from start event to returned result.",
   "prompt-chain": "A fixed chain of model calls with a model gate that can stop the chain early.",
@@ -13,6 +15,7 @@
   "code-review": "A full code review agent: delegated reviewers in a sandbox, a code gate, MCP tools and several models.",
   "insurance-claims": "An insurance claim agent with a code gate, a person's approval with a timeout, and an escalation path.",
   "deployment": "A local coding agent calling a reviewer hosted by a vendor, with models running in different places.",
+  "untrusted-context-limits": "Where outsiders' text gets in, what context each helper is given, and the limits on every loop.",
   "build-session": "An agent drew this itself with the document-my-process skill, as a record of one working session.",
   "hooks-and-tool-providers": "A hook that blocks force pushes, and the three places a tool can come from.",
   "run": "A recorded run, step by step: open it to replay each step."

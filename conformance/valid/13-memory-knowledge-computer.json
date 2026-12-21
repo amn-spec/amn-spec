@@ -61,7 +61,8 @@
       "in": "box",
       "type": "computer",
       "side": "read",
-      "provider": "builtin"
+      "provider": "builtin",
+      "untrusted": true
     },
     {
       "id": "end-returned",
