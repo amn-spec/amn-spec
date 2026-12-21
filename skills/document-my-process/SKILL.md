@@ -1,0 +1,56 @@
+---
+name: document-my-process
+description: Draw your own setup, or the run you just finished, as an interactive AMN diagram page (one offline HTML file). Use when asked to document, diagram, explain or report how you did a task or how you are built.
+---
+
+# document-my-process
+
+Turn what you just did, or how you are built, into one self-contained HTML page drawn in AMN (Agent Modelling Notation). The page has flow, structure, deployment and run views, a detail panel for every element, a step-by-step run scrubber, and downloads for the JSON model, AMN text and SVG.
+
+Everything you need is in this folder. It needs Python 3.9+ and nothing else.
+
+## When to use
+
+- The user asks "document how you did that", "draw your setup", "diagram this agent", or wants a run report.
+- At the end of a long task, as a report attached to the output.
+- In CI or on a schedule, to keep an architecture page in step with an agent repository.
+
+## Workflow
+
+1. **Collect.** From your own context, list: where you run (environment), the model you run on, your tools and MCP servers, skills you loaded, subagents you spawned, memory you read or wrote, and who asked. For a run, walk your transcript and note each meaningful step: who acted, what they called, a one-line summary of the input and the result, timing if known, and status.
+2. **Redact.** Never paste prompts, secrets, tokens, personal data or file contents. Summarise them. Refer to a system prompt by name only.
+3. **Model.** Write an AMN JSON model with no coordinates. Start from a skeleton:
+   `python3 scripts/amn.py skeleton setup -o model.json` (your setup) or `python3 scripts/amn.py skeleton run -o model.json` (a run report), then rename, delete and add elements to match what you observed. See `references/cheatsheet.md` for every kind and field, `references/modelling-guide.md` for how to map an agent onto AMN, and `references/examples/` for worked models.
+4. **Validate.** `python3 scripts/amn.py validate model.json`. Fix every error (W1 to W7, S1). Warnings (W8 to W12, S2 to S4) are advice; fix them when you can.
+5. **Build the page.** `python3 scripts/amn.py page model.json -o report.html --summary "One paragraph on what this shows"`. The builder refuses models that contain anything shaped like a secret.
+6. **Deliver.** Save or attach `report.html` where the user asked, and give a two-line summary of what the page shows.
+
+## Rules
+
+- **Honesty over polish.** Mark anything you did not directly observe with `"inferred": true` (elements, connectors or run steps). The viewer draws inferred items faded. Never invent tools, models or steps.
+- **Side effects.** Give every tool a `side`: `read`, `write` or `irreversible`.
+- **Bounded size.** Keep diagrams to about 30 elements. Runs over about 200 steps: give each step a `phase` and collapse to one step per phase.
+- **Where it runs.** Always draw at least the outermost environment (`developer-machine`, `sandbox`, `vendor-hosted`, `self-hosted` or `client-device`).
+
+## If you cannot run code
+
+Write the diagram in AMN text instead, in a fenced code block tagged `amn`, which any AMN renderer can draw later:
+
+```amn
+amn flow "Fixing the login bug"
+  models { model main "My model" }
+  start human "User asks" via cli
+  env developer-machine laptop "Developer laptop" {
+    agent me "Coding agent" on main
+    exec shell "Shell" side=write
+  }
+  start -> me
+  me ~> shell
+  me -> end returned "Fix explained"
+```
+
+## Other commands
+
+- `python3 scripts/amn.py text model.json`: print the model as AMN text.
+- `python3 scripts/amn.py parse diagram.amn -o model.json`: turn AMN text into a JSON model.
+- `scripts/validate FILE` and `scripts/build-page FILE [-o OUT]` are short aliases.
