@@ -1,0 +1,12 @@
+[
+  {
+    "rule": "flow-complete",
+    "severity": "warning",
+    "element": "b"
+  },
+  {
+    "rule": "flow-complete",
+    "severity": "warning",
+    "element": "end-failed"
+  }
+]

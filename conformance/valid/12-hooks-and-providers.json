@@ -1,13 +1,8 @@
 {
-  "amn": "0.1",
+  "amn": "0.2",
   "meta": {
     "title": "Coding agent with hooks and tool providers"
   },
-  "views": [
-    {
-      "type": "flow"
-    }
-  ],
   "elements": [
     {
       "id": "main",
@@ -30,16 +25,18 @@
     },
     {
       "id": "inject",
-      "kind": "guardrail",
+      "kind": "gate",
       "label": "Prompt injection filter",
       "in": "laptop",
-      "type": "injection"
+      "by": "model",
+      "model": "main"
     },
     {
       "id": "coder",
       "kind": "agent",
       "label": "Coding agent",
-      "in": "laptop"
+      "in": "laptop",
+      "model": "main"
     },
     {
       "id": "read",
@@ -111,16 +108,15 @@
     },
     {
       "id": "secrets",
-      "kind": "guardrail",
+      "kind": "gate",
       "label": "Secret scanner",
       "in": "laptop",
-      "type": "pii",
-      "deterministic": true
+      "by": "code"
     },
     {
       "id": "third-party",
-      "kind": "trust-boundary",
-      "level": "third-party"
+      "kind": "environment",
+      "trust": "third-party"
     },
     {
       "id": "tracker",
@@ -166,11 +162,6 @@
     }
   ],
   "connectors": [
-    {
-      "from": "coder",
-      "to": "main",
-      "kind": "runs-on"
-    },
     {
       "from": "start",
       "to": "inject",

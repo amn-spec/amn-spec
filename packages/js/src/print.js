@@ -5,29 +5,30 @@
  * The printer walks elements and connectors in model order and emits the
  * statements that make a parser rebuild the same arrays in the same order:
  * elements nest in their container blocks, models go in `models { }`
- * blocks, `runs-on`/`read`/`write`/`read-write`/`produces` connectors become
- * clauses on their owner's declaration where the order allows, and every
+ * blocks, an element's `model` becomes its `on` clause, `read`/`write`/
+ * `read-write` connectors become clauses on their owner's declaration where
+ * the order allows, and every
  * other connector becomes one flow statement. `end` events are written
  * inline in the first flow statement that reaches them.
  *
- * Text cannot express everything JSON can (meta other than the title, more
- * than one view, view options, connector ids or `inferred`, nested attribute
- * values, end events without connectors). Those parts are dropped.
+ * Text cannot express everything JSON can (meta other than the title,
+ * connector ids or `inferred`, nested attribute values, end events without
+ * connectors). Those parts are dropped.
  *
  * @module print
  */
 
 import {
   KIND_TO_KEYWORD, KIND_TO_ARROW, ENV_KINDS, TRUST_LEVELS, SIDES, CONTEXT_KINDS,
-  START_TRIGGERS, WAIT_TRIGGERS, END_OUTCOMES, ELEMENT_KINDS, isProfileKind, effectiveKind,
+  START_TRIGGERS, END_OUTCOMES, ELEMENT_KINDS, effectiveKind,
   CLAUSE_KEYWORDS,
 } from './catalogue.js';
 
 const IDENT = /^[A-Za-z][A-Za-z0-9_-]*$/;
 const ELEMENT_ID = /^[A-Za-z][A-Za-z0-9_-]*(\.[A-Za-z][A-Za-z0-9_-]*)?$/;
 const BARE_VALUE = /^[A-Za-z0-9_.:/@+%-]+$/;
-const CLAUSE_KINDS = new Set(['runs-on', 'read', 'write', 'read-write', 'produces']);
-const CLAUSE_WORD = { read: 'reads', write: 'writes', 'read-write': 'readwrites', produces: 'produces' };
+const CLAUSE_KINDS = new Set(['read', 'write', 'read-write']);
+const CLAUSE_WORD = { read: 'reads', write: 'writes', 'read-write': 'readwrites' };
 
 /** Quote a string for AMN text. Line breaks cannot be written and become spaces. @param {string} s */
 export function quote(s) {
@@ -173,12 +174,8 @@ class Printer {
 
   run() {
     const m = this.model;
-    const view = Array.isArray(m.views) && m.views[0] && typeof m.views[0].type === 'string' ? m.views[0].type : 'structure';
     const title = m.meta && typeof m.meta.title === 'string' ? ` ${quote(m.meta.title)}` : '';
-    this.lines.push(`amn ${view}${title}`);
-    for (const pr of Array.isArray(m.profiles) ? m.profiles : []) {
-      if (pr && isWord(pr.prefix)) this.emit(`profile ${pr.prefix}${pr.version !== undefined ? ` ${quote(String(pr.version))}` : ''}`);
-    }
+    this.lines.push(`amn${m.mode === 'run' ? ' run' : ''}${title}`);
 
     for (;;) {
       while (this.j < this.conns.length && this.printed.has(this.j)) this.j++;
@@ -208,11 +205,12 @@ class Printer {
 
   /** The arrow for a connector written as a flow statement, if it has one. @param {Record<string, any>} c */
   flowArrow(c) {
-    const arrow = /** @type {Record<string, string>} */ (KIND_TO_ARROW)[c.kind];
+    let arrow = /** @type {Record<string, string>} */ (KIND_TO_ARROW)[c.kind];
     if (!arrow) return undefined;
+    if (c.kind === 'delegate' && c.returns === false) arrow = '=>>';
     if (c.kind === 'read' || c.kind === 'write') {
       const k = effectiveKind(this.byId.get(c.from));
-      const fromContext = !!k && (CONTEXT_KINDS.has(k) || k === 'skill');
+      const fromContext = !!k && CONTEXT_KINDS.has(k);
       if ((c.kind === 'read') !== fromContext) return undefined;
     }
     if (!ELEMENT_ID.test(String(c.from)) || !ELEMENT_ID.test(String(c.to))) return undefined;
@@ -220,7 +218,7 @@ class Printer {
   }
 
   /** Ends as written left to right. @param {Record<string, any>} c */
-  flowEnds(c) { return c.kind === 'return' ? [c.to, c.from] : [c.from, c.to]; }
+  flowEnds(c) { return [c.from, c.to]; }
 
   /** Can connector `c` be written now as a flow statement? @param {Record<string, any>} c */
   flowReady(c) {
@@ -255,8 +253,11 @@ class Printer {
     };
     const l = node(left);
     let fan = '';
-    if (c.cardinality !== undefined && (c.cardinality === '*' || (Number.isInteger(c.cardinality) && c.cardinality >= 1))) {
-      fan = `[${c.cardinality}${c.mode === 'parallel' || c.mode === 'async' ? `, ${c.mode}` : ''}]`;
+    if (c.kind === 'delegate') {
+      const parts = [];
+      if (c.count === '*' || (Number.isInteger(c.count) && c.count >= 1)) parts.push(String(c.count));
+      if (c.async === true) parts.push('async');
+      if (parts.length) fan = `[${parts.join(', ')}]`;
     }
     const r = node(right);
     let label = '';
@@ -304,9 +305,8 @@ class Printer {
   /** Is `c` a plain clause connector of element `id`? @param {Record<string, any>} c @param {string} id */
   isClauseFor(c, id) {
     if (!CLAUSE_KINDS.has(c.kind) || this.owner(c) !== id) return false;
-    const extra = Object.keys(c).filter((k) => !['from', 'to', 'kind', 'order'].includes(k));
-    if (extra.length) return false;
-    return c.kind === 'runs-on' || c.order === undefined;
+    const extra = Object.keys(c).filter((k) => !['from', 'to', 'kind'].includes(k));
+    return !extra.length;
   }
 
   /** Can element `ref` be created by a typed reference `k:id` from `owner`? @param {Record<string, any>} ref @param {Record<string, any>} owner */
@@ -339,7 +339,7 @@ class Printer {
       const ref = this.byId.get(other);
       const isNew = !!ref && !this.mentioned.has(other);
       this.mention(other);
-      const typed = isNew && c.kind !== 'runs-on' && !!ref && this.typedRefOk(ref, e);
+      const typed = isNew && !!ref && this.typedRefOk(ref, e);
       if (typed) typedIds.add(other);
       taken.push({ c, typed });
       this.printed.add(k);
@@ -359,15 +359,6 @@ class Printer {
     let i = 0;
     while (i < taken.length) {
       const { c } = taken[i];
-      if (c.kind === 'runs-on') {
-        const group = [c.to];
-        i++;
-        if (c.order === 1) {
-          while (i < taken.length && taken[i].c.kind === 'runs-on' && taken[i].c.order === group.length + 1) group.push(taken[i++].c.to);
-        }
-        clauses.push(`on ${group.join(', ')}`);
-        continue;
-      }
       const word = /** @type {Record<string,string>} */ (CLAUSE_WORD)[c.kind];
       const refs = [];
       let attrs = /** @type {string[]} */ ([]);
@@ -396,7 +387,7 @@ class Printer {
   /** @param {Record<string, any>} e */
   declare(e) {
     const kind = e.kind;
-    if (kind === 'model' || kind === 'model-router') return this.declareModels(e);
+    if (kind === 'model') return this.declareModels(e);
     const needIn = this.enter(e.in);
     this.mention(e.id);
     this.done.add(e.id);
@@ -412,15 +403,14 @@ class Printer {
   }
 
   /**
-   * Write `head`, the element's loop and tools, and its clauses. Runs-on clauses
-   * stay on the first line; the others go on continuation lines.
+   * Write `head` (which already carries any `on` clause), the element's loop
+   * and tools, and its clauses on continuation lines.
    * @param {string} head @param {Record<string, any>} e @param {string} tail
    */
   writeDeclaration(head, e, tail) {
     const parts = [head];
     parts.push(...this.toolsClause(e));
     const clauses = this.takeClauses(e);
-    while (clauses.length && clauses[0].startsWith('on ')) parts.push(/** @type {string} */ (clauses.shift()));
     if (e.loop && typeof e.loop === 'object' && !Array.isArray(e.loop)) {
       parts.push(['loop', ...formatAttrs(e.loop, new Set())].join(' '));
     }
@@ -447,13 +437,13 @@ class Printer {
     return tools.length ? [`tools ${tools.join(', ')}`] : [];
   }
 
-  /** Models and routers that follow each other go in one `models { }` block. @param {Record<string, any>} first */
+  /** Models that follow each other go in one `models { }` block. @param {Record<string, any>} first */
   declareModels(first) {
     const needIn = this.enter(first.in);
     const group = [first];
     for (let i = /** @type {number} */ (this.index.get(first.id)) + 1; i < this.els.length; i++) {
       const e = this.els[i];
-      if ((e.kind !== 'model' && e.kind !== 'model-router') || e.in !== first.in || this.done.has(e.id)) break;
+      if (e.kind !== 'model' || e.in !== first.in || this.done.has(e.id)) break;
       group.push(e);
     }
     const start = this.lines.length;
@@ -463,7 +453,7 @@ class Printer {
       this.mention(e.id);
       this.done.add(e.id);
       this.taken.add(e.id);
-      const parts = [e.kind === 'model' ? 'model' : 'router', e.id];
+      const parts = ['model', e.id];
       if (typeof e.label === 'string') parts.push(quote(e.label));
       parts.push(...formatAttrs(e, new Set(['id', 'kind', 'label', 'in', 'loop'])));
       if (needIn && typeof e.in === 'string') parts.push(`in=${e.in}`);
@@ -490,35 +480,21 @@ class Printer {
       while (this.taken.has(`${base}-${n}`)) n++;
       return `${base}-${n}`;
     };
-    if (kind === 'start' || kind === 'intermediate') {
-      const triggers = kind === 'start' ? START_TRIGGERS : WAIT_TRIGGERS;
-      const kw = kind === 'start' ? 'start' : 'wait';
-      if (!triggers.includes(e.trigger)) return undefined;
-      parts.push(kw, e.trigger);
-      if (e.id !== autoId(kw)) parts.push(e.id);
+    if (kind === 'start') {
+      if (!START_TRIGGERS.includes(e.trigger)) return undefined;
+      parts.push('start', e.trigger);
+      if (e.id !== autoId('start')) parts.push(e.id);
       if (label) parts.push(label);
       skip.add('trigger');
       if (isWord(e.channel)) { parts.push(`via ${e.channel}`); skip.add('channel'); }
-    } else if (kind === 'error') {
-      parts.push('error');
-      if (e.id !== autoId('error')) parts.push(e.id);
-      if (label) parts.push(label);
-      if (typeof e.attachedTo === 'string' && this.mentioned.has(e.attachedTo) && ELEMENT_ID.test(e.attachedTo)) {
-        parts.push(`at ${e.attachedTo}`);
-        skip.add('attachedTo');
-      }
     } else if (kind === 'environment') {
-      if (!ENV_KINDS.includes(e.env)) return undefined;
-      parts.push('env', e.env, e.id);
+      if (e.env !== undefined && !ENV_KINDS.includes(e.env)) return undefined;
+      if (e.env === undefined && !IDENT.test(e.id)) return undefined;
+      parts.push('env');
+      if (e.env !== undefined) { parts.push(e.env); skip.add('env'); }
+      parts.push(e.id);
       if (label) parts.push(label);
-      skip.add('env');
-    } else if (kind === 'trust-boundary') {
-      parts.push('boundary', e.id);
-      if (label) parts.push(label);
-      if (TRUST_LEVELS.includes(e.id) && e.level === e.id) skip.add('level');
-    } else if (isProfileKind(kind)) {
-      parts.push(kind, e.id);
-      if (label) parts.push(label);
+      if (TRUST_LEVELS.includes(e.id) && e.trust === e.id) skip.add('trust');
     } else if (ELEMENT_KINDS[kind]) {
       parts.push(KIND_TO_KEYWORD[kind], e.id);
       if (label) parts.push(label);
@@ -529,7 +505,15 @@ class Printer {
     } else {
       return undefined;
     }
-    parts.push(...formatAttrs(e, skip));
+    const models = typeof e.model === 'string' ? [e.model] : Array.isArray(e.model) ? e.model : null;
+    if (models && models.length && models.every((m) => typeof m === 'string' && IDENT.test(m)) && this.canMention(models)) {
+      for (const m of models) this.mention(m);
+      skip.add('model');
+      parts.push(...formatAttrs(e, skip));
+      parts.push(`on ${models.join(', ')}`);
+    } else {
+      parts.push(...formatAttrs(e, skip));
+    }
     if (needIn && typeof e.in === 'string') parts.push(`in=${e.in}`);
     return parts.join(' ');
   }
@@ -547,10 +531,10 @@ class Printer {
       let arrowOk = typeof s.to === 'string' && ELEMENT_ID.test(s.to) && !!arrow;
       if (arrowOk && arrow === '..>') {
         const k = effectiveKind(this.byId.get(s.from));
-        arrowOk = (s.kind === 'read') === (!!k && (CONTEXT_KINDS.has(k) || k === 'skill'));
+        arrowOk = (s.kind === 'read') === (!!k && CONTEXT_KINDS.has(k));
       }
       if (arrowOk) {
-        parts.push(...(arrow === '<=' ? [s.to, arrow, s.from] : [s.from, arrow, s.to]));
+        parts.push(s.from, arrow, s.to);
         skip.add('to');
         skip.add('kind');
       } else {

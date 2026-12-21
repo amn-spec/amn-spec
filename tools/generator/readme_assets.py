@@ -77,7 +77,7 @@ def banner(theme):
              f'letter-spacing="-4" fill="{t["fg"]}">AMN</text>')
     b.append(f'<rect x="76" y="44" width="112" height="30" rx="15" fill="{t["accent"]}"/>'
              f'<text x="132" y="64" text-anchor="middle" font-family="{FONT}" font-size="14" font-weight="700" '
-             f'fill="{t["accent_fg"]}">v0.1 draft</text>')
+             f'fill="{t["accent_fg"]}">v0.2 draft</text>')
     b.append(f'<text x="76" y="228" font-family="{FONT}" font-size="30" font-weight="600" fill="{t["fg"]}">'
              f"Agent Modelling Notation</text>")
     b.append(f'<text x="76" y="272" font-family="{FONT}" font-size="20" fill="{t["muted"]}">'
@@ -97,7 +97,7 @@ def banner(theme):
     row = 150
     nodes = [("start-human", 706, row, "Person asks"),
              ("agent", 828, row, "Agent"),
-             ("approval", 974, row, "Approve"),
+             ("gate", 974, row, "Approve"),
              ("end-artifact", 1120, row, "Pull request")]
     for name, x, y, label in nodes:
         b.append(icon(name, x, y, s, fg, f"bn{theme}{name}"))
@@ -112,9 +112,9 @@ def banner(theme):
         b.append(f'<text x="{x + 20}" y="{252 + 56}" text-anchor="middle" font-family="{FONT}" '
                  f'font-size="12" fill="{mu}">{esc(label)}</text>')
     b.append(f'<path d="M874 194L912 254" stroke="{fg}" stroke-width="1.3" fill="none"/>')
-    b.append(f'<path d="M880 190L1000 256" stroke="{fg}" stroke-width="1.4" stroke-dasharray="1.5 4" stroke-linecap="round" fill="none"/>')
+    b.append(f'<path d="M880 190L1000 256" stroke="{fg}" stroke-width="1.3" fill="none"/>')
     # model band
-    b.append(f'<text x="{cx + 20}" y="{cy + 34}" font-family="{MONO}" font-size="12" fill="{mu}">amn flow</text>')
+    b.append(f'<text x="{cx + 20}" y="{cy + 34}" font-family="{MONO}" font-size="12" fill="{mu}">amn</text>')
     b.append(f'<text x="{cx + cw - 20}" y="{cy + 34}" text-anchor="end" font-family="{FONT}" font-size="12" fill="{mu}">'
              f"shape says kind · line says relation</text>")
     return doc(w, h, "".join(b), "AMN, Agent Modelling Notation: an open visual language for agentic AI systems", t)
@@ -123,25 +123,21 @@ def banner(theme):
 # ---------------------------------------------------------------- symbol sheet
 ROWS = [
     ("Actors", "rounded rectangle · reason and decide",
-     [("agent", "Agent"), ("orchestrator", "Orchestrator"), ("subagent", "Subagent"), ("human", "Human"), ("external-system", "External system")]),
-    ("Capabilities", "hexagon · things an actor invokes",
-     [("tool", "Tool"), ("mcp-server", "MCP server"), ("skill", "Skill"), ("code-execution", "Code execution"), ("retrieval", "Retrieval"), ("model-call", "Model call")]),
+     [("agent", "Agent"), ("agent-delegated", "Delegated agent"), ("human", "Human"), ("external-system", "External system")]),
+    ("Capabilities", "hexagon · things an actor calls",
+     [("tool", "Tool"), ("mcp-server", "MCP server"), ("model-call", "Model call")]),
     ("Context", "document and cylinder · what an actor knows",
-     [("system-prompt", "System prompt"), ("few-shot", "Few-shot"), ("memory", "Memory"), ("knowledge-source", "Knowledge"), ("artifact", "Artifact"), ("context-window", "Context window")]),
-    ("Control", "diamond and octagon · order of work",
-     [("decision", "Decision"), ("parallel", "Parallel"), ("guardrail", "Guardrail"), ("approval", "Approval"), ("evaluator", "Evaluator")]),
-    ("Hooks and markers", "notched block · code at a lifecycle point",
-     [("hook", "Hook"), ("deterministic", "Deterministic"), ("loop", "Loop")]),
+     [("prompt", "Prompt"), ("skill", "Skill"), ("store", "Store"), ("artifact", "Artifact")]),
+    ("Control", "diamond, octagon, notched block",
+     [("decision", "Decision"), ("gate", "Gate: person"), ("gate-code", "Gate: code"), ("gate-model", "Gate: model"), ("hook", "Hook"), ("deterministic", "Deterministic"), ("loop", "Loop")]),
     ("Start events", "thin circle · marker says who invoked it",
      [("start-human", "Human"), ("start-a2a", "Agent (A2A)"), ("start-mcp", "MCP / tool"), ("start-spawn", "Parent spawn"), ("start-schedule", "Schedule"), ("start-webhook", "Webhook"), ("start-api", "API / SDK")]),
-    ("Waits and errors", "double circle · flow pauses",
-     [("mid-timer", "Timer"), ("mid-a2a", "A2A reply"), ("mid-human", "Person"), ("error", "Error boundary")]),
     ("End events", "thick circle · marker says how it ends",
      [("end-result", "Result"), ("end-artifact", "Artifact"), ("end-handoff", "Handoff"), ("end-escalated", "Escalated"), ("end-failed", "Failed"), ("end-silent", "Silent")]),
     ("Environments", "thick-top container · where it runs",
-     [("env-developer-machine", "Dev machine"), ("env-sandbox", "Sandbox"), ("env-vendor-hosted", "Vendor-hosted"), ("env-self-hosted", "Self-hosted"), ("env-client-device", "Client device")]),
-    ("Boundaries and models", "dashed container · slab in the model band",
-     [("trust-boundary", "Trust boundary"), ("group", "Group"), ("model", "Model"), ("model-router", "Model router")]),
+     [("env-developer-machine", "Dev machine"), ("env-sandbox", "Sandbox"), ("env-vendor-hosted", "Vendor-hosted"), ("env-self-hosted", "Self-hosted"), ("env-client-device", "Client device"), ("env-third-party", "Third party")]),
+    ("Models", "slab · the model an element uses",
+     [("model", "Model")]),
 ]
 
 
@@ -152,7 +148,7 @@ def sheet(theme):
     h = top + len(ROWS) * rh + 28
     b = [f'<text x="{left}" y="56" font-family="{FONT}" font-size="26" font-weight="700" fill="{t["fg"]}">The AMN symbol set</text>',
          f'<text x="{w - left}" y="56" text-anchor="end" font-family="{FONT}" font-size="15" fill="{t["muted"]}">'
-         f"51 icons · the outline names the family, the glyph names the kind</text>"]
+         f"{sum(len(r[2]) for r in ROWS)} symbols · the outline names the family, the glyph names the kind</text>"]
     for i, (fam, sub, items) in enumerate(ROWS):
         y = top + i * rh
         if i % 2 == 0:
@@ -164,21 +160,16 @@ def sheet(theme):
             b.append(icon(name, x + (cell - s) / 2 - 20, y + 6, s, t["fg"], f"sh{theme}{name}"))
             b.append(f'<text x="{x + cell / 2 - 20}" y="{y + s + 28}" text-anchor="middle" font-family="{FONT}" '
                      f'font-size="12.5" fill="{t["fg"]}">{esc(label)}</text>')
-    return doc(w, h, "".join(b), "The AMN symbol set: 51 icons grouped by family", t)
+    return doc(w, h, "".join(b), "The AMN symbol set grouped by family", t)
 
 
 # ---------------------------------------------------------------- connector legend
 CONNECTORS = [
     ("Sequence", "->", "then this happens"),
     ("Delegate", "=>", "hand a task down, wait for it"),
-    ("Handoff", "=>>", "give control away for good"),
-    ("Return", "", "result coming back"),
+    ("Delegate, no return", "=>>", "give control away for good"),
     ("Invoke", "~>", "call a tool, server or skill"),
     ("Read / write", "..>", "load context, persist state"),
-    ("Message", "-->", "asynchronous message"),
-    ("Produces", "", "create or update an artifact"),
-    ("Runs on", "on", "the model an element uses"),
-    ("Hook attached", "at", "drawn from an agent to its hook"),
 ]
 
 
@@ -195,7 +186,7 @@ def connector(kind, x1, x2, y, c):
     elif kind == "Delegate":
         L.append(f'<circle cx="{x1 + 4}" cy="{y}" r="4" fill="none" stroke="{c}" stroke-width="1.8"/>')
         L.append(f'<line x1="{x1 + 8}" y1="{y}" x2="{x2 - 1}" y2="{y}" stroke="{c}" stroke-width="2"/>'); open_()
-    elif kind == "Handoff":
+    elif kind == "Delegate, no return":
         line(end=x2 - 1); open_(); open_(6)
     elif kind == "Return":
         line("6 4", end=x2 - 1); open_()
@@ -228,7 +219,7 @@ def legend(theme):
     THEME_BG = t["bg"]
     w, cols, cw, rh, top = 1280, 3, 400, 92, 92
     h = top + -(-len(CONNECTORS) // cols) * rh + 24
-    b = [f'<text x="48" y="56" font-family="{FONT}" font-size="26" font-weight="700" fill="{t["fg"]}">Nine connectors and the hook line</text>',
+    b = [f'<text x="48" y="56" font-family="{FONT}" font-size="26" font-weight="700" fill="{t["fg"]}">Four connectors, one with a no-return form</text>',
          f'<text x="{w - 48}" y="56" text-anchor="end" font-family="{FONT}" font-size="15" fill="{t["muted"]}">'
          f"line style carries the relation, the head carries direction</text>"]
     for i, (name, tok, meaning) in enumerate(CONNECTORS):
@@ -240,7 +231,7 @@ def legend(theme):
         if tok:
             b.append(f'<text x="{x + cw - 34}" y="{y + 34}" text-anchor="end" font-family="{MONO}" font-size="14" fill="{t["muted"]}">{esc(tok)}</text>')
         b.append(f'<text x="{x + 156}" y="{y + 56}" font-family="{FONT}" font-size="13" fill="{t["muted"]}">{esc(meaning)}</text>')
-    return doc(w, h, "".join(b), "The nine AMN connectors", t)
+    return doc(w, h, "".join(b), "The AMN connectors", t)
 
 
 if __name__ == "__main__":

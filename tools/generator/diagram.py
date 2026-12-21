@@ -1,12 +1,12 @@
 """Tiny AMN diagram renderer: hand-placed nodes, orthogonal connectors."""
 from prims import (rrect, hexa, doc, cyl, diamond, octa, slab, circle_event, glyph, FCLS)
 
-ACT = {"agent": "spark", "orch": "hub", "sub": "spark", "human": "person", "ext": "gear"}
-CAP = {"tool": "wrench", "mcp": "plug", "skill": "book", "code": "terminal", "retr": "magnifier", "mcall": "chip"}
-CTX = {"prompt": "slash", "fewshot": "list", "artifact": "lines", "memory": "clock", "knowledge": "book"}
+ACT = {"agent": "spark", "sub": "spark", "human": "person", "ext": "gear"}
+CAP = {"tool": "wrench", "mcp": "plug", "skill": "book", "mcall": "chip"}
+CTX = {"prompt": "slash", "artifact": "lines", "store": None}
 EVG = {"human": "person", "a2a": "a2a", "mcp": "plug", "spawn": "spawn", "schedule": "clock", "webhook": "envelope",
        "api": "braces", "result": "back", "artifact": "page", "handoff": "dbl", "escalated": "person", "failed": "cross",
-       "silent": "none", "timer": "clock", "error": "bolt"}
+       "silent": "none"}
 SIZE = {"act": (156, 56), "cap": (150, 46), "doc": (128, 54), "cyl": (128, 58), "dia": (54, 54), "oct": (54, 54),
         "ev": (38, 38), "slab": (210, 40)}
 
@@ -18,12 +18,12 @@ def esc(s):
 def family(k):
     if k in ACT: return "act"
     if k in CAP: return "cap"
-    if k in ("prompt", "fewshot", "artifact"): return "doc"
-    if k in ("memory", "knowledge"): return "cyl"
-    if k in ("decision", "parallel", "evaluator"): return "dia"
-    if k in ("guard", "approval"): return "oct"
-    if k.split(":")[0] in ("start", "end", "mid"): return "ev"
-    if k in ("model", "router"): return "slab"
+    if k in ("prompt", "artifact"): return "doc"
+    if k == "store": return "cyl"
+    if k == "decision": return "dia"
+    if k in ("gate", "gate:code", "gate:model"): return "oct"
+    if k.split(":")[0] in ("start", "end"): return "ev"
+    if k == "model": return "slab"
     raise ValueError(k)
 
 
@@ -194,10 +194,7 @@ class Diagram:
         inner_text = True
         if f == "act":
             c = FCLS["actor"] + (" ext" if k == "ext" else "")
-            if k == "orch":
-                s += rrect(x, y, w, h, c, 1.5, 12) + f'<rect x="{x+4}" y="{y+4}" width="{w-8}" height="{h-8}" rx="8" fill="none" stroke="currentColor" stroke-width="1.5"/>'
-            else:
-                s += rrect(x, y, w, h, c, 1.8, 12, "5 3" if k == "sub" else None)
+            s += rrect(x, y, w, h, c, 1.8, 12, "5 3" if k == "sub" else None)
             s += glyph(ACT[k], x + 24, cy, 18)
             tx = x + 44
         elif f == "cap":
@@ -211,23 +208,21 @@ class Diagram:
             s += glyph(CTX[k], x + 20, cy - 3, 15)
             tx = x + 36
         elif f == "cyl":
-            s += cyl(x, y, w, h, FCLS["context"], 1.8) + glyph(CTX[k], x + 20, cy + 3, 15)
+            s += cyl(x, y, w, h, FCLS["context"], 1.8)
             tx = x + 36
         elif f == "dia":
             s += diamond(x, y, w, h, FCLS["control"], 1.8)
-            if k != "decision":
-                s += glyph({"parallel": "plus", "evaluator": "check"}[k], cx, cy, 17, 2.4 if k == "parallel" else 1.9)
             inner_text = False
         elif f == "oct":
-            s += octa(x, y, w, h, FCLS["control"], 1.8) + glyph({"guard": "shield", "approval": "person"}[k], cx, cy, 18)
+            s += octa(x, y, w, h, FCLS["control"], 1.8) + glyph({"gate": "person", "gate:code": "shield", "gate:model": "spark"}[k], cx, cy, 18)
             inner_text = False
         elif f == "ev":
             kind, m = k.split(":")
-            s += circle_event(cx, cy, 19, {"start": "start", "end": "end", "mid": "mid"}[kind])
+            s += circle_event(cx, cy, 19, {"start": "start", "end": "end"}[kind])
             s += glyph(EVG[m], cx, cy, 16 if kind != "end" else 15)
             inner_text = False
         elif f == "slab":
-            s += slab(x, y, w, h, FCLS["model"], 1.8) + glyph("branch" if k == "router" else "layers", x + 30, cy, 15)
+            s += slab(x, y, w, h, FCLS["model"], 1.8) + glyph("layers", x + 30, cy, 15)
             tx = x + 46
         if inner_text:
             if n["sub"]:

@@ -8,7 +8,7 @@ import { render, layout, viewFilter } from '../src/render/index.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const dir = path.resolve(here, '../../../conformance/valid');
-const VIEWS = ['flow', 'structure', 'deployment', 'run', 'context'];
+const VIEWS = ['diagram', 'run'];
 
 function fixtures() {
   return fs.readdirSync(dir).filter((f) => f.endsWith('.amn')).sort().map((f) => {
@@ -129,7 +129,7 @@ for (const { name, model } of fixtures()) {
   }
   test(`${name} renders deterministically`, () => {
     assert.equal(render(model), render(model));
-    assert.equal(render(structuredClone(model), { view: 'structure', theme: 'dark' }), render(model, { view: 'structure', theme: 'dark' }));
+    assert.equal(render(structuredClone(model), { view: 'run', theme: 'dark' }), render(model, { view: 'run', theme: 'dark' }));
   });
 }
 
@@ -137,7 +137,7 @@ const byName = Object.fromEntries(fixtures().map((f) => [f.name.slice(0, 2), f.m
 
 test('every element is drawn with its id and kind', () => {
   const m = byName['08'];
-  const svg = render(m, { view: 'flow' });
+  const svg = render(m, {});
   for (const e of m.elements) {
     if (e.kind === 'tool' && e.server) continue; // collapsed into the MCP server
     assert.ok(svg.includes(`data-id="${e.id}" data-kind="${e.kind}"`), e.id);
@@ -146,17 +146,17 @@ test('every element is drawn with its id and kind', () => {
 
 test('MCP tools collapse into their server, and connectors take the tool name', () => {
   const m = byName['01'];
-  const L = layout(m, { view: 'flow' });
+  const L = layout(m, {});
   assert.ok(L.nodes.orders);
   assert.ok(!L.nodes['orders.lookup_order']);
   const e = L.edges.find((x) => x.connector.to === 'orders.lookup_order');
   assert.equal(e.to, 'orders');
-  assert.equal(e.label, 'lookup_order');
-  assert.match(L.nodes.orders.m.sub.join(' '), /issue_refund \(!\)/);
+  assert.equal(e.label, 'lookup_order · issue_refund', 'calls on the same line share one label');
+  assert.match(L.nodes.orders.m.sub.join(' '), /issue_refund/);
 });
 
 test('satellites: context above its actor, capabilities below', () => {
-  const L = layout(byName['08'], { view: 'flow' });
+  const L = layout(byName['08'], {});
   const lead = L.nodes.lead;
   for (const id of ['sys', 'checklist', 'conventions']) assert.ok(L.nodes[id].y + L.nodes[id].h <= lead.y, `${id} above lead`);
   for (const [a, cap] of [['sec', 'adv'], ['cor', 'run'], ['sty', 'lint']]) {
@@ -165,50 +165,52 @@ test('satellites: context above its actor, capabilities below', () => {
 });
 
 test('control flow runs left to right', () => {
-  const L = layout(byName['08'], { view: 'flow' });
-  const order = ['pr', 'scan', 'lead', 'sec', 'join', 'judge_step', 'verdict'];
+  const L = layout(byName['08'], {});
+  const order = ['pr', 'scan', 'lead', 'sec', 'judge_step', 'verdict'];
   for (let i = 0; i + 1 < order.length; i++) assert.ok(L.nodes[order[i]].x < L.nodes[order[i + 1]].x, `${order[i]} before ${order[i + 1]}`);
 });
 
 test('top-level models sit in the model band, models in a container stay inside', () => {
-  const L = layout(byName['09'], { view: 'flow' });
+  const L = layout(byName['09'], {});
   assert.ok(L.band);
   for (const id of ['large', 'vision']) assert.ok(L.nodes[id].y >= L.band.y, id);
   assert.equal(L.nodes.fraud_model.parent, 'insurer');
   assert.ok(L.nodes.fraud_model.y < L.band.y);
 });
 
-test('connectors crossing an environment or trust boundary get gate marks', () => {
-  const L = layout(byName['08'], { view: 'flow' });
-  const e = L.edges.find((x) => x.connector.to === 'gh.get_diff');
-  assert.ok(e.gates.length >= 2);
-  const inner = L.edges.find((x) => x.connector.from === 'scan' && x.connector.to === 'lead');
-  assert.equal(inner.gates.length, 0);
+test('gate marks only on unguarded writes that cross an environment edge', () => {
+  const m = byName['07'];
+  const L = layout(m);
+  const risky = L.edges.filter((x) => x.gates && x.gates.length);
+  assert.ok(risky.length >= 1);
+  for (const e of risky) assert.equal(e.connector.kind, 'invoke');
+  const L8 = layout(byName['08']);
+  assert.ok(L8.edges.every((x) => !x.gates || !x.gates.length), 'reads across a boundary get no marks');
 });
 
-test('viewFilter: structure hides events, control and sequence connectors', () => {
+test('agents that something delegates to are drawn dashed', () => {
+  const L = layout(byName['08']);
+  for (const id of ['sec', 'cor', 'sty']) assert.equal(L.nodes[id].delegated, true, id);
+  assert.ok(!L.nodes.lead.delegated);
+});
+
+test('models: badge on the element, model band below, no lines to models', () => {
   const m = byName['08'];
-  const vf = viewFilter(m, 'structure');
-  const kinds = new Set(vf.elements.map((id) => m.elements.find((e) => e.id === id).kind));
-  for (const k of ['start', 'end', 'parallel', 'decision', 'guardrail']) assert.ok(!kinds.has(k), k);
-  for (const k of ['orchestrator', 'subagent', 'mcp-server', 'memory', 'model']) assert.ok(kinds.has(k), k);
-  assert.ok(vf.connectors.every((i) => m.connectors[i].kind !== 'sequence'));
+  const L = layout(m);
+  assert.ok(L.band);
+  assert.ok(!L.edges.some((e) => e.kind === 'runs-on'));
+  const d = viewFilter(m, 'diagram');
+  assert.equal(d.type, 'diagram');
+  assert.equal(viewFilter(byName['11']).type, 'run', 'amn run opens in run mode');
 });
 
-test('viewFilter: deployment forces the band, context shows the focus and its reads', () => {
-  const m = byName['10'];
-  const d = viewFilter(m, 'deployment');
-  assert.equal(d.band, true);
-  assert.ok(d.elements.includes('laptop') && d.elements.includes('box'));
-  const c = viewFilter(byName['11'], { type: 'context' });
-  assert.equal(c.focus, 'helper');
-  for (const id of ['helper', 'sys', 'ex', 'handbook', 'ctx']) assert.ok(c.elements.includes(id), id);
-  assert.ok(!c.elements.includes('kb'));
-  const c2 = viewFilter(byName['08'], { type: 'context', focus: 'sec' });
-  assert.equal(c2.focus, 'sec');
+test('fan-out count is drawn once at the fork', () => {
+  const m = parse('amn\n  agent a "A"; agent x "X"; agent y "Y"\n  a =>[3] x, y\n');
+  const L = layout(m);
+  assert.equal(L.edges.filter((e) => e.card).length, 1);
 });
 
-test('run view numbers the connectors used by run steps', () => {
+test('run mode numbers the connectors used by run steps', () => {
   const m = byName['11'];
   const vf = viewFilter(m, 'run');
   assert.equal(vf.steps.length, 4);
@@ -229,22 +231,22 @@ test('render options: theme, tint and id prefix', () => {
 });
 
 test('handles odd input without throwing', () => {
-  checkXml(render({ amn: '0.1', elements: [], connectors: [] }));
-  checkXml(render({ amn: '0.1', elements: [{ id: 'a', kind: 'agent', label: '<b> & "q"' }, { id: 'r', kind: 'mcp:thing', extends: 'knowledge' },
-    { id: 'e', kind: 'error', attachedTo: 'a' }, { id: 'w', kind: 'whatever' }],
-  connectors: [{ from: 'a', to: 'missing', kind: 'sequence' }, { from: 'e', to: 'a', kind: 'sequence' }, { from: 'a', to: 'a', kind: 'sequence' }] }));
+  checkXml(render({ amn: '0.2', elements: [], connectors: [] }));
+  checkXml(render({ amn: '0.2', elements: [{ id: 'a', kind: 'agent', label: '<b> & "q"', model: 'nope' }, { id: 'r', kind: 'orchestrator' },
+    { id: 'w', kind: 'whatever' }],
+  connectors: [{ from: 'a', to: 'missing', kind: 'sequence' }, { from: 'r', to: 'a', kind: 'runs-on' }, { from: 'a', to: 'a', kind: 'sequence' }] }));
   // cycles in containers do not hang
-  checkXml(render({ amn: '0.1', elements: [{ id: 'g1', kind: 'group', in: 'g2' }, { id: 'g2', kind: 'group', in: 'g1' }, { id: 'a', kind: 'agent', in: 'g1' }], connectors: [] }));
+  checkXml(render({ amn: '0.2', elements: [{ id: 'g1', kind: 'environment', in: 'g2' }, { id: 'g2', kind: 'environment', in: 'g1' }, { id: 'a', kind: 'agent', in: 'g1' }], connectors: [] }));
 });
 
 test('hooks attach to their agent and carry the deterministic mark; API tools link to their system', () => {
-  const svg = render(parse('amn flow\n  models { model m "M" }\n  start human "Ask"\n  agent a "Agent" on m\n  hook h "No force push" at a event=pre-tool effect=block\n' +
-    '  system s "Payments"\n  tool t "Charge" side=irreversible provider=api system=s\n  guardrail g "Regex" deterministic=true\n  start -> g -> a -> end returned\n  a ~> t\n'), { view: 'flow' });
+  const svg = render(parse('amn\n  models { model m "M" }\n  start human "Ask"\n  agent a "Agent" on m\n  hook h "No force push" at a event=pre-tool effect=block\n' +
+    '  system s "Payments"\n  tool t "Charge" side=irreversible provider=api system=s\n  gate g "Regex" by=code\n  start -> g -> a -> end returned\n  a ~> t\n'));
   assert.match(svg, /class="amn-implied" data-kind="attach" data-from="a" data-to="h"/);
   assert.match(svg, /class="amn-implied" data-kind="invoke" data-from="t" data-to="s"/);
-  assert.equal((svg.match(/class="amn-det"/g) || []).length, 4, 'hook, guardrail, and the hook and deterministic key samples');
+  assert.equal((svg.match(/class="amn-det"/g) || []).length, 5, 'hook, code gate, and the hook, code gate and deterministic key samples');
   assert.match(svg, /blocks · before tool call/);
-  assert.match(svg, /API · irreversible/);
+  assert.match(svg, /API · can.t undo/);
   assert.match(svg, /Hook attached to/);
   assert.match(svg, /Deterministic: code, not a model/);
 });

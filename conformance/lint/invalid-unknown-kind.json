@@ -1,0 +1,1 @@
+{ "amn": "0.2", "elements": [ { "id": "a", "kind": "agent" }, { "id": "a", "kind": "wizard" }, { "id": "p", "kind": "subagent" } ], "connectors": [ { "from": "a", "to": "nowhere", "kind": "sequence" }, { "from": "a", "to": "a", "kind": "runs-on" } ] }

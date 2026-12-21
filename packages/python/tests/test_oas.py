@@ -36,7 +36,9 @@ class OasImportTest(unittest.TestCase):
         refund = next(e for e in m["elements"] if e["id"] == "issue_refund")
         self.assertEqual(refund["side"], "write")  # RemoteTool POST
         conns = {(c["from"], c["to"], c["kind"]) for c in m["connectors"]}
-        self.assertIn(("support-agent", "gpt-4-1", "runs-on"), conns)
+        agent = next(e for e in m["elements"] if e["id"] == "support-agent")
+        self.assertEqual(agent["model"], "gpt-4-1")
+        self.assertEqual(k["support-agent-prompt"], "prompt")
         self.assertIn(("support-agent-prompt", "support-agent", "read"), conns)
 
     def test_prompt_text_and_urls_are_never_copied(self):
@@ -56,14 +58,14 @@ class OasImportTest(unittest.TestCase):
         labels = {(c["from"], c["to"]): c.get("label") for c in m["connectors"] if c["kind"] == "sequence"}
         self.assertEqual(labels[("route", "support-agent")], "refund")
         self.assertEqual(labels[("route", "search_orders")], "other")
-        self.assertNotIn("group", k.values())
-        self.assertEqual(m["views"][0]["type"], "flow")
+        self.assertEqual(m["amn"], "0.2")
+        self.assertNotIn("views", m)
 
     def test_manager_workers(self):
         m = load("mw.json")
         k = kinds(m)
-        self.assertEqual(k["support-agent"], "orchestrator")
-        self.assertEqual(k["billing-worker"], "subagent")
+        self.assertEqual(k["support-agent"], "agent")
+        self.assertEqual(k["billing-worker"], "agent")
         self.assertIn({"from": "support-agent", "to": "billing-worker", "kind": "delegate"}, m["connectors"])
         self.assertEqual(k["user"], "human")
 
@@ -78,7 +80,7 @@ class OasImportTest(unittest.TestCase):
             },
         }
         m = from_open_agent_spec(doc)
-        self.assertIn({"from": "triage", "to": "partner", "kind": "handoff"}, m["connectors"])
+        self.assertIn({"from": "triage", "to": "partner", "kind": "delegate", "returns": False}, m["connectors"])
         partner = next(e for e in m["elements"] if e["id"] == "partner")
         self.assertEqual(partner["badge"], "remote")
         odd = from_open_agent_spec({"component_type": "Flow", "name": "F", "nodes": [
@@ -110,7 +112,7 @@ class OasProvidersTest(unittest.TestCase):
         here = os.path.join(os.path.dirname(__file__), "data", "oas")
         for name in sorted(os.listdir(here)):
             model = from_open_agent_spec(json.load(open(os.path.join(here, name))))
-            self.assertEqual([f for f in lint(model) if f["rule"] in ("W14", "W4")], [], name)
+            self.assertEqual([f for f in lint(model) if f["rule"] in ("tool-provider", "flow-complete")], [], name)
             for el in model["elements"]:
                 if el["kind"] == "tool" and el.get("provider") == "api":
                     self.assertIn(el.get("system"), {e["id"] for e in model["elements"]})

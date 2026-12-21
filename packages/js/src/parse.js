@@ -6,10 +6,10 @@
  */
 
 import {
-  AMN_VERSION, VIEWS, ARROWS, CLAUSE_KEYWORDS, REF_CLAUSES, SIMPLE_KEYWORDS,
-  KEYWORD_TO_KIND, ELEMENT_KINDS, START_TRIGGERS, WAIT_TRIGGERS, TRIGGER_ALIASES,
+  AMN_VERSION, ARROWS, CLAUSE_KEYWORDS, REF_CLAUSES, SIMPLE_KEYWORDS,
+  KEYWORD_TO_KIND, ELEMENT_KINDS, START_TRIGGERS, TRIGGER_ALIASES,
   END_OUTCOMES, OUTCOME_ALIASES, ENV_KINDS, ENV_ALIASES, TRUST_LEVELS, SIDES,
-  CONNECTOR_MODES, CONTEXT_KINDS, coreKind, effectiveKind, isProfileKind,
+  CONTEXT_KINDS, coreKind, effectiveKind,
 } from './catalogue.js';
 
 /** A syntax error in AMN text, with a 1-based line and column. */
@@ -37,7 +37,7 @@ export class AmnSyntaxError extends SyntaxError {
  * @property {boolean} [quoted]  for `value` tokens: written as a string
  */
 
-const ARROW_TOKENS = ['-->', '->', '=>>', '=>', '<=', '~>', '..>'];
+const ARROW_TOKENS = ['->', '=>>', '=>', '~>', '..>'];
 const ARROW_CHARS = '-<>=~.';
 const PUNCT = ',{}()[]*';
 const BARE_VALUE_STOP = new Set([' ', '\t', ',', ';', '{', '}', '(', ')', '[', ']', '"', '#', '=']);
@@ -126,7 +126,8 @@ export function tokenize(text) {
         if (arrow) { push('arrow', arrow, at); i += arrow.length; continue; }
         let run = '';
         while (i < src.length && ARROW_CHARS.includes(src[i])) run += src[i++];
-        fail(`unknown arrow '${run}'; arrows are ${ARROW_TOKENS.join(' ')}`, at);
+        const old = run === '-->' ? " ('-->' was removed: use '->' into an a2a or event start)" : run === '<=' ? " ('<=' was removed: a delegate returns by default)" : '';
+        fail(`unknown arrow '${run}'; arrows are ${ARROW_TOKENS.join(' ')}${old}`, at);
       }
       if (c === ':') {
         i++;
@@ -154,8 +155,8 @@ export function tokenize(text) {
     function readIdent() {
       let s = src[i++];
       while (i < src.length && isIdentChar(src[i])) {
-        // A '-' that starts an arrow (`a->b`, `a-->b`) ends the identifier.
-        if (src[i] === '-' && (src[i + 1] === '>' || (src[i + 1] === '-' && src[i + 2] === '>'))) break;
+        // A '-' that starts an arrow (`a->b`) ends the identifier.
+        if (src[i] === '-' && src[i + 1] === '>') break;
         s += src[i++];
       }
       return s;
@@ -208,9 +209,30 @@ function convertValue(t) {
   return t.value;
 }
 
-const EVENT_KEYWORDS = ['start', 'wait', 'end', 'error'];
-const CONTAINER_KEYWORDS = ['env', 'boundary', 'group', 'window'];
-const ALL_KEYWORDS = new Set([...Object.keys(KEYWORD_TO_KIND), 'models', 'step', 'profile']);
+const CONTAINER_KEYWORDS = ['env'];
+
+/** v0.1 keywords that v0.2 removed, with what to write instead. */
+const REMOVED_KEYWORDS = {
+  orchestrator: "write 'agent'; the delegate arrows show that it routes work",
+  subagent: "write 'agent'; an agent that something delegates to is drawn dashed",
+  exec: "write 'tool … side=write provider=builtin'",
+  retrieval: "write 'tool … side=read'",
+  fewshot: "write 'prompt'",
+  memory: "write 'store'",
+  knowledge: "write 'store'",
+  guardrail: "write 'gate … by=code' or 'gate … by=model'",
+  approval: "write 'gate' (a person approves by default)",
+  evaluator: "write a 'modelcall' followed by a 'decision'",
+  parallel: "delegate to several agents ('a => b, c') or use a fan-out count ('a =>[3] b')",
+  boundary: "write 'env third-party { … }' or add trust=third-party to an env",
+  group: 'groups were removed; use an env, or leave the elements ungrouped',
+  window: 'context windows were removed; list what an agent reads with reads',
+  wait: 'wait events were removed; use a gate or a decision',
+  error: "error events were removed; draw a labelled branch to 'end failed'",
+  profile: 'profiles were removed in v0.2',
+  router: "write a 'model' and list fallbacks with 'on a, b'",
+};
+const ALL_KEYWORDS = new Set([...Object.keys(KEYWORD_TO_KIND), 'models', 'step']);
 
 /**
  * @typedef {object} Rec  bookkeeping for one element id
@@ -246,12 +268,10 @@ class Parser {
     this.connectors = [];
     /** @type {Record<string, any>[]} */
     this.steps = [];
-    /** @type {{ prefix: string, version?: string }[]} */
-    this.profiles = [];
     /** @type {string[]} */
     this.containers = [];
-    /** @type {string | undefined} */
-    this.view = undefined;
+    /** @type {boolean} */
+    this.runMode = false;
     /** @type {string | undefined} */
     this.title = undefined;
   }
@@ -344,14 +364,13 @@ class Parser {
 
   parseHeader() {
     const t = this.peek();
-    if (!this.is('word', 'amn')) this.fail(`a document must start with 'amn <view>', found ${describe(t)}`);
+    if (!this.is('word', 'amn')) this.fail(`a document must start with 'amn ["Title"]', found ${describe(t)}`);
     this.next();
     const v = this.peek();
-    if (v.type !== 'word' || !VIEWS.includes(v.value)) {
-      this.fail(`unknown view ${describe(v)}; the header is 'amn <view> ["Title"]' with view one of ${VIEWS.join(', ')}`, v);
+    if (v.type === 'word' && v.value === 'run') { this.next(); this.runMode = true; } else if (v.type === 'word' && !CLAUSE_KEYWORDS.includes(v.value)) {
+      const old = ['structure', 'flow', 'context', 'deployment'].includes(v.value) ? ' (AMN 0.2 has one diagram instead of views)' : '';
+      this.fail(`unexpected ${describe(v)}; the header is 'amn ["Title"]' or 'amn run ["Title"]'${old}`, v);
     }
-    this.next();
-    this.view = v.value;
     if (this.is('string')) this.title = this.next().value;
     const t2 = this.peek();
     if (t2.type === 'word' && CLAUSE_KEYWORDS.includes(t2.value)) this.fail(`clause '${t2.value}' must follow a declaration on the line before`, t2);
@@ -375,12 +394,11 @@ class Parser {
     const nxt = this.peek(1);
     const kw = t.value;
     if (kw === 'amn') this.fail("the 'amn' header may appear only once, at the start");
-    if (kw === 'profile' && nxt.type === 'word') return this.parseProfile();
     if (kw === 'models' && nxt.type === 'punct' && nxt.value === '{') return this.parseModels();
     if (kw === 'step' && nxt.type === 'word') return this.parseStep();
     if (CONTAINER_KEYWORDS.includes(kw) && nxt.type === 'word') return this.parseContainer();
-    if ((kw === 'model' || kw === 'router') && nxt.type === 'word') {
-      this.fail(`'${kw}' declarations go inside a 'models { … }' block`);
+    if (kw === 'model' && nxt.type === 'word') {
+      this.fail("'model' declarations go inside a 'models { … }' block");
     }
     if (CLAUSE_KEYWORDS.includes(kw) && !(nxt.type === 'punct' && nxt.value === '=')) {
       this.fail(`clause '${kw}' must follow a declaration on the line before`);
@@ -391,22 +409,14 @@ class Parser {
     if (ref) {
       const after = this.peek();
       if (nodes.length === 1 && (after.type === 'word' || after.type === 'string')) {
-        this.fail(`unknown keyword '${ref.tok.value}'`, ref.tok);
+        const hint = /** @type {Record<string,string>} */ (REMOVED_KEYWORDS)[ref.tok.value];
+        this.fail(hint ? `'${ref.tok.value}' is not in AMN 0.2: ${hint}` : `unknown keyword '${ref.tok.value}'`, ref.tok);
       }
       this.fail(`expected an arrow after '${ref.tok.value}', found ${describe(after)}`, after);
     }
     const end = nodes.find((n) => n.end);
     if (end) this.fail("'end' events can only be written inside a flow statement (for example 'a -> end returned')", end.tok);
     return undefined;
-  }
-
-  parseProfile() {
-    this.next();
-    const prefix = this.expectId('a profile prefix').value;
-    /** @type {{ prefix: string, version?: string }} */
-    const profile = { prefix };
-    if (this.is('string') || this.is('number')) profile.version = this.next().value;
-    this.profiles.push(profile);
   }
 
   parseModels() {
@@ -417,8 +427,8 @@ class Parser {
       if (this.is('punct', '}')) { this.next(); return; }
       if (this.is('eof')) this.fail(`unclosed block: '{' opened on line ${open.line} has no matching '}'`, open);
       const kwTok = this.peek();
-      if (!(kwTok.type === 'word' && (kwTok.value === 'model' || kwTok.value === 'router'))) {
-        this.fail(`expected 'model' or 'router' inside models { }, found ${describe(kwTok)}`);
+      if (!(kwTok.type === 'word' && kwTok.value === 'model')) {
+        this.fail(`expected 'model' inside models { }, found ${describe(kwTok)}`);
       }
       this.next();
       const idTok = this.expectId('a model id');
@@ -429,27 +439,32 @@ class Parser {
     }
   }
 
+  /**
+   * `env [<env-kind>] <id> ["Label"] [attrs] { … }`. The kind is optional: a
+   * third-party place whose host is unknown is written `env third-party { … }`.
+   */
   parseContainer() {
-    const kwTok = this.next();
-    const kw = kwTok.value;
+    this.next();
     let env;
-    if (kw === 'env') {
-      const envTok = this.expectId('an environment kind');
-      env = /** @type {Record<string,string>} */ (ENV_ALIASES)[envTok.value] || envTok.value;
-      if (!ENV_KINDS.includes(env)) {
-        this.fail(`unknown environment kind '${envTok.value}'; expected one of ${ENV_KINDS.join(', ')} (or client)`, envTok);
+    const first = this.peek();
+    const firstEnv = first.type === 'word' ? (/** @type {Record<string,string>} */ (ENV_ALIASES)[first.value] || first.value) : '';
+    if (first.type === 'word' && this.is('word', undefined, 1) && !this.is('punct', '=', 2)) {
+      if (!ENV_KINDS.includes(firstEnv)) {
+        this.fail(`unknown environment kind '${first.value}'; expected one of ${ENV_KINDS.join(', ')} (or client)`, first);
       }
+      this.next();
+      env = firstEnv;
     }
-    const idTok = this.expectId(`an id for the ${kw}`);
+    const idTok = this.expectId('an id for the environment');
     let id = idTok.value;
-    if (kw === 'boundary' && this.taken(id)) id = this.autoId(id);
+    if (TRUST_LEVELS.includes(id) && this.taken(id)) id = this.autoId(id);
     const label = this.is('string') ? this.next().value : undefined;
-    const el = this.declare(id, KEYWORD_TO_KIND[kw], idTok, label);
+    const el = this.declare(id, 'environment', idTok, label);
     if (env) el.env = env;
     this.applyClauses(el, this.parseClauses());
-    if (kw === 'boundary' && el.level === undefined && TRUST_LEVELS.includes(idTok.value)) el.level = idTok.value;
+    if (el.trust === undefined && TRUST_LEVELS.includes(idTok.value) && idTok.value !== 'internal') el.trust = idTok.value;
     this.skipNl();
-    const open = this.expect('punct', '{', `'{' to open the ${kw} block`);
+    const open = this.expect('punct', '{', "'{' to open the env block");
     this.containers.push(id);
     this.parseBlock(open);
     this.containers.pop();
@@ -467,7 +482,6 @@ class Parser {
       this.mention(toTok.value, toTok);
       step.to = toTok.value;
       step.kind = ARROWS[/** @type {keyof typeof ARROWS} */ (arrow.value)];
-      if (arrow.value === '<=') { step.from = toTok.value; step.to = fromTok.value; }
     }
     if (this.is('string')) step.summary = this.next().value;
     for (const c of this.parseClauses({ allowKind: true })) {
@@ -499,16 +513,14 @@ class Parser {
     if (t.type !== 'word') this.fail(`expected an element, found ${describe(t)}`);
     const nxt = this.peek(1);
     const kw = t.value;
-    const followedByName = nxt.type === 'word' || nxt.type === 'string';
     if (kw === 'end' && nxt.type === 'word') return this.parseEnd();
-    if ((kw === 'start' || kw === 'wait') && nxt.type === 'word') return this.parseEvent();
-    if (kw === 'error' && followedByName) return this.parseError();
-    if ((SIMPLE_KEYWORDS.includes(kw) || isProfileKind(kw)) && nxt.type === 'word') return this.parseDeclGroup();
+    if (kw === 'start' && nxt.type === 'word') return this.parseEvent();
+    if (SIMPLE_KEYWORDS.includes(kw) && nxt.type === 'word') return this.parseDeclGroup();
     if (CONTAINER_KEYWORDS.includes(kw) && nxt.type === 'word') this.fail(`a ${kw} block cannot appear inside a flow statement`);
-    if ((kw === 'model' || kw === 'router') && nxt.type === 'word') this.fail(`'${kw}' declarations go inside a 'models { … }' block`);
+    if (kw === 'model' && nxt.type === 'word') this.fail("'model' declarations go inside a 'models { … }' block");
     this.next();
     if (kw.includes(':')) {
-      this.fail(`typed reference '${kw}' is only allowed in reads/writes/readwrites/produces clauses (to label a connector, put a space after ':')`, t);
+      this.fail(`typed reference '${kw}' is only allowed in reads/writes/readwrites clauses (to label a connector, put a space after ':')`, t);
     }
     this.mention(kw, t);
     return { ids: [kw], decl: false, tok: t };
@@ -517,14 +529,13 @@ class Parser {
   /** `<keyword> id ["Label"] {, id ["Label"]} <clauses…>` @returns {Node} */
   parseDeclGroup() {
     const kwTok = this.next();
-    const kind = isProfileKind(kwTok.value) ? kwTok.value : KEYWORD_TO_KIND[kwTok.value];
+    const kind = KEYWORD_TO_KIND[kwTok.value];
     /** @type {{ tok: Token, label?: string }[]} */
     const items = [];
     for (;;) {
       const idTok = this.expectId(`an id after '${kwTok.value}'`);
       items.push({ tok: idTok, label: this.is('string') ? this.next().value : undefined });
-      if (this.is('punct', ',') && this.is('word', undefined, 1) && !ALL_KEYWORDS.has(this.peek(1).value)
-        && !isProfileKind(this.peek(1).value)) {
+      if (this.is('punct', ',') && this.is('word', undefined, 1) && !ALL_KEYWORDS.has(this.peek(1).value)) {
         this.next();
         continue;
       }
@@ -536,40 +547,27 @@ class Parser {
     return { ids: els.map((e) => e.id), decl: true, tok: kwTok };
   }
 
-  /** `start <trigger> [id] ["Label"] …` or `wait <trigger> [id] ["Label"] …` @returns {Node} */
+  /** `start <trigger> [id] ["Label"] …` @returns {Node} */
   parseEvent() {
     const kwTok = this.next();
-    const isStart = kwTok.value === 'start';
     const trigTok = this.expectId('a trigger');
     const trigger = /** @type {Record<string,string>} */ (TRIGGER_ALIASES)[trigTok.value] || trigTok.value;
-    const allowed = isStart ? START_TRIGGERS : WAIT_TRIGGERS;
-    if (!allowed.includes(trigger)) {
-      this.fail(`unknown ${kwTok.value} trigger '${trigTok.value}'; expected one of ${allowed.join(', ')}`, trigTok);
+    if (!START_TRIGGERS.includes(trigger)) {
+      this.fail(`unknown start trigger '${trigTok.value}'; expected one of ${START_TRIGGERS.join(', ')}`, trigTok);
     }
-    const idTok = this.optionalEventId([]);
+    const idTok = this.optionalEventId();
     const label = this.is('string') ? this.next().value : undefined;
-    const id = idTok ? idTok.value : this.autoId(isStart ? 'start' : 'wait');
-    const el = this.declare(id, isStart ? 'start' : 'intermediate', idTok || kwTok, label);
+    const id = idTok ? idTok.value : this.autoId('start');
+    const el = this.declare(id, 'start', idTok || kwTok, label);
     el.trigger = trigger;
     this.applyClauses(el, this.parseClauses());
     return { ids: [id], decl: true, tok: kwTok };
   }
 
-  /** `error [id] ["Label"] at <element> …` @returns {Node} */
-  parseError() {
-    const kwTok = this.next();
-    const idTok = this.optionalEventId(['at']);
-    const label = this.is('string') ? this.next().value : undefined;
-    const id = idTok ? idTok.value : this.autoId('error');
-    const el = this.declare(id, 'error', idTok || kwTok, label);
-    this.applyClauses(el, this.parseClauses({ allowAt: true }));
-    return { ids: [id], decl: true, tok: kwTok };
-  }
-
-  /** An optional event id: a word that is not a clause keyword or an attribute key. @param {string[]} extra */
-  optionalEventId(extra) {
+  /** An optional event id: a word that is not a clause keyword or an attribute key. */
+  optionalEventId() {
     const t = this.peek();
-    if (t.type !== 'word' || CLAUSE_KEYWORDS.includes(t.value) || extra.includes(t.value)) return undefined;
+    if (t.type !== 'word' || CLAUSE_KEYWORDS.includes(t.value)) return undefined;
     if (this.is('punct', '=', 1)) return undefined;
     return this.expectId();
   }
@@ -597,20 +595,22 @@ class Parser {
     let lastMade = [];
     while (this.is('arrow')) {
       const arrow = this.next();
-      /** @type {{ cardinality?: number | string, mode?: string }} */
+      /** @type {{ returns?: boolean, count?: number | string, async?: boolean }} */
       const fan = {};
+      if (arrow.value === '=>>') fan.returns = false;
       if (this.is('punct', '[')) {
+        if (arrow.value !== '=>' && arrow.value !== '=>>') this.fail("a fan-out '[n]' only follows a delegate arrow '=>'");
         this.next();
         const n = this.peek();
-        if (n.type === 'number' && /^\d+$/.test(n.value) && Number(n.value) >= 1) fan.cardinality = Number(n.value);
-        else if (n.type === 'punct' && n.value === '*') fan.cardinality = '*';
-        else this.fail(`expected a count (a whole number from 1, or *) in the fan-out, found ${describe(n)}`);
-        this.next();
-        if (this.is('punct', ',')) {
-          this.next();
-          const m = this.expect('word', undefined, `a mode (${CONNECTOR_MODES.join(' or ')})`);
-          if (!CONNECTOR_MODES.includes(m.value)) this.fail(`unknown mode '${m.value}'; expected ${CONNECTOR_MODES.join(' or ')}`, m);
-          fan.mode = m.value;
+        if (n.type === 'number' && /^\d+$/.test(n.value) && Number(n.value) >= 1) fan.count = Number(n.value);
+        else if (n.type === 'punct' && n.value === '*') fan.count = '*';
+        else if (!(n.type === 'word' && n.value === 'async')) this.fail(`expected a count (a whole number from 1, or *) or 'async' in the fan-out, found ${describe(n)}`);
+        if (n.type !== 'word') this.next();
+        if (n.type !== 'word' && this.is('punct', ',')) this.next();
+        if (this.is('word')) {
+          const m = this.next();
+          if (m.value !== 'async') this.fail(`unknown mode '${m.value}'; expected async`, m);
+          fan.async = true;
         }
         this.expect('punct', ']', "']' to close the fan-out");
       }
@@ -620,8 +620,7 @@ class Parser {
       lastMade = [];
       for (const l of left) {
         for (const r of right) {
-          const c = arrow.value === '<=' ? { from: r, to: l, kind } : { from: l, to: r, kind };
-          lastMade.push(this.connect({ ...c, ...fan }));
+          lastMade.push(this.connect({ from: l, to: r, kind, ...fan }));
         }
       }
       left = right;
@@ -700,7 +699,7 @@ class Parser {
         attrSink = null;
       } else if (kw === 'at' && opts.allowAt) {
         this.next();
-        const r = this.expectId('the element the error is attached to');
+        const r = this.expectId('the agent the hook is attached to');
         clauses.push({ type: 'at', ref: { id: r.value, tok: r } });
         attrSink = null;
       } else {
@@ -738,11 +737,8 @@ class Parser {
           el[c.key] = c.value;
           break;
         case 'on':
-          c.refs.forEach((r, i) => {
-            this.mention(r.id, r.tok);
-            const conn = this.connect({ from: el.id, to: r.id, kind: 'runs-on' });
-            if (c.refs.length > 1) conn.order = i + 1;
-          });
+          for (const r of c.refs) this.mention(r.id, r.tok);
+          el.model = c.refs.length === 1 ? c.refs[0].id : c.refs.map((r) => r.id);
           break;
         case 'refs':
           for (const r of c.refs) {
@@ -789,7 +785,7 @@ class Parser {
     for (const id of this.order) {
       const rec = /** @type {Rec} */ (this.recs.get(id));
       if (!rec.declared) {
-        if (!rec.refKind) continue; // undeclared reference: the linter reports it (W1)
+        if (!rec.refKind) continue; // undeclared reference: the linter reports it (invalid)
         rec.el.kind = rec.refKind;
         if (rec.el.label === undefined) rec.el.label = id;
       }
@@ -805,7 +801,7 @@ class Parser {
     /** @param {string} from */
     const readOrWrite = (from) => {
       const k = effectiveKind(byId.get(from));
-      return k && (CONTEXT_KINDS.has(k) || k === 'skill') ? 'read' : 'write';
+      return k && CONTEXT_KINDS.has(k) ? 'read' : 'write';
     };
     for (const c of this.connectors) if (c.kind === 'read-or-write') c.kind = readOrWrite(c.from);
     for (const s of this.steps) if (s.kind === 'read-or-write') s.kind = readOrWrite(s.from);
@@ -813,8 +809,7 @@ class Parser {
     /** @type {Record<string, any>} */
     const doc = { amn: AMN_VERSION };
     if (this.title !== undefined) doc.meta = { title: this.title };
-    doc.views = [{ type: this.view }];
-    if (this.profiles.length) doc.profiles = this.profiles;
+    if (this.runMode) doc.mode = 'run';
     doc.elements = elements.map(orderElementKeys);
     doc.connectors = this.connectors.map(orderConnectorKeys);
     if (this.steps.length) {
@@ -843,15 +838,15 @@ function orderElementKeys(el) {
 
 /** @param {Record<string, any>} c */
 function orderConnectorKeys(c) {
-  const { from, to, kind, label, cardinality, mode, order, ...rest } = c;
-  return strip({ from, to, kind, label, cardinality, mode, order, ...rest });
+  const { from, to, kind, label, returns, count, async: isAsync, ...rest } = c;
+  return strip({ from, to, kind, label, returns, count, async: isAsync, ...rest });
 }
 
 /**
  * Parse AMN text into a JSON model (docs/model.md).
  *
  * References to ids that are never declared are kept in connectors and run
- * steps so the linter can report them (W1); everything else that does not
+ * steps so the linter can report them (rule `invalid`); everything else that does not
  * follow the grammar throws an {@link AmnSyntaxError}.
  *
  * @param {string} text

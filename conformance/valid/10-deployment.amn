@@ -1,4 +1,4 @@
-amn deployment "Local coding agent calling a hosted reviewer"
+amn "Local coding agent calling a hosted reviewer"
   models {
     model big "Large model" hosting=vendor-api
     model quick "Fast model" hosting=vendor-api
@@ -6,18 +6,18 @@ amn deployment "Local coding agent calling a hosted reviewer"
   start human "Developer asks" via cli
   env developer-machine laptop "Developer laptop" os=macos permission-mode=ask {
     agent coder "Coding agent" on big
-    exec shell "Shell" side=write
+    tool shell "Shell" side=write provider=builtin
   }
   env vendor-hosted cloud "Review service" vendor=acme region=us {
     start a2a reviewin "Review request" protocol=a2a
     agent reviewer "Review agent" on big
     env sandbox box "Review sandbox" isolation=microVM egress=none {
-      subagent checker "Test runner agent" on quick
+      agent checker "Test runner agent" on quick
     }
   }
   start -> coder
   coder ~> shell
-  coder --> reviewin : review request
+  coder -> reviewin : review request
   reviewin -> reviewer
   reviewer => checker
   reviewer -> end returned "Review sent back"

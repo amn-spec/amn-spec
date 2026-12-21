@@ -1,32 +1,138 @@
 {
-  "amn": "0.1",
-  "meta": { "title": "Local coding agent calling a hosted reviewer" },
-  "views": [ { "type": "deployment" } ],
+  "amn": "0.2",
+  "meta": {
+    "title": "Local coding agent calling a hosted reviewer"
+  },
   "elements": [
-    { "id": "big", "kind": "model", "label": "Large model", "hosting": "vendor-api" },
-    { "id": "quick", "kind": "model", "label": "Fast model", "hosting": "vendor-api" },
-    { "id": "start", "kind": "start", "label": "Developer asks", "trigger": "human", "channel": "cli" },
-    { "id": "laptop", "kind": "environment", "label": "Developer laptop", "env": "developer-machine", "os": "macos", "permissionMode": "ask" },
-    { "id": "coder", "kind": "agent", "label": "Coding agent", "in": "laptop" },
-    { "id": "shell", "kind": "code-execution", "label": "Shell", "in": "laptop", "side": "write" },
-    { "id": "cloud", "kind": "environment", "label": "Review service", "env": "vendor-hosted", "vendor": "acme", "region": "us" },
-    { "id": "reviewin", "kind": "start", "label": "Review request", "in": "cloud", "trigger": "a2a", "protocol": "a2a" },
-    { "id": "reviewer", "kind": "agent", "label": "Review agent", "in": "cloud" },
-    { "id": "box", "kind": "environment", "label": "Review sandbox", "in": "cloud", "env": "sandbox", "isolation": "microVM", "egress": "none" },
-    { "id": "checker", "kind": "subagent", "label": "Test runner agent", "in": "box" },
-    { "id": "end-returned", "kind": "end", "label": "Review sent back", "outcome": "returned" },
-    { "id": "end-returned-2", "kind": "end", "outcome": "returned" }
+    {
+      "id": "big",
+      "kind": "model",
+      "label": "Large model",
+      "hosting": "vendor-api"
+    },
+    {
+      "id": "quick",
+      "kind": "model",
+      "label": "Fast model",
+      "hosting": "vendor-api"
+    },
+    {
+      "id": "start",
+      "kind": "start",
+      "label": "Developer asks",
+      "trigger": "human",
+      "channel": "cli"
+    },
+    {
+      "id": "laptop",
+      "kind": "environment",
+      "label": "Developer laptop",
+      "env": "developer-machine",
+      "os": "macos",
+      "permissionMode": "ask"
+    },
+    {
+      "id": "coder",
+      "kind": "agent",
+      "label": "Coding agent",
+      "in": "laptop",
+      "model": "big"
+    },
+    {
+      "id": "shell",
+      "kind": "tool",
+      "label": "Shell",
+      "in": "laptop",
+      "side": "write",
+      "provider": "builtin"
+    },
+    {
+      "id": "cloud",
+      "kind": "environment",
+      "label": "Review service",
+      "env": "vendor-hosted",
+      "vendor": "acme",
+      "region": "us"
+    },
+    {
+      "id": "reviewin",
+      "kind": "start",
+      "label": "Review request",
+      "in": "cloud",
+      "trigger": "a2a",
+      "protocol": "a2a"
+    },
+    {
+      "id": "reviewer",
+      "kind": "agent",
+      "label": "Review agent",
+      "in": "cloud",
+      "model": "big"
+    },
+    {
+      "id": "box",
+      "kind": "environment",
+      "label": "Review sandbox",
+      "in": "cloud",
+      "env": "sandbox",
+      "isolation": "microVM",
+      "egress": "none"
+    },
+    {
+      "id": "checker",
+      "kind": "agent",
+      "label": "Test runner agent",
+      "in": "box",
+      "model": "quick"
+    },
+    {
+      "id": "end-returned",
+      "kind": "end",
+      "label": "Review sent back",
+      "outcome": "returned"
+    },
+    {
+      "id": "end-returned-2",
+      "kind": "end",
+      "outcome": "returned"
+    }
   ],
   "connectors": [
-    { "from": "coder", "to": "big", "kind": "runs-on" },
-    { "from": "reviewer", "to": "big", "kind": "runs-on" },
-    { "from": "checker", "to": "quick", "kind": "runs-on" },
-    { "from": "start", "to": "coder", "kind": "sequence" },
-    { "from": "coder", "to": "shell", "kind": "invoke" },
-    { "from": "coder", "to": "reviewin", "kind": "message", "label": "review request" },
-    { "from": "reviewin", "to": "reviewer", "kind": "sequence" },
-    { "from": "reviewer", "to": "checker", "kind": "delegate" },
-    { "from": "reviewer", "to": "end-returned", "kind": "sequence" },
-    { "from": "coder", "to": "end-returned-2", "kind": "sequence" }
+    {
+      "from": "start",
+      "to": "coder",
+      "kind": "sequence"
+    },
+    {
+      "from": "coder",
+      "to": "shell",
+      "kind": "invoke"
+    },
+    {
+      "from": "coder",
+      "to": "reviewin",
+      "kind": "sequence",
+      "label": "review request"
+    },
+    {
+      "from": "reviewin",
+      "to": "reviewer",
+      "kind": "sequence"
+    },
+    {
+      "from": "reviewer",
+      "to": "checker",
+      "kind": "delegate"
+    },
+    {
+      "from": "reviewer",
+      "to": "end-returned",
+      "kind": "sequence"
+    },
+    {
+      "from": "coder",
+      "to": "end-returned-2",
+      "kind": "sequence"
+    }
   ]
 }

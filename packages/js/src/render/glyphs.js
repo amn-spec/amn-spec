@@ -79,15 +79,13 @@ export function glyph(name, cx, cy, size = 16, sw = 1.75) {
 
 // ---------- glyph choice per kind ----------
 export const KIND_GLYPH = {
-  agent: 'spark', orchestrator: 'hub', subagent: 'spark', human: 'person', 'external-system': 'gear',
-  tool: 'wrench', 'mcp-server': 'plug', skill: 'book', 'code-execution': 'terminal', retrieval: 'magnifier',
-  'model-call': 'chip', 'system-prompt': 'slash', 'few-shot': 'list', memory: 'clock', 'knowledge-source': 'book',
-  artifact: 'lines', 'context-window': 'frame', decision: 'none', parallel: 'plus', guardrail: 'shield',
-  approval: 'person', evaluator: 'check', 'trust-boundary': 'lock', group: 'none', model: 'layers',
-  'model-router': 'branch', hook: 'hook',
+  agent: 'spark', human: 'person', 'external-system': 'gear',
+  tool: 'wrench', 'mcp-server': 'plug', 'model-call': 'chip',
+  prompt: 'slash', skill: 'book', store: 'none', artifact: 'lines',
+  decision: 'none', gate: 'person', model: 'layers', hook: 'hook',
 };
 export const START_GLYPH = { human: 'person', a2a: 'a2a', mcp: 'plug', parent: 'spawn', spawn: 'spawn', schedule: 'clock',
-  event: 'envelope', webhook: 'envelope', api: 'braces', timer: 'clock' };
+  event: 'envelope', webhook: 'envelope', api: 'braces' };
 export const END_GLYPH = { returned: 'back', result: 'back', artifact: 'page', handoff: 'dbl', escalated: 'person',
   failed: 'cross', silent: 'none' };
 export const ENV_GLYPH = { 'developer-machine': 'laptop', sandbox: 'sandbox', 'vendor-hosted': 'cloud',

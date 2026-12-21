@@ -38,16 +38,17 @@ describe('conformance/valid', () => {
 });
 
 describe('conformance/lint', () => {
-  for (const f of fixtures('lint', /^w.*\.(amn|json)$/).filter((n) => !n.endsWith('.lint.json'))) {
+  for (const f of fixtures('lint', /\.(amn|json)$/).filter((n) => !n.endsWith('.lint.json'))) {
     test(`${f} gives the expected findings`, () => {
       const src = read('lint', f);
       const model = f.endsWith('.json') ? JSON.parse(src) : parse(src);
       const expected = JSON.parse(read('lint', f.replace(/\.(amn|json)$/, '.lint.json')));
       assert.deepEqual(lintKeys(lint(model)), expected);
       // The fixture is named for the rules it must trigger.
-      const named = (f.match(/w\d+/g) || []).map((w) => w.toUpperCase());
       const rules = new Set(expected.map((x) => x.rule));
-      for (const r of named) assert.ok(rules.has(r), `${f} should trigger ${r}`);
+      const named = f.replace(/\.(amn|json)$/, '').replace(/-no-events$/, '');
+      const prefix = named.startsWith('invalid') ? 'invalid' : named.replace(/-rules$/, '');
+      assert.ok([...rules].some((r) => r.startsWith(prefix)), `${f} should trigger a ${prefix} rule`);
     });
   }
 });

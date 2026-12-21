@@ -13,9 +13,9 @@ const fixtures = fs.readdirSync(dir).filter((f) => f.endsWith('.amn')).sort();
 for (const f of fixtures) {
   test(`every diagram has a key: ${f}`, () => {
     const model = parse(fs.readFileSync(path.join(dir, f), 'utf8'));
-    for (const view of ['flow', 'structure', 'deployment']) {
+    for (const view of ['diagram', 'run']) {
       const svg = render(model, { view });
-      assert.match(svg, /class="amn-legend"/, `${view} view has a legend`);
+      assert.match(svg, /class="amn-legend"/, `${view} has a legend`);
       const items = (svg.match(/class="amn-legend-item"/g) || []).length;
       assert.ok(items > 0, 'legend lists items');
       const L = layout(model, { view });
@@ -25,19 +25,19 @@ for (const f of fixtures) {
 }
 
 test('legend lists only what the diagram uses', () => {
-  const model = parse('amn flow\n  models { model m "M" }\n  start human "Ask"\n  agent a "A" on m\n  tool t "T" side=read\n  start -> a\n  a ~> t\n  a -> end returned\n');
-  const labels = legendItems(layout(model, { view: 'flow' })).map((i) => i.label);
+  const model = parse('amn\n  models { model m "M" }\n  start human "Ask"\n  agent a "A" on m\n  tool t "T" side=read\n  start -> a\n  a ~> t\n  a -> end returned\n');
+  const labels = legendItems(layout(model)).map((i) => i.label);
   assert.ok(labels.includes('Agent'));
   assert.ok(labels.includes('Tool'));
   assert.ok(labels.includes('Start: by a person'));
   assert.ok(labels.includes('End: result returned'));
-  assert.ok(labels.includes('Invoke: calls'));
-  assert.ok(!labels.includes('Subagent'));
+  assert.ok(labels.includes('Calls'));
+  assert.ok(!labels.includes('Agent run by a delegate'));
   assert.ok(!labels.includes('Delegate: waits for result'));
 });
 
 test('legend can be turned off and grows the canvas when on', () => {
-  const model = parse('amn flow\n  start api "Go"\n  agent a "A"\n  start -> a -> end returned\n');
+  const model = parse('amn\n  start api "Go"\n  agent a "A"\n  start -> a -> end returned\n');
   const off = render(model, { legend: false });
   const on = render(model);
   assert.doesNotMatch(off, /amn-legend/);

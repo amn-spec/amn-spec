@@ -11,7 +11,7 @@ import { parse } from './parse.js';
 export { parse, tokenize, AmnSyntaxError } from './parse.js';
 export { print } from './print.js';
 export { toMermaid } from './mermaid.js';
-export { lint, hasErrors, describeConnector } from './lint.js';
+export { lint, hasErrors, describeConnector, unguardedWrites } from './lint.js';
 export * as catalogue from './catalogue.js';
 export { glyphFor } from './catalogue.js';
 

@@ -1,7 +1,0 @@
-amn flow
-  models { model m "M" }
-  start api "Call"
-  agent a "Agent" on m
-  agent b "Island" on m
-  start -> a -> end returned
-  b -> end failed

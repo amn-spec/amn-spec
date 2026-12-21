@@ -1,0 +1,7 @@
+[
+  {
+    "rule": "gate-reject-path",
+    "severity": "warning",
+    "element": "ok"
+  }
+]

@@ -1,0 +1,21 @@
+[
+  {
+    "rule": "invalid",
+    "severity": "error",
+    "element": "e1"
+  },
+  {
+    "rule": "invalid",
+    "severity": "error",
+    "element": "e2"
+  },
+  {
+    "rule": "invalid",
+    "severity": "error",
+    "element": "a"
+  },
+  {
+    "rule": "flow-complete",
+    "severity": "warning"
+  }
+]

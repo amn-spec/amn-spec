@@ -5,7 +5,7 @@
  *
  *   amn parse <file.amn> [-o out.json]   AMN text → JSON model
  *   amn print <file.json> [-o out.amn]   JSON model → canonical AMN text
- *   amn lint <file> [--json]             check rules W1–W14 (exit 1 on errors)
+ *   amn lint <file> [--json]             check the lint rules (exit 1 on errors)
  *   amn fmt <file.amn> [-o out.amn]      reformat AMN text canonically
  *
  * Commands live in a table. Optional commands (render, page) are merged in
@@ -80,7 +80,7 @@ export function loadFile(file) {
 }
 
 /**
- * Format one finding: `W8 warning  connector 3 (a ~> pay): message`.
+ * Format one finding: `unguarded-write warning  connector 3 (a ~> pay): message`.
  * @param {import('./lint.js').Finding} f @param {Record<string, any>} model
  */
 export function formatFinding(f, model) {
@@ -116,7 +116,7 @@ export const commands = {
   },
   lint: {
     usage: 'amn lint <file.amn|file.json> [--json]',
-    summary: 'Check well-formedness rules W1–W12; exit 1 when there are errors',
+    summary: 'Check the model against the AMN rules; exit 1 when there are errors',
     run(args, io) {
       const { positional, opts } = parseArgs(args);
       const model = loadFile(positional[0]);
@@ -128,12 +128,12 @@ export const commands = {
     },
   },
   mermaid: {
-    usage: 'amn mermaid <file> [-o out.mmd] [--view=flow] [--direction=LR|TB]',
+    usage: 'amn mermaid <file> [-o out.mmd] [--direction=LR|TB]',
     summary: 'Export a model as a Mermaid flowchart (renders on GitHub)',
     run(args, io) {
       const { positional, opts } = parseArgs(args);
       const model = loadFile(positional[0]);
-      writeOutput(toMermaid(model, { view: opts.view, direction: opts.direction }), opts, io);
+      writeOutput(toMermaid(model, { direction: opts.direction }), opts, io);
       return 0;
     },
   },

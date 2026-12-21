@@ -1,3 +1,7 @@
 [
-  { "rule": "W8", "severity": "warning", "connector": 3 }
+  {
+    "rule": "unguarded-write",
+    "severity": "warning",
+    "connector": 2
+  }
 ]

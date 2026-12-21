@@ -1,9 +1,9 @@
-amn flow "Ask a person before an irreversible action"
+amn "Ask a person before an irreversible action"
   models { model main "General model" }
   start human "Customer asks for a refund" via chat
   agent support "Support agent" on main
-  approval ok "Team lead approves"
-  boundary third-party {
+  gate ok "Team lead approves"
+  env third-party {
     system pay "Payments provider"
     tool refund "Issue refund" side=irreversible provider=api system=pay
   }

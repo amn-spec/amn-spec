@@ -1,13 +1,8 @@
 {
-  "amn": "0.1",
+  "amn": "0.2",
   "meta": {
     "title": "Code review agent"
   },
-  "views": [
-    {
-      "type": "flow"
-    }
-  ],
   "elements": [
     {
       "id": "large",
@@ -57,23 +52,24 @@
     },
     {
       "id": "scan",
-      "kind": "guardrail",
+      "kind": "gate",
       "label": "Injection + secret scan",
       "in": "ci",
-      "type": "injection"
+      "by": "code"
     },
     {
       "id": "lead",
-      "kind": "orchestrator",
+      "kind": "agent",
       "label": "Review lead",
       "in": "ci",
+      "model": "large",
       "loop": {
         "max": 3
       }
     },
     {
       "id": "sys",
-      "kind": "system-prompt",
+      "kind": "prompt",
       "label": "sys",
       "in": "ci"
     },
@@ -85,42 +81,47 @@
     },
     {
       "id": "conventions",
-      "kind": "memory",
+      "kind": "store",
       "label": "conventions",
       "in": "ci",
       "scope": "project"
     },
     {
       "id": "sec",
-      "kind": "subagent",
+      "kind": "agent",
       "label": "Security",
-      "in": "ci"
+      "in": "ci",
+      "model": "fast"
     },
     {
       "id": "cor",
-      "kind": "subagent",
+      "kind": "agent",
       "label": "Correctness",
-      "in": "ci"
+      "in": "ci",
+      "model": "fast"
     },
     {
       "id": "sty",
-      "kind": "subagent",
+      "kind": "agent",
       "label": "Style + tests",
-      "in": "ci"
+      "in": "ci",
+      "model": "fast"
     },
     {
       "id": "adv",
-      "kind": "retrieval",
+      "kind": "tool",
       "label": "Advisory search",
       "in": "ci",
-      "index": "cve-feeds"
+      "side": "read",
+      "provider": "custom"
     },
     {
       "id": "run",
-      "kind": "code-execution",
+      "kind": "tool",
       "label": "Run tests",
       "in": "ci",
-      "side": "read"
+      "side": "read",
+      "provider": "builtin"
     },
     {
       "id": "lint",
@@ -131,23 +132,16 @@
       "provider": "builtin"
     },
     {
-      "id": "join",
-      "kind": "parallel",
-      "label": "Join",
-      "in": "ci",
-      "join": "all"
-    },
-    {
       "id": "judge_step",
-      "kind": "evaluator",
+      "kind": "model-call",
       "label": "Dedupe + score",
       "in": "ci",
-      "criteria": "severity"
+      "model": "judge"
     },
     {
       "id": "third-party",
-      "kind": "trust-boundary",
-      "level": "third-party"
+      "kind": "environment",
+      "trust": "third-party"
     },
     {
       "id": "gh",
@@ -198,11 +192,6 @@
   ],
   "connectors": [
     {
-      "from": "lead",
-      "to": "large",
-      "kind": "runs-on"
-    },
-    {
       "from": "sys",
       "to": "lead",
       "kind": "read"
@@ -216,26 +205,6 @@
       "from": "lead",
       "to": "conventions",
       "kind": "read-write"
-    },
-    {
-      "from": "sec",
-      "to": "fast",
-      "kind": "runs-on"
-    },
-    {
-      "from": "cor",
-      "to": "fast",
-      "kind": "runs-on"
-    },
-    {
-      "from": "sty",
-      "to": "fast",
-      "kind": "runs-on"
-    },
-    {
-      "from": "judge_step",
-      "to": "judge",
-      "kind": "runs-on"
     },
     {
       "from": "pr",
@@ -261,23 +230,17 @@
     {
       "from": "lead",
       "to": "sec",
-      "kind": "delegate",
-      "cardinality": 3,
-      "mode": "parallel"
+      "kind": "delegate"
     },
     {
       "from": "lead",
       "to": "cor",
-      "kind": "delegate",
-      "cardinality": 3,
-      "mode": "parallel"
+      "kind": "delegate"
     },
     {
       "from": "lead",
       "to": "sty",
-      "kind": "delegate",
-      "cardinality": 3,
-      "mode": "parallel"
+      "kind": "delegate"
     },
     {
       "from": "sec",
@@ -296,21 +259,16 @@
     },
     {
       "from": "sec",
-      "to": "join",
+      "to": "judge_step",
       "kind": "sequence"
     },
     {
       "from": "cor",
-      "to": "join",
+      "to": "judge_step",
       "kind": "sequence"
     },
     {
       "from": "sty",
-      "to": "join",
-      "kind": "sequence"
-    },
-    {
-      "from": "join",
       "to": "judge_step",
       "kind": "sequence"
     },

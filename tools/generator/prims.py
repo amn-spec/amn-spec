@@ -141,58 +141,47 @@ def circle_event(cx, cy, r, kind, cls="f-event"):
 # ---------- the catalogue ----------
 # (id, family, name, shape spec, glyph, meaning, attributes)
 FAMILIES = [
-    ("actor", "Actors", "Rounded rectangle", "Things that reason and decide."),
-    ("capability", "Capabilities", "Hexagon", "Things an actor can invoke."),
-    ("context", "Context", "Document and cylinder", "Things that shape what an actor knows."),
-    ("control", "Control", "Diamond and octagon", "Things that shape the order of work."),
-    ("event", "Events", "Circle", "Where a flow starts, waits and ends. Border says when, marker says how."),
-    ("boundary", "Boundaries", "Dashed container", "What shares a trust level, or belongs together."),
-    ("environment", "Runtime environments", "Container with a thick top edge", "Where an agent session actually runs."),
-    ("model", "Models", "Flat slab in the model band", "The foundation layer every actor runs on."),
+    ("actor", "Actors", "Rounded rectangle", "Things that reason, decide or answer."),
+    ("capability", "Capabilities", "Hexagon", "Things an actor calls."),
+    ("context", "Context", "Document and cylinder", "Things an actor reads or writes."),
+    ("control", "Control", "Diamond, octagon and notched block", "Things that steer or check the flow."),
+    ("event", "Events", "Circle", "How a run starts and how it ends. The marker says who or what."),
+    ("environment", "Runtime environments", "Container with a thick top edge", "Where the work runs, and whose system it is."),
+    ("model", "Models", "Flat slab in the model band", "The models the actors use."),
 ]
 
 ICONS = [
     # actors
-    ("agent", "actor", "Agent", "spark", "An LLM-driven loop that plans, calls capabilities and produces output", "model, system prompt ref, max turns"),
-    ("orchestrator", "actor", "Orchestrator", "hub", "An agent whose main job is routing work to other agents", "routing strategy (planner, router, supervisor)"),
-    ("subagent", "actor", "Subagent", "spark", "An agent spawned by another for a scoped task, with isolated context", "spawned by, context passed, returns"),
+    ("agent", "actor", "Agent", "spark", "An LLM-driven loop that plans, calls tools and produces output", "model (on), loop"),
+    ("agent-delegated", "actor", "Agent run by a delegate", "spark", "The same agent, drawn dashed because another agent delegates work to it", "drawn automatically"),
     ("human", "actor", "Human", "person", "A person who supplies input, approves, or receives output", "role"),
-    ("external-system", "actor", "External system", "gear", "Non-agent software the system talks to (API, database, CI)", "owner, trust level"),
+    ("external-system", "actor", "External system", "gear", "Non-agent software the system talks to (API, database, CI)", "owner"),
     # capabilities
-    ("tool", "capability", "Tool", "wrench", "A single callable function with a schema", "name, side effects (read, write, irreversible), provider (built-in, MCP server, API + system, custom code)"),
-    ("mcp-server", "capability", "MCP server", "plug", "A Model Context Protocol server exposing tools, resources and prompts", "transport (stdio = local, HTTP = remote), host, tools exposed"),
-    ("skill", "capability", "Skill", "book", "Packaged instructions and files loaded on demand into context", "name, trigger description, files"),
-    ("code-execution", "capability", "Code execution", "terminal", "A sandbox where the agent runs code it wrote", "runtime, network access"),
-    ("retrieval", "capability", "Retrieval", "magnifier", "Search over a corpus or the web that returns context", "index, top-k"),
-    ("model-call", "capability", "Model call", "chip", "A bare LLM call with no agent loop (classifier, summariser, judge)", "model, purpose"),
+    ("tool", "capability", "Tool", "wrench", "A single callable function", "side (read, write, irreversible), provider (built-in, MCP server, API + system, custom code)"),
+    ("mcp-server", "capability", "MCP server", "plug", "A Model Context Protocol server and the tools it exposes", "transport (stdio = local, http = remote), tools"),
+    ("model-call", "capability", "Model call", "chip", "A bare model call with no agent loop (classifier, summariser, judge)", "model (on), purpose"),
     # context
-    ("system-prompt", "context", "System prompt", "slash", "Standing instructions for an agent", "version, source"),
-    ("few-shot", "context", "Few-shot examples", "list", "Worked examples placed in context to steer output", "count, selection (static, retrieved)"),
-    ("memory", "context", "Memory", "clock", "State that persists across turns or sessions", "scope (turn, session, user, project), store"),
-    ("knowledge-source", "context", "Knowledge source", "book", "A corpus the system reads but does not write", "type (docs, vector index, wiki)"),
+    ("prompt", "context", "Prompt", "slash", "Standing instructions or examples for an actor", "version"),
+    ("skill", "context", "Skill", "book", "Packaged instructions and files an agent loads on demand", "name, files"),
+    ("store", "context", "Store", "none", "Data that outlives a turn: memory, a knowledge base, a database or index", "scope (turn, session, user, project, shared)"),
     ("artifact", "context", "Artifact", "lines", "An output the system produces and others consume", "format, destination"),
-    ("context-window", "context", "Context window", "frame", "What is actually loaded into one actor at one time", "token budget"),
     # control
     ("decision", "control", "Decision", "none", "Exclusive choice: one branch is taken", "condition"),
-    ("parallel", "control", "Parallel", "plus", "Fan-out to branches that run at once, and the join that waits", "join rule (all, first, quorum)"),
-    ("loop", "control", "Loop", "loop", "Badge on an actor or group: repeat until a condition or limit", "until, max iterations"),
-    ("guardrail", "control", "Guardrail", "shield", "A check that can block or rewrite input or output", "type (policy, schema, PII, injection)"),
+    ("gate", "control", "Gate: a person approves", "person", "The flow stops until a person approves; needs approved and rejected branches", "by=human (default), approver, timeout"),
+    ("gate-code", "control", "Gate: a code check", "shield", "A deterministic check (schema, PII, injection) that lets the flow through or stops it", "by=code"),
+    ("gate-model", "control", "Gate: a model check", "spark", "A model judges whether the flow goes on", "by=model, model (on)"),
     ("hook", "control", "Hook", "hook", "Deterministic code that runs at a fixed point in an agent's lifecycle (session start, before or after a tool call, before a reply) and can block, change or add context", "attached to, event, matcher, effect (block, modify, inject, allow, log)"),
-    ("deterministic", "control", "Deterministic mark", "none", "Solid square on an element's top-left corner: it is plain code, not a model, so it gives the same result every time", "deterministic=true (always on for hooks)"),
-    ("approval", "control", "Approval", "person", "A human-in-the-loop gate; flow pauses until a person decides", "approver, timeout, default"),
-    ("evaluator", "control", "Evaluator", "check", "A model or rule that scores output and routes on the score", "criteria, threshold"),
-    # boundaries
-    ("trust-boundary", "boundary", "Trust boundary", "lock", "Everything inside shares a trust level; crossing arrows get a gate mark", "level (internal, third-party, untrusted)"),
-    ("group", "boundary", "Group / swimlane", "none", "Visual grouping by team, environment or phase", "label"),
+    ("deterministic", "control", "Deterministic mark", "none", "Solid square on an element's top-left corner: it is plain code, not a model, so it gives the same result every time", "deterministic=true (always on for hooks and code gates)"),
+    ("loop", "control", "Loop", "loop", "Badge on an actor: repeat until a condition or limit", "until, max"),
     # environments
-    ("env-developer-machine", "environment", "Developer machine", "laptop", "A person's own computer, with their files and credentials", "OS, file access scope, permission mode"),
-    ("env-sandbox", "environment", "Sandbox", "sandbox", "An isolated VM or container made for the session and thrown away", "isolation, network egress, lifetime"),
-    ("env-vendor-hosted", "environment", "Vendor-hosted", "cloud", "The model or platform vendor's infrastructure", "vendor, region, data retention"),
-    ("env-self-hosted", "environment", "Self-hosted", "server", "Infrastructure the team operates: cloud account, Kubernetes, on-prem", "provider, region, scaling"),
-    ("env-client-device", "environment", "Client device", "window", "A browser or app on the end user's device", "host app, permissions"),
+    ("env-developer-machine", "environment", "Developer machine", "laptop", "A person's own computer, with their files and credentials", "OS, permission mode"),
+    ("env-sandbox", "environment", "Sandbox", "sandbox", "An isolated VM or container made for the session and thrown away", "isolation, egress, lifetime"),
+    ("env-vendor-hosted", "environment", "Vendor-hosted", "cloud", "The model or platform vendor's infrastructure", "vendor, region"),
+    ("env-self-hosted", "environment", "Self-hosted", "server", "Infrastructure the team operates: cloud account, Kubernetes, on-prem", "provider, region"),
+    ("env-client-device", "environment", "Client device", "window", "A browser or app on the end user's device", "host app"),
+    ("env-third-party", "environment", "Someone else's system", "lock", "A place the team does not control; calls into it that write get a gate mark", "trust (third-party, untrusted)"),
     # models
-    ("model", "model", "Model", "layers", "A specific LLM or other model the system calls", "provider, model id, hosting, modalities, context window"),
-    ("model-router", "model", "Model router", "branch", "Picks a model per request by cost, task or fallback order", "strategy (route, cascade, fallback), models"),
+    ("model", "model", "Model", "layers", "A specific model the system calls", "provider, hosting, region"),
 ]
 
 START = [("human", "Human", "person", "A person starts the run from chat, CLI, IDE or another UI", "channel"),
@@ -210,7 +199,7 @@ END = [("result", "Result returned", "back", "Output goes back to whoever starte
        ("silent", "Silent", "none", "No output, as in fire-and-forget jobs")]
 
 FCLS = {"actor": "f-actor", "capability": "f-cap", "context": "f-ctx", "control": "f-ctl", "event": "f-event",
-        "boundary": "f-bnd", "environment": "f-env", "model": "f-model"}
+        "environment": "f-env", "model": "f-model"}
 
 _uid = [0]
 
@@ -224,9 +213,7 @@ def icon_body(iid, fam, g):
     """Return the inner SVG of a 48x48 icon."""
     c = FCLS[fam]
     if fam == "actor":
-        if iid == "orchestrator":
-            return rrect(3, 9, 42, 30, c, 1.6, 8) + rrect(6.5, 12.5, 35, 23, "", 1.6, 5.5).replace('class="sh "', 'fill="none"') + glyph(g, 24, 24, 15)
-        if iid == "subagent":
+        if iid == "agent-delegated":
             return rrect(4, 10, 40, 28, c, 2, 8, "4 3") + glyph(g, 24, 24, 15)
         if iid == "external-system":
             return rrect(4, 10, 40, 28, c + " ext", 2, 8) + glyph(g, 24, 24, 15)
@@ -241,25 +228,15 @@ def icon_body(iid, fam, g):
             return mask + back + front + glyph(g, 24, 26, 14)
         return hexa(3, 8, 42, 32, c) + glyph(g, 24, 24, 15)
     if fam == "context":
-        if iid in ("memory", "knowledge-source"):
-            return cyl(9, 6, 30, 36, c) + glyph(g, 24, 26, 13)
+        if iid == "store":
+            return cyl(9, 6, 30, 36, c)
         if iid == "artifact":
             return doc(9, 6, 30, 36, c, fold=True) + glyph(g, 22.5, 22, 14)
-        if iid == "few-shot":
-            m = uid("m")
-            dfront, _ = docpath(7, 10, 28, 32)
-            dback, _ = docpath(13, 5, 28, 32)
-            return (f'<mask id="{m}"><rect width="48" height="48" fill="#fff"/><path d="{dfront}" fill="#000" stroke="#000" stroke-width="5"/></mask>'
-                    f'<path d="{dback}" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" mask="url(#{m})"/>'
-                    f'<path d="{dfront}" {_a(c, 2)}/>' + glyph(g, 21, 24.5, 13))
-        if iid == "context-window":
-            return (f'<path d="M15 6H7V42H15M33 6H41V42H33" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>'
-                    + doc(13, 12, 10, 13, c, 1.4) + cyl(25, 12, 10, 13, c, 1.4)
-                    + f'<rect x="13" y="29" width="22" height="7" rx="2" {_a(c, 1.4)}/>')
         return doc(9, 6, 30, 36, c) + glyph(g, 24, 22, 14)
     if fam == "control":
-        if iid in ("guardrail", "approval"):
-            return octa(4, 4, 40, 40, c) + glyph(g, 24, 24, 16)
+        if iid in ("gate", "gate-code", "gate-model"):
+            mark = '<rect x="1" y="1" width="8" height="8" class="gf"/>' if iid == "gate-code" else ""
+            return octa(4, 4, 40, 40, c) + glyph(g, 24, 24, 16) + mark
         if iid == "loop":
             return glyph(g, 24, 24, 30, 2.4)
         if iid == "hook":
@@ -268,17 +245,12 @@ def icon_body(iid, fam, g):
         if iid == "deterministic":
             return (f'<rect x="8" y="12" width="34" height="26" rx="2" {_a(c, 2)}/>'
                     '<rect x="3" y="7" width="11" height="11" class="gf"/>')
-        if iid == "parallel":
-            return diamond(3, 3, 42, 42, c) + glyph(g, 24, 24, 16, 2.6)
         return diamond(3, 3, 42, 42, c) + glyph(g, 24, 24, 15)
-    if fam == "boundary":
-        if iid == "trust-boundary":
-            return (f'<rect x="4" y="13" width="40" height="30" rx="3" {_a(c, 2, "7 3 1.5 3")}/>'
-                    f'<rect x="4" y="5" width="16" height="8" rx="1.5" class="sh f-bnd" stroke="currentColor" stroke-width="1.6"/>'
-                    + glyph("lock", 12, 9.2, 7, 1.4))
-        return (f'<rect x="4" y="13" width="40" height="30" rx="3" {_a(c, 2, "4 3")}/>'
-                f'<rect x="4" y="5" width="16" height="8" rx="1.5" class="sh f-bnd" stroke="currentColor" stroke-width="1.6"/>')
     if fam == "environment":
+        if iid == "env-third-party":
+            return (f'<rect x="4" y="13" width="40" height="30" rx="3" {_a(c, 2, "7 3 1.5 3")}/>'
+                    f'<rect x="4" y="5" width="16" height="8" rx="1.5" class="sh f-env" stroke="currentColor" stroke-width="1.6"/>'
+                    + glyph("lock", 12, 9.2, 7, 1.4))
         return (f'<rect x="4" y="13" width="40" height="30" rx="2.5" {_a(c, 2)}/>'
                 f'<path d="M4 13.5H44" stroke="currentColor" stroke-width="4.5" stroke-linecap="round"/>'
                 f'<path d="M5 11V6.5Q5 5 6.5 5H19Q20.5 5 20.5 6.5V11" fill="none" stroke="currentColor" stroke-width="1.6"/>'
@@ -291,11 +263,6 @@ def icon_body(iid, fam, g):
 def event_body(kind, g):
     s = circle_event(24, 24, 19 if kind != "end" else 19, kind)
     return s + glyph(g, 24, 24, 16 if kind != "end" else 15)
-
-
-def error_event_body():
-    return ('<rect x="3" y="4" width="34" height="24" rx="6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-dasharray="3 3" opacity=".55"/>'
-            + circle_event(31, 31, 13, "mid") + glyph("bolt", 31, 31, 12, 1.6))
 
 
 def svg_icon(inner, size=48, label=""):

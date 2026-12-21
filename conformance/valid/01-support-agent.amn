@@ -1,17 +1,17 @@
-amn structure "Support agent"
+amn "Support agent"
   models { model main "General model" }
   start human "Customer writes" via chat
   env vendor-hosted host "Support platform" {
     agent support "Support agent" on main
-      reads prompt:support-policy, fewshot:good-replies
-      readwrites memory:customer-history scope=user
+      reads prompt:support-policy
+      readwrites store:customer-history scope=user
   }
-  boundary third-party {
+  env third-party {
     mcp orders "Orders" tools lookup_order(read), issue_refund(irreversible)
   }
   start -> support
   support ~> orders.lookup_order
-  support -> approval refund_ok "Agent lead approves" -> support ~> orders.issue_refund
+  support -> gate refund_ok "Agent lead approves" -> support ~> orders.issue_refund
   refund_ok -> end escalated "Lead takes over" : rejected
   support -> end returned
   support -> end escalated

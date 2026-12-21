@@ -1,6 +1,0 @@
-{ "amn": "0.1", "elements": [
-  { "id": "e1", "kind": "environment", "env": "sandbox", "in": "e2" },
-  { "id": "e2", "kind": "environment", "env": "sandbox", "in": "e1" },
-  { "id": "a", "kind": "agent", "in": "t" },
-  { "id": "t", "kind": "tool", "side": "read", "provider": "builtin" }
-], "connectors": [] }

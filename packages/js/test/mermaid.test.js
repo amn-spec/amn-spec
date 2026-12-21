@@ -25,21 +25,28 @@ for (const f of fixtures) {
 }
 
 test('mcp tools collapse into their server and label the edge', () => {
-  const out = toMermaid(parse('amn flow\n  agent a "A"\n  mcp s "S" tools t(write)\n  a ~> s.t\n'));
+  const out = toMermaid(parse('amn\n  agent a "A"\n  mcp s "S" tools t(write)\n  a ~> s.t\n'));
   assert.match(out, /a -->\|"t"\| s/);
   assert.doesNotMatch(out, /s_t/);
 });
 
-test('structure view drops events and sequence lines', () => {
-  const out = toMermaid(parse('amn flow\n  agent a "A"\n  start api "Go"\n  start -> a -> end returned\n'), { view: 'structure' });
-  assert.doesNotMatch(out, /^\s+start|-->/m);
+test('models show as "on <model>" in the label, with no lines to them', () => {
+  const out = toMermaid(parse('amn\n  models { model m "Opus" }\n  agent a "A" on m\n'));
+  assert.match(out, /on Opus/);
+  assert.doesNotMatch(out, /a -\.-> m|a --- m/);
+});
+
+test('delegated agents are dashed and handoffs are labelled', () => {
+  const out = toMermaid(parse('amn\n  agent a "A"; agent b "B"\n  a =>> b\n'));
+  assert.match(out, /class b delegated|class .*\bb\b.* delegated/);
+  assert.match(out, /handoff/);
 });
 
 test('mermaid export carries a key of the symbols used', () => {
-  const out = toMermaid(parse('amn flow\n  models { model m "M" }\n  start api "Go"\n  agent a "A" on m\n  start -> a -> end returned\n'));
+  const out = toMermaid(parse('amn\n  models { model m "M" }\n  start api "Go"\n  agent a "A" on m\n  start -> a -> end returned\n'));
   assert.match(out, /subgraph amn_key\["Key: AMN symbols used here"\]/);
   assert.match(out, /amn_key_\d+\("Agent"\)/);
   assert.match(out, /solid arrow: then/);
-  assert.doesNotMatch(out, /"Subagent"/);
-  assert.doesNotMatch(toMermaid(parse('amn flow\n  agent a "A"\n'), { legend: false }), /amn_key/);
+  assert.doesNotMatch(out, /"Hook"/);
+  assert.doesNotMatch(toMermaid(parse('amn\n  agent a "A"\n'), { legend: false }), /amn_key/);
 });

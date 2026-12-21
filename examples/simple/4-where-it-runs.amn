@@ -1,9 +1,9 @@
-amn flow "A coding agent in a sandbox"
+amn "A coding agent in a sandbox"
   models { model main "Coding model" }
   start schedule "Every night"
   env sandbox box "Sandbox VM" egress=allowlist lifetime=ephemeral {
     agent coder "Coding agent" on main reads prompt:policy
-    exec shell "Shell" side=write
+    tool shell "Shell" side=write provider=builtin
   }
   start -> coder
   coder ~> shell

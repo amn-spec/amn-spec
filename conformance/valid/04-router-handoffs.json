@@ -1,25 +1,84 @@
 {
-  "amn": "0.1",
-  "meta": { "title": "Router with handoffs" },
-  "views": [ { "type": "flow" } ],
+  "amn": "0.2",
+  "meta": {
+    "title": "Router with handoffs"
+  },
   "elements": [
-    { "id": "main", "kind": "model", "label": "General model" },
-    { "id": "small", "kind": "model", "label": "Small model" },
-    { "id": "start", "kind": "start", "label": "Customer writes", "trigger": "human", "channel": "chat" },
-    { "id": "triage", "kind": "orchestrator", "label": "Triage", "strategy": "router" },
-    { "id": "billing", "kind": "agent", "label": "Billing agent" },
-    { "id": "tech", "kind": "agent", "label": "Tech support agent" },
-    { "id": "end-returned", "kind": "end", "outcome": "returned" },
-    { "id": "end-escalated", "kind": "end", "outcome": "escalated" }
+    {
+      "id": "main",
+      "kind": "model",
+      "label": "General model"
+    },
+    {
+      "id": "small",
+      "kind": "model",
+      "label": "Small model"
+    },
+    {
+      "id": "start",
+      "kind": "start",
+      "label": "Customer writes",
+      "trigger": "human",
+      "channel": "chat"
+    },
+    {
+      "id": "triage",
+      "kind": "agent",
+      "label": "Triage",
+      "model": "small"
+    },
+    {
+      "id": "billing",
+      "kind": "agent",
+      "label": "Billing agent",
+      "model": "main"
+    },
+    {
+      "id": "tech",
+      "kind": "agent",
+      "label": "Tech support agent",
+      "model": "main"
+    },
+    {
+      "id": "end-returned",
+      "kind": "end",
+      "outcome": "returned"
+    },
+    {
+      "id": "end-escalated",
+      "kind": "end",
+      "outcome": "escalated"
+    }
   ],
   "connectors": [
-    { "from": "triage", "to": "small", "kind": "runs-on" },
-    { "from": "billing", "to": "main", "kind": "runs-on" },
-    { "from": "tech", "to": "main", "kind": "runs-on" },
-    { "from": "start", "to": "triage", "kind": "sequence" },
-    { "from": "triage", "to": "billing", "kind": "handoff", "label": "billing question" },
-    { "from": "triage", "to": "tech", "kind": "handoff", "label": "technical issue" },
-    { "from": "billing", "to": "end-returned", "kind": "sequence" },
-    { "from": "tech", "to": "end-escalated", "kind": "sequence" }
+    {
+      "from": "start",
+      "to": "triage",
+      "kind": "sequence"
+    },
+    {
+      "from": "triage",
+      "to": "billing",
+      "kind": "delegate",
+      "label": "billing question",
+      "returns": false
+    },
+    {
+      "from": "triage",
+      "to": "tech",
+      "kind": "delegate",
+      "label": "technical issue",
+      "returns": false
+    },
+    {
+      "from": "billing",
+      "to": "end-returned",
+      "kind": "sequence"
+    },
+    {
+      "from": "tech",
+      "to": "end-escalated",
+      "kind": "sequence"
+    }
   ]
 }

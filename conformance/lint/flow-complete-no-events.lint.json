@@ -1,0 +1,6 @@
+[
+  {
+    "rule": "flow-complete",
+    "severity": "warning"
+  }
+]

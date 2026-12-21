@@ -25,7 +25,7 @@ FAKE = {
 
 
 def model_with(text):
-    return {"amn": "0.1", "elements": [{"id": "a", "kind": "agent", "description": text}], "connectors": []}
+    return {"amn": "0.2", "elements": [{"id": "a", "kind": "agent", "description": text}], "connectors": []}
 
 
 class Secrets(unittest.TestCase):
@@ -50,7 +50,7 @@ class Secrets(unittest.TestCase):
                 self.assertEqual(find_secrets(model_with(text)), [])
 
     def test_paths(self):
-        m = {"amn": "0.1", "meta": {"title": "x", "notes": ["ok", FAKE["aws-access-key"]]},
+        m = {"amn": "0.2", "meta": {"title": "x", "notes": ["ok", FAKE["aws-access-key"]]},
              "elements": [], "connectors": [], "run": {"steps": [{"n": 1, "from": "a", "detail": FAKE["jwt"]}]}}
         self.assertEqual(find_secrets(m), [("meta.notes[1]", "aws-access-key"), ("run.steps[0].detail", "jwt")])
 
@@ -108,7 +108,7 @@ class Page(unittest.TestCase):
     def test_fallback_without_bundle(self):
         page = build_page(self.model, viewer_js=None)
         self.assertNotIn("<amn-viewer", page)
-        self.assertIn('<pre class="amn-text">amn structure &quot;Support agent&quot;', page)
+        self.assertIn('<pre class="amn-text">amn &quot;Support agent&quot;', page)
         self.assertIn('download="support-agent.amn.json"', page)
         self.assertIn("data:application/json", page)
         self.assertEqual(self.embedded_model(page), self.model)
