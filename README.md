@@ -46,20 +46,20 @@ Agent systems are being built faster than anyone can describe them. Every design
 
 ## Start simple
 
-Four small diagrams, each with its AMN text. Every rendered diagram ends with a **key** that explains exactly the symbols it uses, so you can read one without learning the notation first.
+Five small diagrams, each with its AMN text. Every rendered diagram ends with a **key** that explains exactly the symbols it uses, so you can read one without learning the notation first.
 
-**1. An agent with two tools.** A person asks, the agent calls a read-only search tool and an email tool that writes, and returns an answer. The badge on the agent and the dashed line to the model layer both say which model it runs on.
+**1. An agent with two tools.** A person asks, the agent calls a read-only search tool that is built into its harness and a send tool on a local MCP server, and returns an answer. Every tool says where it comes from. The badge on the agent and the dashed line to the model layer both say which model it runs on.
 
 ```text
 amn flow "An agent with two tools"
   models { model main "General model" }
   start human "User asks" via chat
   agent helper "Helper agent" on main
-  tool search "Web search" side=read
-  tool email "Send email" side=write
+  tool search "Web search" side=read provider=builtin
+  mcp mail "Email server" transport=stdio tools send(write)
   start -> helper
   helper ~> search
-  helper ~> email
+  helper ~> mail.send
   helper -> end returned "Answer"
 ```
 
@@ -80,7 +80,7 @@ amn flow "A lead agent with two subagents"
 
 <p align="center"><img alt="A lead agent delegating to two subagents in parallel, drawn in AMN, with its key" src="examples/simple/2-delegate-to-subagents.svg" width="70%"></p>
 
-**3. Ask a person before an irreversible action.** The refund tool sits behind a trust boundary and cannot be undone, so a person approves first. The gate mark shows where the call leaves the agent's control; the linter (rule W8) warns if no approval or guardrail comes before such a call.
+**3. Ask a person before an irreversible action.** The refund tool calls a payments provider's API behind a trust boundary and cannot be undone, so a person approves first. The gate mark shows where the call leaves the agent's control; the linter (rule W8) warns if no approval or guardrail comes before such a call.
 
 ```text
 amn flow "Ask a person before an irreversible action"
@@ -89,7 +89,8 @@ amn flow "Ask a person before an irreversible action"
   agent support "Support agent" on main
   approval ok "Team lead approves"
   boundary third-party {
-    tool refund "Issue refund" side=irreversible
+    system pay "Payments provider"
+    tool refund "Issue refund" side=irreversible provider=api system=pay
   }
   start -> support -> ok
   ok -> support : approved
@@ -116,6 +117,30 @@ amn flow "A coding agent in a sandbox"
 ```
 
 <p align="center"><img alt="A scheduled coding agent inside a sandbox environment, drawn in AMN, with its key" src="examples/simple/4-where-it-runs.svg" width="70%"></p>
+
+**5. Hooks, and where tools come from.** A hook is a script the harness runs at a fixed point, here before every tool call, and it can block the call. Because it is code and not a model, it carries the solid **deterministic** square on its corner: it behaves the same way every time, which is the point of putting a rule in a hook rather than in a prompt. The tools show the three places a tool can live: built into the harness (Bash), a local MCP server over stdio (Git), and a remote MCP server over HTTP (the issue tracker).
+
+```text
+amn flow "A coding agent with a hook, and where its tools come from"
+  models { model main "Coding model" }
+  start human "Developer asks" via cli
+  env developer-machine laptop "Developer laptop" {
+    agent coder "Coding agent" on main
+    tool bash "Bash" side=write provider=builtin
+    mcp git "Git server" transport=stdio tools commit(write)
+    hook nopush "Block force push" at coder event=pre-tool matcher="Bash(git push --force*)" effect=block
+  }
+  boundary third-party {
+    mcp tracker "Issue tracker" transport=http tools search_issues(read)
+  }
+  start -> coder
+  coder ~> bash
+  coder ~> git.commit
+  coder ~> tracker.search_issues
+  coder -> end returned "Done"
+```
+
+<p align="center"><img alt="A coding agent with a hook that blocks force pushes, a built-in Bash tool, a local Git MCP server and a remote issue tracker MCP server, drawn in AMN, with its key" src="examples/simple/5-hooks-and-tool-providers.svg" width="80%"></p>
 
 ## See it in action
 
@@ -266,6 +291,8 @@ AMN defines twelve well-formedness rules that a linter reports by ID. Errors mak
 - **W10**: every element that reasons says which model it runs on.
 - **W11**: every loop has a stop condition or a maximum.
 - **W12**: an element the agent only *inferred* cannot be the only thing standing before an irreversible action.
+- **W13**: a hook, or anything marked deterministic, does not run on a model.
+- **W14**: every tool says what provides it: built into the harness, an MCP server, an API, or your own code.
 
 See [well-formedness rules](spec/amn-spec-v0.1.md#well-formedness-rules) for all twelve.
 
@@ -296,7 +323,7 @@ git clone https://github.com/joebaldwin95/AMN.git
 cd AMN
 
 # JavaScript (Node 18+)
-node packages/js/src/cli.js lint conformance/valid/08-code-review.amn          # W1-W12 well-formedness rules
+node packages/js/src/cli.js lint conformance/valid/08-code-review.amn          # W1-W14 well-formedness rules
 node packages/js/src/cli.js render conformance/valid/08-code-review.amn -o review.svg
 node packages/js/src/cli.js page conformance/valid/08-code-review.amn -o review.html   # interactive viewer, one offline file
 node packages/js/src/cli.js mermaid conformance/valid/08-code-review.amn        # Mermaid flowchart for GitHub

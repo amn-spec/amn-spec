@@ -42,6 +42,7 @@ Every element has `id` (unique in the document) and `kind`. Common optional fiel
 | `inferred` | `true` when the author (usually an agent) inferred the element rather than observed it. Viewers draw it faded |
 | `badge` | Short text for the top-right badge (by default the model name) |
 | `loop` | `{ "until": "…", "max": n }` loop badge on an actor or group |
+| `deterministic` | `true` when the element is plain code, not a model: the same input always gives the same result. Drawn as a solid square on the top-left corner. Always implied for `hook` |
 | `x`, `y`, `w`, `h` | Optional layout hints. Renderers may ignore them |
 
 Any other attribute is kept as a plain field (`"strategy": "router"`, `"scope": "user"`).
@@ -55,8 +56,8 @@ Any other attribute is kept as a plain field (`"strategy": "router"`, `"scope": 
 | Actor | `subagent` | `subagent` | `parent` (id of the spawning actor) |
 | Actor | `human` | `human` | `role` |
 | Actor | `external-system` | `system` | `owner`, `trust` |
-| Capability | `tool` | `tool` | `side` (`read`, `write`, `irreversible`), `server` (id of the MCP server that exposes it) |
-| Capability | `mcp-server` | `mcp` | `transport`, `host` |
+| Capability | `tool` | `tool` | `side` (`read`, `write`, `irreversible`), `server` (id of the MCP server that exposes it), `provider` (`builtin`, `mcp`, `api`, `custom`), `system` (id of the `external-system` an `api` tool calls) |
+| Capability | `mcp-server` | `mcp` | `transport` (`stdio` for a local process; `http`, `sse` or `streamable-http` for a remote server), `host` |
 | Capability | `skill` | `skill` | `trigger` |
 | Capability | `code-execution` | `exec` | `runtime`, `network`, `side` |
 | Capability | `retrieval` | `retrieval` | `index`, `topK` |
@@ -72,6 +73,7 @@ Any other attribute is kept as a plain field (`"strategy": "router"`, `"scope": 
 | Control | `guardrail` | `guardrail` | `type` (`policy`, `schema`, `pii`, `injection`) |
 | Control | `approval` | `approval` | `approver`, `timeout`, `default` |
 | Control | `evaluator` | `evaluator` | `criteria`, `threshold` |
+| Control | `hook` | `hook` | `attachedTo` (required, the agent it runs for; text `at <id>`), `event`, `matcher`, `effect` |
 | Boundary | `trust-boundary` | `boundary` (container) | `level` (`internal`, `third-party`, `untrusted`) |
 | Boundary | `group` | `group` (container) | |
 | Event | `start` | `start` | `trigger`, `channel`, `protocol`, `caller` |
@@ -87,6 +89,19 @@ The loop is not an element: it is the `loop` badge on an actor or group (spec: "
 Start `trigger` values: `human`, `a2a`, `mcp`, `parent`, `schedule`, `event`, `api`.
 End `outcome` values: `returned`, `artifact`, `handoff`, `escalated`, `failed`, `silent`.
 Environment `env` values: `developer-machine`, `sandbox`, `vendor-hosted`, `self-hosted`, `client-device`.
+Hook `event` values: `session-start`, `user-prompt`, `pre-tool`, `post-tool`, `pre-response`, `stop`, `subagent-stop`, `pre-compact`, `notification`.
+Hook `effect` values: `block`, `modify`, `inject`, `allow`, `log`.
+
+**Tool providers.** Every tool says what provides it, so that no tool call "goes nowhere":
+
+| How it is written | Meaning | Drawn as |
+| --- | --- | --- |
+| `provider: "builtin"` | Part of the agent harness itself (Read, Write, Bash in Claude Code) | sub-label `built-in` |
+| `server: "<id>"` (from `mcp <id> tools …`), or `provider: "mcp"` | Served by an MCP server; the server's `transport` says local (`stdio`) or remote (HTTP) | collapsed into the server, sub-label `local · stdio` or `remote · HTTP` |
+| `provider: "api"`, `system: "<id>"` | Calls an outside API, the `external-system` named by `system` | sub-label `API`, plus a line from the tool to the system |
+| `provider: "custom"` | A function in the team's own code | sub-label `own code` |
+
+**Hooks.** A hook is deterministic code that the harness runs at a fixed point in an agent's lifecycle, for example a script that blocks `git push --force` before any Bash call. It is not a step in the flow: renderers hang it under the element named by `attachedTo`, joined by a dotted line with a square end, and do not treat it as unreachable. Its `effect` says what it can do to the run: `block` it, `modify` the input or output, `inject` context, `allow` without asking, or `log`.
 
 **Containers** are `environment`, `trust-boundary`, `group` and `context-window`. An element sits in a container by naming it in `in`. Containers nest the same way.
 
@@ -161,6 +176,7 @@ Clauses:
 | `tools t1(read), t2(irreversible)` | On an `mcp`: one `tool` element per entry, id `<server>.<tool>`, `label` the tool name, `side` from the parentheses, `server` the server id, and the same `in` as the server |
 | `loop key=value…` | `loop: { … }`. A bare `loop` gives `loop: {}` |
 | `via <word>` | On `start`: `channel` |
+| `at <id>` | On `error` and `hook`: `attachedTo` |
 | `key=value` | A field on the element |
 
 A `key=value` written after a `loop` clause goes into the loop, after a ref list (`reads`, `writes`, `readwrites`, `produces`) onto the referenced elements, and anywhere else (including after `on`, `tools` or `via`) onto the declared element.
@@ -214,7 +230,7 @@ Printers produce canonical text that parses back to an equal model (except key o
 
 ## 6. Linter rules, precisely
 
-The spec lists rules W1 to W12. Implementations check them as follows, so that all linters report the same findings. A finding is `{ "rule": "W8", "severity": "warning", "message": "…", "element": "id" }` (or `"connector": index` for a connector finding, `"step": index` for a run step, and neither for the whole document; indexes count from 0). Errors are W1 to W7; warnings are W8 to W12.
+The spec lists rules W1 to W14. Implementations check them as follows, so that all linters report the same findings. A finding is `{ "rule": "W8", "severity": "warning", "message": "…", "element": "id" }` (or `"connector": index` for a connector finding, `"step": index` for a run step, and neither for the whole document; indexes count from 0). Errors are W1 to W7; warnings are W8 to W14.
 
 Terms used below:
 
@@ -231,10 +247,10 @@ Terms used below:
 
 | ID | Severity | Check |
 | --- | --- | --- |
-| W1 | error | Every element has an `id` and `kind`; ids are unique; `kind` is a core kind or `prefix:name` with `prefix` listed in `profiles` and an `extends` that is a core kind (text keyword or kind name). Every connector's `from` and `to`, every `in`, `parent`, `server`, `attachedTo`, and every run step's `from`/`to` name an existing element. Connector `kind` is a core connector kind. |
+| W1 | error | Every element has an `id` and `kind`; ids are unique; `kind` is a core kind or `prefix:name` with `prefix` listed in `profiles` and an `extends` that is a core kind (text keyword or kind name). Every connector's `from` and `to`, every `in`, `parent`, `server`, `attachedTo`, and every run step's `from`/`to` name an existing element. Connector `kind` is a core connector kind. A `hook` has `attachedTo`; a tool's `provider` is one of `builtin`, `mcp`, `api`, `custom`; `deterministic`, when present, is a boolean. |
 | W2 | error | `delegate`, `handoff` and `return` go from an actor kind to an actor kind. `invoke` goes from an actor kind, `evaluator` or `guardrail` to a capability kind. `runs-on` goes from a reasoning kind, `guardrail` or `model-router` to `model` or `model-router`. `read` goes from a context kind or `skill` to an actor or reasoning kind. `write` and `read-write` go from an actor or reasoning kind to a context kind. `produces` goes from an actor or reasoning kind to `artifact`. |
 | W3 | error | A `subagent` has exactly one parent: the set of distinct sources of `delegate` connectors into it, plus its `parent` field if set, has exactly one member. |
-| W4 | error | Only when `views` includes `flow`: there is at least one `start` and one `end`; every flow-kind element (except `error` events, and humans that have connectors and all of them `message` connectors) is reachable from some `start` along flow connectors. An `error` event counts as reachable when its `attachedTo` is. |
+| W4 | error | Only when `views` includes `flow`: there is at least one `start` and one `end`; every flow-kind element (except `error` events, humans that have connectors and all of them `message` connectors, and an `external-system` that some tool names as its `system` and that has no flow connectors) is reachable from some `start` along flow connectors. An `error` event counts as reachable when its `attachedTo` is. |
 | W5 | error | A `parallel` element with two or more outgoing `sequence` connectors is a split. It is valid when some other `parallel` element with two or more incoming `sequence` connectors is reachable from it along `sequence` connectors, or when every outgoing branch reaches an `end` without passing another `parallel` and each branch ends in its own end events: the sets of `end` events reachable from each branch (along `sequence`, stopping at any `parallel`) are non-empty and share no element. |
 | W6 | error | An `approval` has an approved branch and a rejected branch among its outgoing `sequence` connectors, and a timed-out branch when it has `timeout`. Labels are matched case-insensitively: containing `approv` → approved; `reject`, `declin` or `deny` → rejected; `time` → timed out. If exactly one outgoing connector has no label, it counts as approved. |
 | W7 | error | Every `in` names a container kind; following `in` never loops; an element's `in` chain has no cycle. |
@@ -243,5 +259,7 @@ Terms used below:
 | W10 | warning | Every reasoning-kind element has an outgoing `runs-on` connector or a `badge` or `model` field. |
 | W11 | warning | Every `loop` badge has `until` or `max`. |
 | W12 | warning | An `invoke` into an `irreversible` target whose source has `inferred: true`. |
+| W13 | warning | A `hook`, or an element with `deterministic: true`, has an outgoing `runs-on` connector (code that calls a model is not deterministic). |
+| W14 | warning | Every `tool` without `server` says what provides it: `provider` `builtin` or `custom` passes; `api` needs `system` naming an existing element; `mcp` without `server` warns; no `provider` warns. |
 
 Findings are sorted by rule number, then document-level findings, then by element order, then connector order, then run-step order.

@@ -1,7 +1,7 @@
 # amn-notation (Python)
 
 The reference Python implementation of **AMN (Agent Modelling Notation)**: a parser for the text
-syntax, a printer back to canonical text, the W1–W12 linter, and a builder for the self-contained
+syntax, a printer back to canonical text, the W1–W14 linter, and a builder for the self-contained
 HTML report page used by the `document-my-process` skill.
 
 It follows the normative [model reference](../../docs/model.md) and passes the shared
@@ -22,7 +22,7 @@ This installs the `amn` command and the `amn` package. Without installing, run
 amn parse model.amn [-o model.json]     # text -> JSON
 amn print model.json [-o model.amn]     # JSON -> canonical text
 amn fmt model.amn [-w]                  # reformat text (-w rewrites the file)
-amn lint model.amn [--json]             # W1–W12; exit 1 when there are errors
+amn lint model.amn [--json]             # W1–W14; exit 1 when there are errors
 amn page model.amn [-o report.html] [--viewer PATH] [--title T] [--summary S]
 ```
 

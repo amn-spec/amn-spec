@@ -100,3 +100,17 @@ class OasImportTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class OasProvidersTest(unittest.TestCase):
+    def test_every_tool_says_what_provides_it(self):
+        import json, os
+        from amn.oas import from_open_agent_spec
+        from amn.lint import lint
+        here = os.path.join(os.path.dirname(__file__), "data", "oas")
+        for name in sorted(os.listdir(here)):
+            model = from_open_agent_spec(json.load(open(os.path.join(here, name))))
+            self.assertEqual([f for f in lint(model) if f["rule"] in ("W14", "W4")], [], name)
+            for el in model["elements"]:
+                if el["kind"] == "tool" and el.get("provider") == "api":
+                    self.assertIn(el.get("system"), {e["id"] for e in model["elements"]})

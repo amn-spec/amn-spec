@@ -62,6 +62,31 @@ class OasImportError(ValueError):
     """The input is not an Open Agent Spec component this importer understands."""
 
 
+def _transport(ctype: Any) -> Optional[str]:
+    """Agent Spec transport component type -> AMN mcp-server transport."""
+    if not isinstance(ctype, str) or not ctype:
+        return None
+    t = ctype.lower()
+    if "stdio" in t:
+        return "stdio"
+    if "streamable" in t:
+        return "streamable-http"
+    if "sse" in t:
+        return "sse"
+    if "http" in t:
+        return "http"
+    return ctype
+
+
+def _host(url: Any) -> Optional[str]:
+    """The host of an http(s) URL, or None (templated or missing URLs give None)."""
+    if not isinstance(url, str) or "{{" in url:
+        return None
+    from urllib.parse import urlparse
+    host = urlparse(url).hostname
+    return host or None
+
+
 def _slug(text: str) -> str:
     s = re.sub(r"[^A-Za-z0-9_-]+", "-", (text or "").lower()).strip("-_")
     if not s or not s[0].isalpha():
@@ -76,6 +101,7 @@ class _Importer:
         self.elements: List[Dict[str, Any]] = []
         self.connectors: List[Dict[str, Any]] = []
         self.by_component: Dict[str, str] = {}  # Agent Spec id -> AMN id
+        self.systems: Dict[str, str] = {}  # URL host -> external-system id
         self.ids: set = set()
 
     # ----- plumbing -----
@@ -166,7 +192,7 @@ class _Importer:
             transport = self.resolve(comp.get("client_transport")) or {}
             server_name = transport.get("name") or "MCP server"
             server = self.add("mcp-server", server_name, transport if transport.get("id") else None,
-                              transport=transport.get("component_type"))
+                              transport=_transport(transport.get("component_type")))
             tid = f"{server}.{_slug(name)}"
             if tid in self.ids:
                 return tid
@@ -183,6 +209,21 @@ class _Importer:
             method = str(comp.get("http_method") or "GET").upper()
             side = "read" if method in ("GET", "HEAD", "OPTIONS") else "write"
         fields: Dict[str, Any] = {"side": side, "oasType": ctype or None}
+        if ctype in ("RemoteTool", "ApiNode"):
+            # an HTTP call: the service it calls is an external system
+            fields["provider"] = "api"
+            host = _host(comp.get("url"))
+            if host:
+                sid = self.systems.get(host)
+                if sid is None:
+                    sid = self.add("external-system", host)
+                    self.systems[host] = sid
+                fields["system"] = sid
+        elif ctype == "BuiltinTool":
+            fields["provider"] = "builtin"
+        else:
+            # ServerTool runs in the agent's own process; ClientTool in the caller's code
+            fields["provider"] = "custom"
         if ctype == "ClientTool":
             fields["executes"] = "client"
         if comp.get("requires_confirmation"):

@@ -23,6 +23,9 @@ Mermaid has fewer outlines than AMN, so the export keeps meaning through the clo
 | Memory, knowledge source | Cylinder |
 | Decision, parallel (+), evaluator (✓) | Rhombus |
 | Guardrail, approval | Trapezoid |
+| Hook | Inverted trapezoid, joined to its agent by a dotted line with a circle end labelled `hook` |
+| Deterministic element (hooks, `deterministic=true`) | `■` before the name |
+| Tool | Hexagon; the label says its provider (built-in, MCP, API, own code); MCP servers say local stdio or remote HTTP |
 | Start, wait | Circle with the trigger written under the label |
 | End | Double circle with the outcome |
 | Model, model router | Parallelogram in a "Model layer" subgraph |

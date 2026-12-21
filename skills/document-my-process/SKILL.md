@@ -21,7 +21,7 @@ Everything you need is in this folder. It needs Python 3.9+ and nothing else.
 2. **Redact.** Never paste prompts, secrets, tokens, personal data or file contents. Summarise them. Refer to a system prompt by name only.
 3. **Model.** Write an AMN JSON model with no coordinates. Start from a skeleton:
    `python3 scripts/amn.py skeleton setup -o model.json` (your setup) or `python3 scripts/amn.py skeleton run -o model.json` (a run report), then rename, delete and add elements to match what you observed. See `references/cheatsheet.md` for every kind and field, `references/modelling-guide.md` for how to map an agent onto AMN, and `references/examples/` for worked models.
-4. **Validate.** `python3 scripts/amn.py validate model.json`. Fix every error (W1 to W7, S1). Warnings (W8 to W12, S2 to S4) are advice; fix them when you can.
+4. **Validate.** `python3 scripts/amn.py validate model.json`. Fix every error (W1 to W7, S1). Warnings (W8 to W14, S2 to S4) are advice; fix them when you can.
 5. **Build the page.** `python3 scripts/amn.py page model.json -o report.html --summary "One paragraph on what this shows"`. The builder refuses models that contain anything shaped like a secret.
 6. **Deliver.** Save or attach `report.html` where the user asked, and give a two-line summary of what the page shows.
 
@@ -29,6 +29,8 @@ Everything you need is in this folder. It needs Python 3.9+ and nothing else.
 
 - **Honesty over polish.** Mark anything you did not directly observe with `"inferred": true` (elements, connectors or run steps). The viewer draws inferred items faded. Never invent tools, models or steps.
 - **Side effects.** Give every tool a `side`: `read`, `write` or `irreversible`.
+- **Where tools come from.** Give every tool a `provider`: `builtin` for your harness's own tools (Read, Write, Bash, web fetch), `api` with `system` naming the `external-system` it calls, or `custom`. Put MCP tools under their `mcp-server` and set its `transport` (`stdio` for a local server, `http` for a remote one).
+- **Hooks.** Draw each hook your harness runs (settings hooks, pre-commit checks, policy scripts) as a `hook` with `attachedTo` your agent, its `event`, `matcher` and `effect`. Mark other pure-code checks `deterministic: true`. Only draw hooks you can see in your configuration; mark guesses `inferred`.
 - **Bounded size.** Keep diagrams to about 30 elements. Runs over about 200 steps: give each step a `phase` and collapse to one step per phase.
 - **Where it runs.** Always draw at least the outermost environment (`developer-machine`, `sandbox`, `vendor-hosted`, `self-hosted` or `client-device`).
 

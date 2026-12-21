@@ -1,6 +1,6 @@
 # amn-notation (JavaScript)
 
-The reference JavaScript implementation of **AMN, Agent Modelling Notation**: parse the AMN text syntax into the JSON model, print models back to canonical text, and lint them against the well-formedness rules W1–W12.
+The reference JavaScript implementation of **AMN, Agent Modelling Notation**: parse the AMN text syntax into the JSON model, print models back to canonical text, and lint them against the well-formedness rules W1–W14.
 
 - Plain ES modules, Node.js 18 or later, **no dependencies**.
 - Follows [`docs/model.md`](../../docs/model.md) exactly and passes the [conformance suite](../../conformance/) at the Validate level.
@@ -38,7 +38,7 @@ lint(model);           // [] — or findings like { rule: 'W8', severity: 'warni
 | --- | --- |
 | `parse(text)` | AMN text → JSON model. Throws `AmnSyntaxError` (with `line`, `column` and `reason`) on bad input. References to undeclared ids are kept so the linter can report them as W1. |
 | `print(model)` | JSON model → canonical AMN text. Round-trips every model the parser produces. Parts text cannot express (meta other than the title, extra views, connector ids) are dropped. |
-| `lint(model)` | Findings for rules W1–W12, sorted by rule, then element, connector and step order. Each finding is `{ rule, severity, message, element? , connector?, step? }`. W1 also covers the schema essentials (required fields, enum values). |
+| `lint(model)` | Findings for rules W1–W14, sorted by rule, then element, connector and step order. Each finding is `{ rule, severity, message, element? , connector?, step? }`. W1 also covers the schema essentials (required fields, enum values). |
 | `hasErrors(findings)` | True when any finding is an error (W1–W7). |
 | `load(input)` | Accepts AMN text, a JSON string or a model object and returns a model. |
 | `tokenize(text)` | The tokens the parser reads (for editors and tooling). |
@@ -50,7 +50,7 @@ lint(model);           // [] — or findings like { rule: 'W8', severity: 'warni
 ```text
 amn parse <file.amn> [-o out.json]       AMN text → JSON model
 amn print <file.json> [-o out.amn]       JSON model → canonical AMN text
-amn lint <file.amn|file.json> [--json]   rules W1–W12
+amn lint <file.amn|file.json> [--json]   rules W1–W14
 amn fmt <file.amn> [-o out.amn]          reformat AMN text canonically
 ```
 

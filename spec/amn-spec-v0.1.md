@@ -152,12 +152,23 @@ Things an actor can invoke.
 
 | Element | Shape and glyph | Meaning | Key attributes |
 | --- | --- | --- | --- |
-| Tool | Hexagon, wrench glyph | A single callable function with a schema | name, side effects (read, write, irreversible) |
-| MCP server | Hexagon with a plug notch, stacked | A Model Context Protocol server exposing a group of tools, resources and prompts | transport (stdio, HTTP), host, tools exposed |
+| Tool | Hexagon, wrench glyph; the sub-label names its provider | A single callable function with a schema | name, side effects (read, write, irreversible), provider (built-in, MCP, API, own code) |
+| MCP server | Hexagon with a plug notch, stacked; the sub-label says local or remote | A Model Context Protocol server exposing a group of tools, resources and prompts | transport (stdio for a local process, HTTP for a remote server), host, tools exposed |
 | Skill | Hexagon, book glyph | A packaged set of instructions and files loaded on demand into an agent’s context | name, trigger description, files |
 | Code execution | Hexagon, terminal glyph | A sandbox where the agent runs code it wrote | runtime, network access |
 | Retrieval | Hexagon, magnifier glyph | Search over a corpus or the web that returns context | index, top-k |
 | Model call | Hexagon, chip glyph | A bare LLM call with no agent loop (classifier, summariser, judge) | model, purpose |
+
+**Every tool says what provides it.** A tool call that points at a hexagon and stops there hides the most useful fact about it: where the call goes. So each tool names its provider:
+
+| Provider | Written | Meaning | Drawn as |
+| --- | --- | --- | --- |
+| Built-in | `provider=builtin` | Part of the agent harness itself, such as Read, Write or Bash in Claude Code | Sub-label "built-in" |
+| MCP | `mcp <id> tools …` | Served by an MCP server: local when it runs as a process over stdio, remote when it is reached over HTTP | Collapsed into the server hexagon, sub-label "local · stdio" or "remote · HTTP" |
+| API | `provider=api system=<id>` | Calls an outside service, drawn as an external system | Sub-label "API" and a line to that system |
+| Own code | `provider=custom` | A function in the team's own code | Sub-label "own code" |
+
+The linter warns (W14) about a tool that does not say.
 
 ### Context (document shape, wavy bottom edge)
 
@@ -184,6 +195,11 @@ Things that shape the order of work.
 | Guardrail | Octagon, shield glyph | A check that can block or rewrite input or output | type (policy, schema, PII, injection) |
 | Approval | Octagon, person glyph | A human-in-the-loop gate; flow pauses until a person decides | approver, timeout, default |
 | Evaluator | Diamond, check glyph | A model or rule that scores output and routes on the score | criteria, threshold |
+| Hook | Square-cornered block with a notch on its left, hook glyph, deterministic mark | Deterministic code the harness runs at a fixed point in an agent's lifecycle, such as a script that blocks `git push --force` before every Bash call | attached to, event (session start, each prompt, before or after a tool call, before the reply, stop, before compaction), matcher, effect (block, modify, inject context, allow, log) |
+
+**Deterministic mark.** A solid square on an element's top-left corner says the element is plain code, not a model: given the same input it always does the same thing. Hooks always carry it; any other element can claim it with `deterministic=true` (a regex guardrail, a schema check, a rules-based router). The mark makes it easy to see which controls are guaranteed and which depend on a model's judgement. The linter warns (W13) when a deterministic element runs on a model.
+
+**Hooks are not steps in the flow.** A hook hangs under the agent it is attached to (`hook <id> "Label" at <agent> event=pre-tool effect=block`), joined by a dotted line with a square end. It runs every time its event fires, whatever path the flow takes.
 
 ### Boundaries (dashed containers)
 
@@ -304,6 +320,8 @@ A diagram is valid when it breaks no error rule. Warnings mark diagrams that are
 | W10 | Every actor that reasons (agent, orchestrator, subagent, evaluator, model call) has a runs-on connector or a model badge | Warning |
 | W11 | A loop has a stop condition or a maximum number of iterations | Warning |
 | W12 | An element marked `inferred` is not the only element on a path to an irreversible capability | Warning |
+| W13 | A hook, or an element marked `deterministic`, does not run on a model | Warning |
+| W14 | Every tool says what provides it: built-in, an MCP server, an API (naming the system it calls) or the team's own code | Warning |
 
 ## Diagram views
 
@@ -342,10 +360,13 @@ amn flow
   env developer-machine laptop "Developer laptop" {
     agent coder "Coding agent" on main loop until=done max=50
     exec shell "Shell" side=write
+    tool read "Read file" side=read provider=builtin
+    hook guard "Block secrets in commands" at coder event=pre-tool matcher=shell effect=block
   }
-  mcp docs "Docs search" tools search(read)
+  mcp docs "Docs search" transport=http tools search(read)
   start -> coder
   coder ~> shell
+  coder ~> read
   coder ~> docs.search
   coder -> end returned
 ```
@@ -411,7 +432,7 @@ amn flow
   env self-hosted svc "Bookings service" {
     guardrail check "Injection and policy check" type=injection
     agent booker "Booking agent" on main
-    tool book "create_booking" side=irreversible
+    tool book "create_booking" side=irreversible provider=custom
   }
   start -> check -> booker
   booker ~> book
@@ -522,7 +543,7 @@ document      = header , { statement } ;
 header        = "amn" , view ;
 view          = "structure" | "flow" | "run" | "context" | "deployment" ;
 
-statement     = models | element | event | env | boundary | flow ;
+statement     = models | element | hook | event | env | boundary | flow ;
 
 models        = "models" , "{" , model , { ";" , model } , "}" ;
 model         = ( "model" | "router" ) , ident , string , { attr } ;
@@ -533,6 +554,7 @@ kind          = "agent" | "orchestrator" | "subagent" | "human" | "system"
               | "prompt" | "fewshot" | "memory" | "knowledge" | "artifact"
               | "decision" | "parallel" | "guardrail" | "approval" | "evaluator"
               | profile-kind ;
+hook          = "hook" , ident , string , "at" , ident , { attr } ;
 profile-kind  = ident , ":" , ident ;
 clause        = "on" , ident , { "," , ident }
               | ( "reads" | "writes" | "readwrites" ) , ref , { "," , ref } , { attr }

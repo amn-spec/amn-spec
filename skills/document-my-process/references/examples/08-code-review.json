@@ -127,7 +127,8 @@
       "kind": "tool",
       "label": "Linter",
       "in": "ci",
-      "side": "read"
+      "side": "read",
+      "provider": "builtin"
     },
     {
       "id": "join",
@@ -152,7 +153,8 @@
       "id": "gh",
       "kind": "mcp-server",
       "label": "GitHub MCP",
-      "in": "third-party"
+      "in": "third-party",
+      "transport": "http"
     },
     {
       "id": "gh.get_diff",
