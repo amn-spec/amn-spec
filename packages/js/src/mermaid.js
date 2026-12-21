@@ -20,7 +20,7 @@
  * dotted, and invoke is thin.
  */
 
-import { effectiveKind, familyOf, CONTAINER_KINDS, modelsOf, isDeterministic, gateBy } from './catalogue.js';
+import { AMN_NAME, SITE_URL, effectiveKind, familyOf, CONTAINER_KINDS, modelsOf, isDeterministic, gateBy } from './catalogue.js';
 
 /** @typedef {{ direction?: 'LR'|'TB', modelLayer?: boolean, legend?: boolean }} MermaidOptions */
 
@@ -265,7 +265,7 @@ export function toMermaid(model, options = {}) {
     children.get(parent)?.push(el);
   }
 
-  const lines = [`flowchart ${direction}`];
+  const lines = [`flowchart ${direction}`, `  %% Made with ${AMN_NAME}: ${SITE_URL}`];
   if (model.meta?.title) lines.unshift(`---\ntitle: ${String(model.meta.title).replace(/\n/g, ' ')}\n---`);
   const visited = new Set();
   /** @type {string[]} */

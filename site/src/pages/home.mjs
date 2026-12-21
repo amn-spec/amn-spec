@@ -85,5 +85,5 @@ amn render my-agent.amn -o my-agent.svg</code></pre>
     <div class="btn-row"><a class="btn mint" href="${REPO_URL}">Star or fork on GitHub</a><a class="btn" href="/spec">Read the spec</a></div>
   </div>
 </section>`;
-  return [{ file: 'index.html', urlPath: '/', title: '', description: 'AMN, the Agent Modelling Notation: an open visual language for agentic AI systems. Try the playground, browse examples and learn the symbols.', body, scripts: ['/amn.js'] }];
+  return [{ file: 'index.html', urlPath: '/', title: '', description: 'AMN (Agent Modelling Notation): an open visual language for agentic AI systems. Try the playground, browse examples and learn the symbols.', body, scripts: ['/amn.js'] }];
 }

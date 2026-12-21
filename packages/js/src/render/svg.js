@@ -1,6 +1,6 @@
 // Draw a laid-out AMN model as a standalone SVG string.
 
-import { GATE_GLYPHS, TYPE_GLYPHS, gateBy } from '../catalogue.js';
+import { AMN_NAME, GATE_GLYPHS, SITE_URL, TYPE_GLYPHS, gateBy } from '../catalogue.js';
 import {
   f, glyph, rrect, hexa, doc, cyl, diamond, octa, slab, circleEvent, esc, textWidth, hookBox, detMark, warnMark,
   KIND_GLYPH, START_GLYPH, END_GLYPH, ENV_GLYPH, FAMILY_CLASS,
@@ -32,6 +32,7 @@ export function css(P, theme = 'light', tint = true) {
     `${S} .mband{fill:${t.band}}${S} .cbox{fill:none}` +
     `${S} text{fill:currentColor}${S} .nl{font-size:13px}${S} .b{font-weight:600}${S} .s{font-size:11.5px;opacity:.72}${S} .el{font-size:11.5px}` +
     `${S} .lim{font-size:10.5px;font-weight:600}${S} .i{font-style:italic}${S} .card{font-size:11.5px;font-weight:700}` +
+    `${S} .cr{font-size:10.5px;opacity:.72}${S} .amn-credit:hover .cr{opacity:1;text-decoration:underline}` +
     `${S} .inferred{opacity:.55}` +
     `${S} .hit{stroke:transparent;fill:none;stroke-width:12}` +
     `${S} .stepn{fill:currentColor}${S} .stept{fill:${t.paper};font-size:10px;font-weight:700}` +
@@ -285,6 +286,19 @@ function attrList(o) {
   return Object.entries(o).filter(([, v]) => v != null).map(([k, v]) => ` ${k}="${esc(v)}"`).join('');
 }
 
+const CREDIT_TEXT = `Made with ${AMN_NAME} · ${SITE_URL.replace(/^https?:\/\//, '')}`;
+const CREDIT_H = 24;
+const CREDIT_PAD = 16;
+
+/** Width the credit line needs on its own. */
+const creditWidth = () => Math.ceil(textWidth(CREDIT_TEXT, 10.5, false)) + 2 * CREDIT_PAD;
+
+/** The line that leads back to the notation. The address is written out so it survives a screenshot or an <img>. */
+function drawCredit(W, top) {
+  return `<a class="amn-credit" href="${esc(SITE_URL)}" target="_blank" rel="noopener">` +
+    `<text x="${f(W - CREDIT_PAD)}" y="${f(top + 12)}" text-anchor="end" class="cr">${esc(CREDIT_TEXT)}</text></a>`;
+}
+
 /** Turn a layout into a standalone SVG document string. */
 export function toSVG(L, model, opts = {}) {
   const P = String(opts.idPrefix || 'amn').replace(/[^A-Za-z0-9_-]/g, '') || 'amn';
@@ -294,9 +308,10 @@ export function toSVG(L, model, opts = {}) {
   const title = meta.title ? String(meta.title) : 'AMN diagram';
   const aria = `AMN ${L.view.type === 'run' ? 'run' : 'diagram'}: ${title}`;
   // The key is at most 4 rows deep and grows sideways, so a long key can make the canvas wider than the drawing.
-  const W = opts.legend === false ? L.width : Math.max(L.width, legendWidth(L));
+  const credit = opts.credit !== false;
+  const W = Math.max(L.width, opts.legend === false ? 0 : legendWidth(L), credit ? creditWidth() : 0);
   const legend = opts.legend === false ? { svg: '', height: 0 } : drawLegend(L, W, L.height, P);
-  const H = L.height + legend.height;
+  const H = L.height + legend.height + (credit ? CREDIT_H : 0);
   const out = [];
   out.push(`<svg xmlns="http://www.w3.org/2000/svg" id="${P}" class="amn amn-${theme}${tint ? ' amn-tint' : ''}" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${esc(aria)}" data-view="${esc(L.view.type)}">`);
   out.push(`<title>${esc(title)}</title>`);
@@ -340,6 +355,7 @@ export function toSVG(L, model, opts = {}) {
     out.push(`<g class="amn-el-steps" data-id="${esc(id)}">${ns.map((k, i) => stepBadge(n.x + (n.m.untrusted ? 26 : 4) + i * 22, n.y - 2, k)).join('')}</g>`);
   }
   if (legend.svg) out.push(legend.svg);
+  if (credit) out.push(drawCredit(W, H - CREDIT_H));
   out.push('</svg>');
   return out.join('');
 }

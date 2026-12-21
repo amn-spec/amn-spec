@@ -233,7 +233,7 @@ const NAV = [
 const MARK = `<svg viewBox="0 0 32 32" aria-hidden="true"><rect x="1" y="1" width="30" height="30" rx="8" fill="#111214"/><path d="M16 6.5l8.2 4.75v9.5L16 25.5l-8.2-4.75v-9.5z" fill="none" stroke="#b8f5d0" stroke-width="2.4" stroke-linejoin="round"/><circle cx="16" cy="16" r="3" fill="#b8f5d0"/></svg>`;
 
 export function shell({ urlPath, title, description, body, bodyClass = '', scripts = [], head = '' }) {
-  const fullTitle = title ? `${title} · AMN` : 'AMN · Agent Modelling Notation';
+  const fullTitle = title ? `${title} · ${catalogue.AMN_NAME}` : `${catalogue.AMN_NAME}: draw AI agent systems`;
   const current = (href) => (urlPath === href || (href !== '/' && urlPath.startsWith(href.replace(/\/$/, '') + '/')) || urlPath === href.replace(/\/$/, '') ? ' aria-current="page"' : '');
   return `<!DOCTYPE html>
 <html lang="en">
@@ -241,10 +241,11 @@ export function shell({ urlPath, title, description, body, bodyClass = '', scrip
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(fullTitle)}</title>
-<meta name="description" content="${esc(description || 'AMN is an open visual notation for agentic AI systems: agents, tools, MCP servers, context, models and where humans step in.')}">
+<meta name="description" content="${esc(description || 'AMN (Agent Modelling Notation) is an open visual notation for agentic AI systems: agents, tools, MCP servers, context, models and where humans step in.')}">
 <meta property="og:title" content="${esc(fullTitle)}">
-<meta property="og:description" content="${esc(description || 'An open visual notation for agentic AI systems.')}">
+<meta property="og:description" content="${esc(description || 'AMN (Agent Modelling Notation) is an open visual notation for agentic AI systems.')}">
 <meta property="og:type" content="website">
+<meta property="og:site_name" content="${esc(catalogue.AMN_NAME)}">
 <meta name="theme-color" content="#111214">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -356,8 +357,8 @@ ${renderBlocks(blocks.filter((b) => b !== h1), opts).replace(/^/, `<h1>${inline(
 </div>`;
     return { title, description, body };
   };
-  addPage('spec.html', '/spec', docPage(spec, specBlocks, 'Specification', 'The AMN language specification: the six facts, symbols, connectors, the linter, grammar, conformance and the document-my-process skill.'));
-  if (exists('docs/model.md')) addPage('reference.html', '/reference', docPage('docs/model.md', parseBlocks(read('docs/model.md')), 'Model reference', 'The normative AMN JSON model, its text syntax mapping and the exact linter rules.'));
+  addPage('spec.html', '/spec', docPage(spec, specBlocks, 'Specification', 'The AMN (Agent Modelling Notation) language specification: the six facts, symbols, connectors, the linter, grammar, conformance and the document-my-process skill.'));
+  if (exists('docs/model.md')) addPage('reference.html', '/reference', docPage('docs/model.md', parseBlocks(read('docs/model.md')), 'Model reference', 'The normative AMN (Agent Modelling Notation) JSON model, its text syntax mapping and the exact linter rules.'));
 
   // Symbols, built from the spec's own tables
   const secs = sections(specBlocks);

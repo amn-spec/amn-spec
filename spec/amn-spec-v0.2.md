@@ -1,4 +1,4 @@
-# AMN language specification, v0.2 draft
+# AMN (Agent Modelling Notation) language specification, v0.2 draft
 
 Draft v0.2 · December 2026 · [Licence: CC BY 4.0](../LICENSE-CC-BY-4.0.md)
 

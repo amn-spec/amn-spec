@@ -1,6 +1,6 @@
 # Renderer and viewer
 
-`render(model, { view, theme, tint, idPrefix, legend })` draws an AMN JSON model
+`render(model, { view, theme, tint, idPrefix, legend, credit })` draws an AMN JSON model
 as a standalone SVG; `layout(model, { view })` returns the geometry it uses, and
 `viewFilter(model, view)` works out the model band and the run-step numbers.
 `<amn-viewer>` (src/viewer.js) wraps them in an interactive page component.
@@ -113,6 +113,10 @@ right-hand side of wide diagrams. Elements placed outside a
 container that sit between elements inside it in the flow (a decision written
 at the top level of an otherwise enclosed flow) produce long connectors in
 and out of the container.
+
+## Credit line
+
+Under the key, every SVG carries one small line, "Made with AMN (Agent Modelling Notation)", linked to the AMN site. The address is written out as well, so someone who meets the diagram as a screenshot or an `<img>` can still find the notation. Pass `credit: false` to `render()`, or `--no-credit` to `amn render`, to leave it out. The Mermaid export says the same in a `%%` comment, and HTML pages say it in the footer. The name and address are `AMN_NAME` and `SITE_URL` in `src/catalogue.js` and `packages/python/amn/catalogue.py`.
 
 ## Key (legend)
 

@@ -29,7 +29,7 @@ One self-contained HTML file that works offline, with:
 ```markdown
 ---
 name: document-my-process
-description: Draw your own setup or the run you just finished as an interactive AMN page. Use when asked to document, diagram, explain or report how you did a task.
+description: Draw your own setup or the run you just finished as an interactive AMN (Agent Modelling Notation) page. Use when asked to document, diagram, explain or report how you did a task.
 ---
 
 1. Collect: list your environment, models, tools, MCP servers, skills, delegated agents and stores from your

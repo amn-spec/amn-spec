@@ -10,6 +10,12 @@
 /** Language version written in the `amn` field. */
 export const AMN_VERSION = '0.2';
 
+/** The notation's full name. "AMN" alone is ambiguous, so use this wherever a diagram leaves the project. */
+export const AMN_NAME = 'AMN (Agent Modelling Notation)';
+
+/** Public home of the notation. Every exported diagram links here. */
+export const SITE_URL = 'https://amn-three.vercel.app';
+
 /**
  * Every core element kind with its family, text keyword, and whether it is a
  * container. Family names: actor, capability, context, control, event,

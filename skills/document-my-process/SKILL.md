@@ -1,6 +1,6 @@
 ---
 name: document-my-process
-description: Draw your own setup, or the run you just finished, as an interactive AMN diagram page (one offline HTML file). Use when asked to document, diagram, explain or report how you did a task or how you are built.
+description: Draw your own setup, or the run you just finished, as an interactive AMN (Agent Modelling Notation) diagram page (one offline HTML file). Use when asked to document, diagram, explain or report how you did a task or how you are built.
 ---
 
 # document-my-process

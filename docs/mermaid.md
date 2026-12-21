@@ -1,4 +1,4 @@
-# AMN in Mermaid
+# AMN (Agent Modelling Notation) in Mermaid
 
 `amn mermaid` exports any AMN model as a Mermaid flowchart, so a diagram can live in a Markdown file and render on GitHub, GitLab, Notion, Obsidian and most docs sites without any AMN tooling.
 

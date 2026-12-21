@@ -3,6 +3,7 @@
 
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { AMN_NAME, SITE_URL } from './catalogue.js';
 import { parse } from './parse.js';
 import { render } from './render/index.js';
 
@@ -125,14 +126,15 @@ h1{font-size:24px;margin:0 0 6px}
 .summary{margin:0 0 6px;max-width:80ch}
 .meta{margin:0 0 16px;font-size:13px;opacity:.7}
 amn-viewer{--amn-height:min(78vh,860px)}
-footer{margin-top:14px;font-size:12px;opacity:.6}
+footer{margin-top:14px;font-size:12px;opacity:.75}
+footer a{color:inherit}
 </style>
 </head>
 <body>
 <main>
 <h1>${esc(t)}</h1>
 ${sum ? `<p class="summary">${esc(sum)}</p>\n` : ''}${line ? `<p class="meta">${esc(line)}</p>\n` : ''}<amn-viewer src="#amn-model"></amn-viewer>
-<footer>Drawn in AMN (Agent Modelling Notation). Click an element or connector for details; use the buttons to download the model or the diagram.</footer>
+<footer>Made with <a href="${SITE_URL}">${AMN_NAME}</a>. Click an element or connector for details; use the buttons to download the model or the diagram.</footer>
 </main>
 <script type="application/json" id="amn-model">${json}</script>
 <script>
@@ -156,14 +158,14 @@ function guarded(name, usage, fn) {
 
 export const commands = {
   render: {
-    usage: 'amn render <file> [-o out.svg] [--run] [--theme dark] [--no-tint]',
+    usage: 'amn render <file> [-o out.svg] [--run] [--theme dark] [--no-tint] [--no-credit]',
     summary: 'Draw a model as an SVG diagram (auto layout)',
-    run: guarded('render', 'amn render <file> [-o out.svg] [--run] [--theme dark] [--no-tint]', async (args, io) => {
+    run: guarded('render', 'amn render <file> [-o out.svg] [--run] [--theme dark] [--no-tint] [--no-credit]', async (args, io) => {
       const { positional, opts } = parseArgs(args, ['theme', 'id-prefix']);
       if (opts.view != null) throw new UsageError('--view was removed in AMN 0.2: there is one diagram (use --run for run mode)');
       if (opts.theme != null && opts.theme !== 'light' && opts.theme !== 'dark') throw new UsageError(`unknown theme '${opts.theme}'`);
       const model = readModel(positional[0]);
-      const svg = render(model, { view: opts.run ? 'run' : undefined, theme: opts.theme || 'light', tint: opts.tint !== false, idPrefix: opts['id-prefix'] });
+      const svg = render(model, { view: opts.run ? 'run' : undefined, theme: opts.theme || 'light', tint: opts.tint !== false, credit: opts.credit !== false, idPrefix: opts['id-prefix'] });
       write(svg + '\n', opts, io);
       return 0;
     }),
