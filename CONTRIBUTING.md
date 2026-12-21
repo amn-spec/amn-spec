@@ -44,11 +44,11 @@ See [Extending AMN with profiles](spec/amn-spec-v0.1.md#extending-amn-with-profi
 Icons, example diagrams and the README images are generated, not hand-edited. Change the source in `tools/generator/` and rebuild:
 
 ```bash
-python3 tools/generator/build.py site          # icons, examples, reference page
+python3 tools/generator/build.py build/icons   # icons, examples, reference page
 python3 tools/generator/readme_assets.py       # README banner, symbol sheet, connector legend
 ```
 
-Then copy the regenerated icons and examples from `site/` into `icons/` and `examples/`. Icon rules:
+Then copy the regenerated icons and examples from `build/icons/` into `icons/` and `examples/`. Icon rules:
 
 - 48-unit grid, outline only, 2-unit outline and 1.75-unit glyph strokes;
 - `currentColor` for every stroke, no CSS, no fonts;
