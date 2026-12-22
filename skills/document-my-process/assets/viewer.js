@@ -5572,7 +5572,7 @@ ${d.description ? `<p class="desc">${escHtml(d.description)}</p>` : ''}
     return `<button type="button" class="close" data-act="close" aria-label="Close details">×</button>
 <h2>${escHtml(d.kind)} connector${d.inferred ? '<span class="tag">assumed</span>' : ''}</h2>
 <div class="kind">${escHtml(d.text)}</div>
-<h3>Fields</h3><dl><dt>from</dt><dd>${el(d.from)}</dd><dt>to</dt><dd>${el(d.to)}</dd>${d.label ? `<dt>label</dt><dd>${escHtml(d.label)}</dd>` : ''}${d.attrs.map(([k, v]) => `<dt>${escHtml(k)}</dt><dd>${escHtml(v)}</dd>`).join('')}${d.steps.length ? `<dt>run steps</dt><dd>${d.steps.join(', ')}</dd>` : ''}</dl>`;
+<h3>Fields</h3><dl><dt>from</dt><dd>${el(d.from)}</dd><dt>to</dt><dd>${el(d.to)}</dd>${d.label ? `<dt>label</dt><dd>${escHtml(d.label)}</dd>` : ''}${d.attrs.map(([k, v]) => `<dt>${escHtml(k)}</dt><dd>${escHtml(v)}</dd>`).join('')}${d.steps.length ? `<dt>run steps</dt><dd>${escHtml(d.steps.join(', '))}</dd>` : ''}</dl>`;
   }
 
   _runHtml() {
@@ -5902,9 +5902,15 @@ function mid(id) {
   return /^(end|graph|subgraph|style|class|classDef|click|linkStyle|flowchart|direction)$/i.test(safe) ? `n_${safe}` : safe;
 }
 
-/** Escape a label for a quoted Mermaid string. */
+/** Escape a label for a quoted Mermaid string. Line breaks are the only markup let through. */
 function q(text) {
-  return String(text).replace(/"/g, '#quot;').replace(/\n/g, '<br/>');
+  return String(text).replace(/"/g, '#quot;').replace(/<(?!br\/>)/g, '#lt;').replace(/\r\n?|\n/g, '<br/>');
+}
+
+/** A title for the YAML front matter: one line, quoted unless it is plainly just words. @param {any} title */
+function yamlTitle(title) {
+  const t = String(title).replace(/[\r\n\u0085\u2028\u2029]+/g, ' ');
+  return /^[\p{L}][\p{L}\p{N} ,.()'/-]*$/u.test(t) ? t : JSON.stringify(t);
 }
 
 /** @param {string} label */
@@ -6098,7 +6104,7 @@ function toMermaid(model, options = {}) {
   }
 
   const lines = [`flowchart ${direction}`, `  %% Made with ${AMN_NAME}: ${SITE_URL}`];
-  if (model.meta?.title) lines.unshift(`---\ntitle: ${String(model.meta.title).replace(/\n/g, ' ')}\n---`);
+  if (model.meta?.title) lines.unshift(`---\ntitle: ${yamlTitle(model.meta.title)}\n---`);
   const visited = new Set();
   /** @type {string[]} */
   const containerStyles = [];

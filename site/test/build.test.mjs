@@ -5,6 +5,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
+import { spawn } from 'node:child_process';
+import { fileURLToPath } from 'node:url';
 import { build, iconFor, stats } from '../build.mjs';
 import { markdown, slugify } from '../lib/markdown.mjs';
 import { markNew, orderSections } from '../src/pages/learn.mjs';
@@ -120,4 +122,35 @@ test('markdown renders tables, code and links, and escapes HTML', () => {
   assert.match(h, /&lt;b&gt;/);
   assert.doesNotMatch(h, /<script>/);
   assert.equal(slugify('6. Linter rules, precisely'), '6-linter-rules-precisely');
+});
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
+
+test('pages fit the Content-Security-Policy: no inline code, only allowed hosts', () => {
+  const config = JSON.parse(fs.readFileSync(path.join(ROOT, 'vercel.json'), 'utf8'));
+  const headers = config.headers.find((h) => h.source === '/(.*)').headers;
+  const csp = (headers.find((h) => h.key === 'Content-Security-Policy') || {}).value || '';
+  assert.match(csp, /(^|; )script-src 'self'(;|$)/);
+  assert.match(csp, /(^|; )default-src 'none'(;|$)/);
+  for (const f of html) {
+    const src = fs.readFileSync(f, 'utf8');
+    const rel = path.relative(out, f);
+    for (const [, attrs] of src.matchAll(/<script\b([^>]*)>/g)) {
+      assert.ok(/\ssrc="\/[^/]/.test(attrs) || /type="(text\/amn|application\/json)"/.test(attrs), `${rel}: inline or remote script`);
+    }
+    assert.doesNotMatch(src.replace(/<script[\s\S]*?<\/script>/g, ''), /<[^>]+\son[a-z]+\s*=/i, `${rel}: inline event handler`);
+    for (const [, host] of src.matchAll(/<(?:img|link rel="stylesheet")[^>]+(?:src|href)="(https?:\/\/[^/"]+)/g)) assert.ok(csp.includes(host), `${rel}: ${host}`);
+  }
+});
+
+test('the preview server listens on this machine only and survives a bad address', async () => {
+  const child = spawn(process.execPath, [path.join(ROOT, 'site/serve.mjs'), '0'], { stdio: ['ignore', 'pipe', 'pipe'] });
+  try {
+    const line = await new Promise((ok, fail) => { child.stdout.once('data', (d) => ok(String(d))); child.once('exit', () => fail(new Error('server stopped'))); });
+    const base = line.match(/http:\/\/127\.0\.0\.1:\d+/);
+    assert.ok(base, line);
+    assert.equal((await fetch(base[0] + '/%')).status, 400);
+    assert.equal((await fetch(base[0] + '/%00')).status, 400);
+    assert.notEqual((await fetch(base[0] + '/..%2f..%2fpackage.json')).status, 200);
+  } finally { child.kill(); }
 });

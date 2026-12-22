@@ -8,6 +8,7 @@
   var examples = JSON.parse($('pg-examples').textContent);
   var STORE = 'amn-playground-text';
   var model = null, lastGood = '', badLine = 0, timer = null;
+  var keep = true; // false while showing someone else's link, so it never replaces your saved draft
 
   function toast(msg) {
     var t = $('toast');
@@ -31,6 +32,21 @@
     for (var i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
     return out;
   }
+  // A tiny link can unpack to gigabytes, so stop reading well past any real diagram.
+  var MAX_SHARED = 256 * 1024;
+  function unpack(bytes) {
+    var reader = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader();
+    var dec = new TextDecoder(), out = '', size = 0;
+    return (function next() {
+      return reader.read().then(function (r) {
+        if (r.done) return out + dec.decode();
+        size += r.value.length;
+        if (size > MAX_SHARED) { reader.cancel(); throw new Error('shared diagram is too large'); }
+        out += dec.decode(r.value, { stream: true });
+        return next();
+      });
+    })();
+  }
   function pipe(bytes, stream) {
     return new Response(new Blob([bytes]).stream().pipeThrough(stream)).arrayBuffer().then(function (b) { return new Uint8Array(b); });
   }
@@ -42,9 +58,12 @@
   function decode(hash) {
     var m = /^#?(z|t)=(.+)$/.exec(hash);
     if (!m) return Promise.resolve(null);
-    var bytes = unb64url(m[2]);
-    if (m[1] === 't') return Promise.resolve(new TextDecoder().decode(bytes));
-    return pipe(bytes, new DecompressionStream('deflate-raw')).then(function (b) { return new TextDecoder().decode(b); });
+    var tag = m[1], data = m[2];
+    return Promise.resolve().then(function () { // a malformed link rejects instead of throwing
+      if (data.length > 2 * MAX_SHARED) throw new Error('shared diagram is too large');
+      var bytes = unb64url(data);
+      return tag === 't' ? new TextDecoder().decode(bytes) : unpack(bytes);
+    });
   }
 
   // ---- editor
@@ -89,7 +108,7 @@
 
   function refresh() {
     var src = text.value;
-    try { localStorage.setItem(STORE, src); } catch (e) { /* private mode */ }
+    if (keep) try { localStorage.setItem(STORE, src); } catch (e) { /* private mode */ }
     if (!src.trim()) { badLine = 0; updateGutter(); showProblems(null, []); return; }
     var parsed;
     try {
@@ -124,7 +143,7 @@
     refresh();
   }
 
-  text.addEventListener('input', function () { updateGutter(); schedule(); });
+  text.addEventListener('input', function () { keep = true; updateGutter(); schedule(); });
   text.addEventListener('keydown', function (ev) {
     if (ev.key === 'Tab' && !ev.shiftKey && !ev.metaKey && !ev.ctrlKey) {
       ev.preventDefault();
@@ -142,6 +161,7 @@
   select.addEventListener('change', function () {
     var ex = examples.filter(function (e) { return e.slug === select.value; })[0];
     if (!ex) return;
+    keep = true;
     setText(ex.text);
     history.replaceState(null, '', '/play?example=' + encodeURIComponent(ex.slug));
   });
@@ -208,6 +228,7 @@
     var saved = null;
     try { saved = localStorage.getItem(STORE); } catch (e) { /* ignore */ }
     if (ex) select.value = ex.slug;
+    keep = shared == null;
     setText(shared != null ? shared : ex ? ex.text : saved && saved.trim() ? saved : examples[0].text);
   });
 })();

@@ -110,3 +110,17 @@ test('amn page refuses models that contain secrets', async () => {
   assert.ok(!fs.existsSync(path.join(dir, 'out.html')));
   assert.match(pageHtml({ amn: '0.2', meta: { title: '</script><b>' }, elements: [], connectors: [] }, ''), /&lt;\/script&gt;/);
 });
+
+test('amn page also checks the title and summary, and knows more kinds of key', async () => {
+  const f = path.join(fixtures, '11-run.json');
+  for (const flag of ['--title', '--summary']) {
+    const io = capture();
+    assert.equal(await commands.page.run([f, flag, 'key ghp_abcdefghijklmnopqrstuvwxyz0123'], io), 1, flag);
+    assert.match(io.e, /look like secrets/);
+  }
+  // split so that secret scanners do not mistake these for real keys
+  const more = ['AIza' + 'Sy0123456789abcdefghijklmnopqrstuvw', 'sk_' + 'live_0123456789abcdefghij', 'glpat-' + '0123456789abcdefghij',
+    'npm_' + '0123456789abcdefghijklmnopqrstuvwxyz', 'password=hunter2hunter2'];
+  for (const s of more) assert.equal(findSecrets({ note: `uses ${s}` }).length, 1, s);
+  for (const s of ['password=<redacted>', 'token: ${TOKEN_VALUE}', 'npm_config_registry']) assert.equal(findSecrets({ note: s }).length, 0, s);
+});
