@@ -6,7 +6,7 @@ import {
   FAMILY, CONTAINER_KINDS, CONTEXT_KINDS, CAPABILITY_KINDS,
   FLOW_CONNECTORS, coreKind,
 } from './kinds.js';
-import { modelsOf, gateBy, capText } from '../catalogue.js';
+import { modelsOf, gateBy, capText, ORDER_KINDS } from '../catalogue.js';
 import { unguardedWrites } from '../lint.js';
 import { textWidth, wrapText } from './glyphs.js';
 import { astar, occupy, simplify, pathHits } from './route.js';
@@ -130,6 +130,9 @@ const GATE_WORD = { human: 'person approves', code: 'code check', model: 'model 
 export function isDeterministic(el, kind) {
   return kind === 'hook' || (kind === 'gate' && !!el && el.by === 'code') || (!!el && el.deterministic === true);
 }
+/** Space one order number takes along a line that carries several. */
+export const ORDER_STEP = 20;
+
 /** Words drawn on a delegate arrow that says what context it passes. */
 export const CONTEXT_WORD = { full: 'full context', brief: 'brief only' };
 
@@ -401,7 +404,9 @@ function buildGraph(model, vf) {
     if (!label && alias.has(c.to)) label = displayLabel(byId.get(c.to));
     else if (!label && alias.has(c.from)) label = displayLabel(byId.get(c.from));
     const k = c.kind === 'delegate' && c.returns === false ? 'handoff' : c.kind;
-    edges.push({ idx, c, kind: k, from: a, to: b, label, context: c.kind === 'delegate' ? CONTEXT_WORD[c.context] || '' : '', card: c.count, risky: risky.has(idx) });
+    edges.push({ idx, c, kind: k, from: a, to: b, label, context: c.kind === 'delegate' ? CONTEXT_WORD[c.context] || '' : '', card: c.count, risky: risky.has(idx),
+      // a run numbers what happened, so the intended order is left off it
+      order: vf.type !== 'run' && ORDER_KINDS.has(c.kind) && c.order != null ? [c.order] : [] });
   }
   // Drawn-only lines that the model implies: a hook to the agent it is attached
   // to, and a tool or MCP server to the system it reaches. They carry no connector index.
@@ -448,7 +453,7 @@ function buildGraph(model, vf) {
     const g = gatewayOf(m);
     if (g) viaGateway(g, m);
   }
-  // several calls along the same line (one agent, two tools of one MCP server) share one label
+  // several calls along the same line (one agent, two tools of one MCP server) share one label and one set of numbers
   const sameLine = new Map();
   for (const e of edges) {
     if (e.synthetic) continue;
@@ -457,6 +462,8 @@ function buildGraph(model, vf) {
     if (!first) { sameLine.set(key, e); continue; }
     if (e.label && !first.label.split(' · ').includes(e.label)) first.label = first.label ? `${first.label} · ${e.label}` : e.label;
     e.label = '';
+    first.order = [...new Set([...first.order, ...(e.order || [])])].sort((p, q) => p - q);
+    e.order = [];
   }
   // a fan-out count is drawn once, at the fork: on the first delegate from that source
   const seenFork = new Set();
@@ -1072,11 +1079,12 @@ export function layout(model, opts = {}) {
       const trackSpan = nT ? 22 + (nT - 1) * TRACK : 0;
       for (const h of hs) {
         const lab = h.last && (h.l.ch.be.e.label || h.l.ch.be.e.context) ? labelBox(h.l.ch.be.e.label, h.l.ch.be.e.context) : null;
-        const card = h.last && h.l.ch.be.e.card != null ? 30 : 0;
+        const orders = h.last && h.l.ch.be.e.order ? h.l.ch.be.e.order.length : 0;
+        const extra = (h.last && h.l.ch.be.e.card != null ? 30 : 0) + (orders ? 30 + ORDER_STEP * orders : 0);
         if (Math.abs(h.y1 - h.y2) > 1) {
           const t = trackOf.get(h) || 0;
-          need = Math.max(need, 22 + t * TRACK + (lab ? lab.w + 30 : 30) + card);
-        } else if (lab) need = Math.max(need, lab.w + 40 + card);
+          need = Math.max(need, 22 + t * TRACK + (lab ? lab.w + 30 : 30) + extra);
+        } else if (lab) need = Math.max(need, lab.w + 40 + extra);
       }
       need = Math.max(need, trackSpan + 30);
       gaps.push(Math.ceil(need));
@@ -1444,6 +1452,31 @@ export function layout(model, opts = {}) {
       labelObstacles.push({ x: sp[0] - 12, y: sp[1] - 10, w: 24 * ns.length, h: 20 });
     }
   }
+  // The intended order sits near the arrowhead: lines from one caller share a trunk near its start.
+  for (const e of edges) {
+    const r = routed.get(e);
+    if (!r || !e.order || !e.order.length) continue;
+    const w = ORDER_STEP * e.order.length, h = 20;
+    const others = edges.filter((o) => o !== e && routed.has(o) && !(o.from === e.from && o.to === e.to)).map((o) => routed.get(o).points);
+    const back = [...r.points].reverse();
+    let total = 0;
+    for (let i = 0; i + 1 < back.length; i++) total += Math.abs(back[i + 1][0] - back[i][0]) + Math.abs(back[i + 1][1] - back[i][1]);
+    let least = Infinity;
+    for (let d = Math.min(26, total / 2); d <= Math.max(26, total - 14); d += 6) {
+      const c = pointAlongPath(back, d / total);
+      const box = { x: c[0] - w / 2, y: c[1] - h / 2, w, h };
+      let cost = d / 100;
+      // on a bend a number hides which way the line turns
+      if (back.slice(1, -1).some((p) => Math.abs(p[0] - c[0]) < 13 && Math.abs(p[1] - c[1]) < 13)) cost += 30;
+      for (const q of labelObstacles) {
+        const ox = Math.min(box.x + w, q.x + q.w) - Math.max(box.x, q.x), oy = Math.min(box.y + h, q.y + q.h) - Math.max(box.y, q.y);
+        if (ox > 0 && oy > 0) cost += ox * oy;
+      }
+      for (const p of others) if (pathHits(p, [box])) cost += 60;
+      if (cost < least) { least = cost; e.orderPos = c; }
+    }
+    if (e.orderPos) labelObstacles.push({ x: e.orderPos[0] - w / 2 - 2, y: e.orderPos[1] - h / 2 - 1, w: w + 4, h: h + 2 });
+  }
   for (const e of edges) {
     const r = routed.get(e);
     if (!r) continue;
@@ -1511,7 +1544,8 @@ export function layout(model, opts = {}) {
       }
     }
     outEdges.push({ connectorIndex: e.idx, kind: e.kind, from: e.from, to: e.to, points: pts, label: e.label || '', context: e.context || '',
-      labelPos, labelBox: lb, stepPos: e.stepPos || null, card: e.card, gates, steps: vf.connectorSteps[e.idx] || [], connector: e.c });
+      labelPos, labelBox: lb, stepPos: e.stepPos || null, card: e.card, gates, steps: vf.connectorSteps[e.idx] || [],
+      order: e.order || [], orderPos: e.orderPos || null, connector: e.c });
   }
   outEdges.sort((p, q) => p.connectorIndex - q.connectorIndex);
 

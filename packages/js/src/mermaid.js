@@ -193,7 +193,7 @@ const KEY_CONNECTOR = {
 };
 
 /** A "Key" subgraph showing one sample of each element kind used, and what each line means. */
-function keyLines(elements, usedConnectors, toolsByServer, usedContext) {
+function keyLines(elements, usedConnectors, toolsByServer, usedContext, usedOrder) {
   const seen = new Set();
   const out = ['  subgraph amn_key["Key: AMN symbols used here"]', '    direction LR'];
   const classes = [];
@@ -216,6 +216,7 @@ function keyLines(elements, usedConnectors, toolsByServer, usedContext) {
     ...(elements.some((e) => isUntrusted(e, toolsByServer)) ? ['⚠ before a name: untrusted text gets in here'] : []),
     ...(elements.some((e) => e.loop && typeof e.loop === 'object') ? ['↻ under a name: repeats, up to the limit shown'] : []),
     ...(usedContext ? ['full context / brief only: what the caller passes on'] : []),
+    ...(usedOrder ? ['step 1, step 2: intended order; same number, same time'] : []),
     ...(elements.some((e) => effectiveKind(e) === 'tool' && !e.server) || toolsByServer.size
       ? ['Tool labels say who provides it: built-in (agent harness), MCP (local or remote), API, own code'] : []),
   ];
@@ -307,6 +308,7 @@ export function toMermaid(model, options = {}) {
   /** @type {Set<string>} */
   const usedConnectors = new Set();
   let usedContext = false;
+  let usedOrder = false;
   for (const c of connectors) {
     const from = alias.get(c.from) ?? c.from;
     const to = alias.get(c.to) ?? c.to;
@@ -314,6 +316,7 @@ export function toMermaid(model, options = {}) {
     const k = c.kind === 'delegate' && c.returns === false ? 'handoff' : c.kind;
     const [arrow, prefix, dash] = EDGE[k] ?? ['-->', c.kind, null];
     const parts = [];
+    if (c.order !== undefined && model.mode !== 'run') { parts.push(`step ${c.order}`); usedOrder = true; }
     if (prefix) parts.push(prefix);
     if (c.to !== to) parts.push(byId.get(c.to)?.label ?? c.to);
     if (c.label) parts.push(c.label);
@@ -352,7 +355,7 @@ export function toMermaid(model, options = {}) {
     else styles.push(`  linkStyle ${index} stroke-width:1px`);
     index++;
   }
-  if (options.legend !== false) lines.push(...keyLines(elements.filter((e) => visited.has(e.id)), usedConnectors, toolsByServer, usedContext));
+  if (options.legend !== false) lines.push(...keyLines(elements.filter((e) => visited.has(e.id)), usedConnectors, toolsByServer, usedContext, usedOrder));
   lines.push(...styles, ...containerStyles);
   if (options.legend !== false) lines.push('  style amn_key fill:none,stroke:#999,stroke-dasharray:2 3');
 

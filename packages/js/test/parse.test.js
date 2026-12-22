@@ -247,6 +247,18 @@ describe('flow statements', () => {
     assert.throws(() => doc('agent a "A"\nagent b "B"\na ->[context=brief] b'), AmnSyntaxError);
   });
 
+  test('order: last option on a delegate, the only one on -> and ~>', () => {
+    const c = (/** @type {string} */ flow) => { const { from, to, kind, ...rest } = doc(`agent a "A"\nagent b "B"\ntool t "T"\nprompt p "P"\n${flow}`).connectors[0]; return rest; };
+    assert.deepEqual(c('a =>[order=1] b'), { order: 1 });
+    assert.deepEqual(c('a =>[3, async, context=brief, order=2] b'), { count: 3, async: true, context: 'brief', order: 2 });
+    assert.deepEqual(c('a =>>[async, order=2] b'), { returns: false, async: true, order: 2 });
+    assert.deepEqual(c('a ~>[order=1] t : look up'), { label: 'look up', order: 1 });
+    assert.deepEqual(c('a ->[order=12] b'), { order: 12 });
+    for (const bad of ['a =>[order=0] b', 'a =>[order=1.5] b', 'a =>[order=x] b', 'a =>[order] b', 'a =>[order=1, async] b', 'a ->[] b', 'a ->[3] b', 'a ~>[async] t', 'p ..>[order=1] a']) {
+      assert.throws(() => c(bad), AmnSyntaxError, bad);
+    }
+  });
+
   test('untrusted and loop budget', () => {
     const m = doc('start event mail untrusted=true\nagent a "A" loop max=30 budget=$5');
     assert.equal(el(m, 'mail').untrusted, true);

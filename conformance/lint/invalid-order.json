@@ -1,0 +1,18 @@
+{
+  "amn": "0.2",
+  "meta": { "title": "Order numbers of the wrong type or in the wrong place" },
+  "elements": [
+    { "id": "m", "kind": "model", "label": "Model" },
+    { "id": "start", "kind": "start", "trigger": "api" },
+    { "id": "a", "kind": "agent", "label": "Lead", "model": "m" },
+    { "id": "b", "kind": "agent", "label": "Helper", "model": "m" },
+    { "id": "p", "kind": "prompt", "label": "Instructions" },
+    { "id": "end-returned", "kind": "end", "outcome": "returned" }
+  ],
+  "connectors": [
+    { "from": "start", "to": "a", "kind": "sequence", "order": 1 },
+    { "from": "p", "to": "a", "kind": "read", "order": 1 },
+    { "from": "a", "to": "b", "kind": "delegate", "order": 0 },
+    { "from": "a", "to": "end-returned", "kind": "sequence", "order": 2 }
+  ]
+}

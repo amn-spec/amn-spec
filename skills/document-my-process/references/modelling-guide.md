@@ -20,6 +20,7 @@ Put everything you can touch directly inside it. Services you reach over the net
 
 - You are an `agent`. Set your `model` to the id of a `model` declared outside every environment, unless the weights run inside your environment.
 - Any agent you spawned is also an `agent`, joined to you by a `delegate` connector. Set `returns: false` if you gave control away for good, and `async: true` if you did not wait. Say what it started with when you know: `context: brief` if it only got the task you wrote, `context: full` if it started with your whole conversation.
+- If you made several calls and their order matters to the reader, number them with `order` on the connectors: 1 and 1 for two helpers started together, then 2 on the arrow to the result. Leave it off in run mode, where the steps already carry numbers.
 - The person who asked is a `start` event with `trigger: human`. Another agent calling you is `trigger: a2a`; a scheduler is `schedule`; a webhook is `event`.
 
 ## 3. Your tools, and where each comes from

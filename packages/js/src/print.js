@@ -19,7 +19,7 @@
  */
 
 import {
-  KIND_TO_KEYWORD, KIND_TO_ARROW, ENV_KINDS, TRUST_LEVELS, SIDES, CONTEXT_KINDS, CONTEXT_MODES,
+  KIND_TO_KEYWORD, KIND_TO_ARROW, ENV_KINDS, TRUST_LEVELS, SIDES, CONTEXT_KINDS, CONTEXT_MODES, ORDER_KINDS,
   START_TRIGGERS, END_OUTCOMES, ELEMENT_KINDS, effectiveKind,
   CLAUSE_KEYWORDS,
 } from './catalogue.js';
@@ -252,14 +252,14 @@ class Printer {
       return text;
     };
     const l = node(left);
-    let fan = '';
+    const parts = [];
     if (c.kind === 'delegate') {
-      const parts = [];
       if (c.count === '*' || (Number.isInteger(c.count) && c.count >= 1)) parts.push(String(c.count));
       if (c.async === true) parts.push('async');
       if (CONTEXT_MODES.includes(c.context)) parts.push(`context=${c.context}`);
-      if (parts.length) fan = `[${parts.join(', ')}]`;
     }
+    if (ORDER_KINDS.has(c.kind) && Number.isInteger(c.order) && c.order >= 1) parts.push(`order=${c.order}`);
+    const fan = parts.length ? `[${parts.join(', ')}]` : '';
     const r = node(right);
     let label = '';
     if (typeof c.label === 'string' && c.label !== '') {

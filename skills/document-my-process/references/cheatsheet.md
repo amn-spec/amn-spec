@@ -28,7 +28,7 @@ Every element: `id` (unique; letters, digits, `-`, `_`), `kind`, optional `label
 
 ## Connectors
 
-`{ "from": "a", "to": "b", "kind": "…", "label"? }`, plus on a delegate: `returns: false` (a handoff), `count` (a number or `"*"`), `async: true`, `context` (`full` or `brief`).
+`{ "from": "a", "to": "b", "kind": "…", "label"? }`, plus on a delegate: `returns: false` (a handoff), `count` (a number or `"*"`), `async: true`, `context` (`full` or `brief`). On a delegate or invoke, `order` (1, 2, …) numbers the calls of one agent; the same number means at the same time. A `sequence` from that agent can carry one too. Text: `=>[order=1]`, `~>[order=1]`, `->[order=2]`.
 
 | kind | Text | From → to |
 | --- | --- | --- |

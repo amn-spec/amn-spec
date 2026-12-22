@@ -1,0 +1,7 @@
+amn
+  start api "Call"
+  agent a "Lead" badge="any"
+  prompt p "Instructions"
+  start -> a
+  p ..>[order=1] a
+  a -> end returned

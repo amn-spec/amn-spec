@@ -62,7 +62,8 @@ const NOTES = {
   'delegate-to-helpers': {
     h: 'Delegate work to other agents',
     p: [
-      '<code>=&gt;</code> delegates: the caller hands a task to another agent. <code>async</code> says it does not wait, and <code>context=brief</code> says the helper starts with only the task it is given; <code>=&gt;&gt;</code> hands the work over for good. Agents that run because of a delegate get a dashed border.',
+      '<code>=&gt;</code> delegates: the caller hands a task to another agent. <code>context=brief</code> says the helper starts with only the task it is given. <code>async</code> would mean the lead does not wait, and <code>=&gt;&gt;</code> hands the work over for good. Agents that run because of a delegate get a dashed border.',
+      'The numbers show the intended order, set with <code>order=1</code>. The same number means at the same time: both helpers work together, then the lead writes the report itself.',
       'Several elements can share one line, and clauses like <code>on fast</code> apply to each.',
     ],
   },

@@ -198,9 +198,33 @@ Four lines. The line style carries the relation; the head carries direction.
 | | `a =>[3] b`, `a =>[*, async] b` | Fan out to several copies, or don't wait |
 | | `a =>[context=brief] b`, `a =>[context=full] b` | What the agent starts with: only the task it is given, or everything the caller has seen. Drawn as *brief only* or *full context* on the arrow |
 | **Invoke** | `a ~> t` | Call a tool, an MCP tool (`a ~> server.tool`) or a model call |
+| | `a ~>[order=1] t`, `a =>[order=1] b` | Number a call when the order isn't clear. See [Showing order](#showing-order) |
 | **Read / write** | `t reads store:x`, `t writes artifact:y`, `t readwrites store:z`, or `t ..> y` | From a tool or MCP server: the data it reaches. Into an agent: context it was given. The arrow points the way data moves |
 
 A sequence label goes after a colon: `review -> end failed : rejected`.
+
+### Showing order
+
+Sequence arrows already show order. Several calls from one agent do not, so you can number them with `order`:
+
+```amn
+amn "Research with two helpers"
+  models { model big "Large model"; model fast "Fast model" }
+  start human "User asks" via chat
+  agent lead "Research lead" on big
+  agent web "Web researcher", docs "Docs researcher" on fast
+  start -> lead
+  lead =>[order=1] web, docs
+  lead ->[order=2] end artifact "Report"
+```
+
+- **The same number means at the same time.** Here both helpers work together, then the lead writes the report itself.
+- **A number starts when the calls before it have come back.** An `async` call only has to have started.
+- **It is the intended order.** An agent may choose differently as it runs. A run (`amn run`) records what actually happened, and its drawing shows the run's step numbers instead.
+- **Numbers belong to the caller.** Each agent's numbers start again from 1, and a line without a number has no fixed place in the order.
+- **Number only where it helps.** `order` goes on a delegate or an invoke, and on a sequence arrow only when the same element also has numbered calls.
+
+A number is drawn in an open circle on the line, near the arrowhead.
 
 ## The linter
 
@@ -381,8 +405,9 @@ clause      := "on" id ("," id)* | ("reads" | "writes" | "readwrites") ref ("," 
 flow        := nodes (arrow nodes)+ [":" label]
 nodes       := node ("," node)*
 node        := id | id "." id | keyword id [string] clause* | "end" outcome [string] attr*
-arrow       := "->" | "~>" | "..>" | ("=>" | "=>>") ["[" option ("," option)* "]"]
-option      := count | "*" | "async" | "context=" ("full" | "brief")        # each at most once, in this order
+arrow       := ("->" | "~>") ["[" order "]"] | "..>" | ("=>" | "=>>") ["[" option ("," option)* "]"]
+option      := count | "*" | "async" | "context=" ("full" | "brief") | order   # each at most once, in this order
+order       := "order=" number                                                # a whole number from 1
 step        := "step" id [arrow id] [string] attr*
 ref         := [keyword ":"] id
 attr        := key "=" (number | string | word | "true" | "false")

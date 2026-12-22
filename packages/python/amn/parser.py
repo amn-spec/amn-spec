@@ -566,9 +566,13 @@ class _Parser:
             arrow = self.next()
             fan: Dict[str, Any] = {"returns": False} if arrow.value == "=>>" else {}
             if self.is_punct("["):
-                if arrow.value not in ("=>", "=>>"):
-                    raise self.error("a fan-out '[n]' only follows a delegate arrow '=>'")
-                fan.update(self.fanout())
+                delegate = arrow.value in ("=>", "=>>")
+                if not delegate and cat.ARROWS[arrow.value] not in cat.ORDER_KINDS:
+                    raise self.error(f"'{arrow.value}' takes no options in '[…]'")
+                self.next()
+                if delegate:
+                    fan.update(self.fanout())
+                self.order(fan)
             links.append((arrow, fan))
             groups.append(self.nodes())
         if not links:
@@ -617,8 +621,7 @@ class _Parser:
         return w
 
     def fanout(self) -> Dict[str, Any]:
-        """``[count, async, context=full|brief]``: each part is optional, in that order."""
-        self.next()  # '['
+        """The ``count, async, context=full|brief`` part of ``[…]``: each is optional, in that order."""
         out: Dict[str, Any] = {}
         t = self.peek()
         if t.type == NUMBER:
@@ -631,7 +634,7 @@ class _Parser:
             out["count"] = "*"
         elif t.type not in (WORD, ATTR):
             raise self.error(
-                f"expected a count (a number or '*'), 'async' or 'context=' in '[…]', found {t.describe()}", t)
+                f"expected a count (a number or '*'), 'async', 'context=' or 'order=' in '[…]', found {t.describe()}", t)
         if out and self.is_punct(","):
             self.next()
         m = self.peek()
@@ -643,15 +646,27 @@ class _Parser:
             if self.is_punct(","):
                 self.next()
         a = self.peek()
-        if a.type == ATTR:
-            if a.key != "context":
-                raise self.error(f"unknown option '{a.key}'; expected context=full or context=brief", a)
+        if a.type == ATTR and a.key == "context":
             if a.value not in cat.CONTEXT_MODES:
                 raise self.error(f"unknown context '{a.value}'; expected one of {', '.join(cat.CONTEXT_MODES)}", a)
             self.next()
             out["context"] = a.value
-        self.expect_punct("]", " to close the fan-out")
+            if self.is_punct(",") and self.peek(1).type == ATTR:
+                self.next()
         return out
+
+    def order(self, fan: Dict[str, Any]) -> None:
+        """``order=<n>``, the last option in ``[…]``; the only one on ``->`` and ``~>``."""
+        if not (self.is_punct("]") and fan):
+            a = self.peek()
+            if a.type != ATTR or a.key != "order":
+                raise self.error(
+                    f"unknown option {a.describe()}; expected order=1, or context=full or context=brief on a delegate", a)
+            if isinstance(a.value, bool) or not isinstance(a.value, int) or a.value < 1:
+                raise self.error(f'"order" must be a whole number from 1, found {a.value!r}', a)
+            self.next()
+            fan["order"] = a.value
+        self.expect_punct("]", " to close the options")
 
     # ------------------------------------------------------------------
     # finish
