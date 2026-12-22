@@ -223,6 +223,6 @@ ${extras.join('\n')}
   return [
     { file: 'learn.html', urlPath: '/learn', title: 'Learn', description: 'Learn AMN (Agent Modelling Notation) in three stages: a basic agent, a realistic support agent and a complex system.', body: learn, scripts: ['/amn.js'] },
     { file: 'learn/more.html', urlPath: '/learn/more', title: 'More ideas', description: 'Short optional AMN (Agent Modelling Notation) lessons: delegation, sandboxes, hooks, shared task lists, long jobs and decisions.', body: more, scripts: ['/amn.js'] },
-    { file: 'learn/cheatsheet.html', urlPath: '/learn/cheatsheet', title: 'Cheatsheet', description: 'All the AMN (Agent Modelling Notation) syntax on one page.', body: cheat },
+    { file: 'learn/cheatsheet.html', urlPath: '/learn/cheatsheet', title: 'Cheatsheet', description: 'All the AMN (Agent Modelling Notation) syntax on one page.', body: cheat, head: '<link rel="alternate" type="text/markdown" href="/cheatsheet.md">' },
   ];
 }
