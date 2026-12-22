@@ -71,7 +71,7 @@ amn render my-agent.amn -o my-agent.svg</code></pre>
     </div>
     <div class="card">
       <h3>Editors and agents</h3>
-      <p>Libraries for <a href="${REPO_URL}/tree/${BRANCH}/libraries">draw.io, Excalidraw and Lucid</a>, ${ctx.ICONS.length} <a href="/symbols#icons">SVG icons</a>, Mermaid export, and the <a href="${REPO_URL}/tree/${BRANCH}/skills/document-my-process">document-my-process</a> skill, which lets an agent draw its own process, and <a href="${REPO_URL}/tree/${BRANCH}/skills/design-with-amn">design-with-amn</a>, which lets an agent design one with you.</p>
+      <p>Libraries for <a href="${REPO_URL}/tree/${BRANCH}/libraries">draw.io, Excalidraw and Lucid</a>, ${ctx.ICONS.length} <a href="/symbols#icons">SVG icons</a>, export to draw.io, Lucid and Mermaid, and the <a href="${REPO_URL}/tree/${BRANCH}/skills/document-my-process">document-my-process</a> skill, which lets an agent draw its own process, and <a href="${REPO_URL}/tree/${BRANCH}/skills/design-with-amn">design-with-amn</a>, which lets an agent design one with you.</p>
     </div>
   </div>
 </section>

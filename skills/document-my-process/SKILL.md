@@ -1,13 +1,13 @@
 ---
 name: document-my-process
-description: Draw your own setup, or the run you just finished, as an interactive AMN (Agent Modelling Notation) diagram page (one offline HTML file). Use when asked to document, diagram, explain or report how you did a task or how you are built.
+description: Draw your own setup, or the run you just finished, as an interactive AMN (Agent Modelling Notation) diagram page (one offline HTML file). Use when asked to document, diagram, explain or report how you did a task or how you are built, including as a draw.io or Lucid file.
 ---
 
 # document-my-process
 
-Turn what you just did, or how you are built, into one self-contained HTML page drawn in AMN (Agent Modelling Notation). The page has the diagram with its key, a detail panel for every element, a step-by-step run scrubber, and downloads for the JSON model, AMN text and SVG.
+Turn what you just did, or how you are built, into one self-contained HTML page drawn in AMN (Agent Modelling Notation). The page has the diagram with its key, a detail panel for every element, a step-by-step run scrubber, and downloads for the JSON model, AMN text, SVG and draw.io.
 
-Everything you need is in this folder. It needs Python 3.9+ and nothing else.
+Everything you need is in this folder. It needs Python 3.9+ and nothing else, except that the draw.io export also needs Node.js.
 
 ## When to use
 
@@ -36,6 +36,21 @@ Everything you need is in this folder. It needs Python 3.9+ and nothing else.
 - **Models.** Give every agent and model call a `model`. Mark plain-code checks as gates with `by: code`.
 - **Bounded size.** Keep diagrams to about 30 elements. Runs over about 200 steps: give each step a `phase` and collapse to one step per phase.
 - **Where it runs.** Always draw at least the outermost environment (`developer-machine`, `sandbox`, `vendor-hosted`, `self-hosted` or `client-device`). On a sandbox, state its internet access when you know it: `egress` is `none`, `allowlist` (with `sites` naming the approved ones) or `open`. Leave it out if you would be guessing.
+
+## Exporting to draw.io or Lucid
+
+When someone wants to edit the diagram in draw.io (diagrams.net) or Lucid, give them a `.drawio` file. One file serves both:
+
+```sh
+python3 scripts/amn.py drawio model.json -o report.drawio
+```
+
+- **draw.io:** File > Open, or drag the file onto the canvas.
+- **Lucid:** on the Documents page, New > Import documents. Any plan can import, but only paid plans can edit the result.
+- **Icons missing after the import?** Export again with `--icons image`.
+- **No Node.js?** This command needs it. Without it, build the page and tell them to press its **draw.io** button, which downloads the same file.
+
+Never write or edit `.drawio` XML by hand. Changes made in draw.io or Lucid do not come back into the AMN source, so say that, and make later changes in the source and export again.
 
 ## If you cannot run code
 

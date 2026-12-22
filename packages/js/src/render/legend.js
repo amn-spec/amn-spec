@@ -41,7 +41,7 @@ const CONNECTOR_NAME = {
 const CONNECTOR_ORDER = ['sequence', 'delegate', 'handoff', 'invoke', 'read', 'write', 'read-write', 'attach'];
 const FAMILY_ORDER = ['event', 'actor', 'capability', 'context', 'control', 'model'];
 
-const SAMPLE_W = 50, SAMPLE_H = 26, ITEM_H = 36, COL_GAP = 18, PAD = 16, TITLE_H = 30;
+export const SAMPLE_W = 50, SAMPLE_H = 26, ITEM_H = 36, COL_GAP = 18, PAD = 16, TITLE_H = 30;
 
 /** The distinct legend items a laid-out diagram needs, in a stable order. */
 export function legendItems(L) {
@@ -230,7 +230,7 @@ export function legendWidth(L) {
   return 2 * PAD + cols * colW - COL_GAP;
 }
 
-function keyColumnWidth(items) {
+export function keyColumnWidth(items) {
   return Math.max(...items.map((it) => SAMPLE_W + 10 + textWidth(it.label, 12, false))) + COL_GAP;
 }
 

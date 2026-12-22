@@ -4,6 +4,7 @@
 import { render, viewFilter } from './render/index.js';
 import { parse } from './parse.js';
 import { print } from './print.js';
+import { toDrawio } from './drawio.js';
 import { coreKind, FAMILY } from './render/kinds.js';
 import { displayLabel } from './render/layout.js';
 
@@ -237,6 +238,7 @@ export class AmnViewer extends Base {
       <button type="button" data-act="dl-json" title="Download the model as JSON">JSON</button>
       <button type="button" data-act="dl-amn" title="Download the model as AMN text">AMN</button>
       <button type="button" data-act="dl-svg" title="Download the current diagram as SVG">SVG</button>
+      <button type="button" data-act="dl-drawio" title="Download an editable diagram for draw.io (Lucid can import it too)">draw.io</button>
     </div>
   </div>
   <div class="main">
@@ -456,6 +458,7 @@ ${d.description ? `<p class="desc">${escHtml(d.description)}</p>` : ''}
       if (act === 'theme') { this._theme = this._themeNow() === 'dark' ? 'light' : 'dark'; this._update(false); return; }
       if (act === 'dl-json') return this._download(JSON.stringify(this._model, null, 2) + '\n', 'json', 'application/json');
       if (act === 'dl-amn') { let txt; try { txt = print(this._model); } catch (e) { txt = '# could not print: ' + e.message + '\n'; } return this._download(txt, 'amn', 'text/plain'); }
+      if (act === 'dl-drawio') return this._download(toDrawio(this._model, { view: this._currentView() }), 'drawio', 'application/xml');
       if (act === 'dl-svg') return this._download(this._svg || '', 'svg', 'image/svg+xml');
       if (act === 'close') { this._sel = null; this._renderSide(); this._applyHighlight(); return; }
       if (act === 'play') return this._timer ? this._stop() : this._play();

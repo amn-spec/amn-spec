@@ -3,6 +3,7 @@
 
   python3 scripts/amn.py validate model.json            lint + skill checks; exit 1 on errors
   python3 scripts/amn.py page model.json -o report.html --summary "..."
+  python3 scripts/amn.py drawio model.json -o report.drawio   editable file for draw.io and Lucid (needs Node.js)
   python3 scripts/amn.py text model.json                JSON -> AMN text
   python3 scripts/amn.py parse model.amn                AMN text -> JSON
   python3 scripts/amn.py skeleton setup|run             starter JSON model to fill in
@@ -17,6 +18,8 @@ from __future__ import annotations
 import argparse
 import datetime as _dt
 import json
+import shutil
+import subprocess
 import sys
 from pathlib import Path
 from typing import Any, Dict, List, Optional
@@ -134,6 +137,47 @@ def cmd_page(args: argparse.Namespace) -> int:
         out.parent.mkdir(parents=True, exist_ok=True)
         out.write_text(html, encoding="utf-8")
         print(f"wrote {out} ({len(html) // 1024} KB)", file=sys.stderr)
+    return 0
+
+
+# ----------------------------------------------------------------------
+# drawio
+# ----------------------------------------------------------------------
+
+# The layout lives in the viewer bundle, so this runs the bundle in Node: model on stdin, file on stdout.
+_DRAWIO_JS = (
+    "globalThis.window = globalThis; require(process.argv[1]);"
+    "const o = JSON.parse(process.argv[2]);"
+    "const m = JSON.parse(require('fs').readFileSync(0, 'utf8'));"
+    "process.stdout.write(window.AMN.toDrawio(m, o));"
+)
+
+
+def cmd_drawio(args: argparse.Namespace) -> int:
+    model = load_model(args.file)
+    secrets = find_secrets(model)
+    if secrets:
+        raise _CliError(str(SecretFoundError(secrets)))
+    if has_errors(lint(model)):
+        raise _CliError(f"{args.file} has lint errors; run 'python3 scripts/amn.py validate {args.file}' and fix them")
+    node = shutil.which("node")
+    if not node:
+        raise _CliError("the draw.io export needs Node.js, which is not installed here. Build the page instead: "
+                        "its 'draw.io' button downloads the same file")
+    opts: Dict[str, Any] = {"icons": args.icons}
+    if args.run:
+        opts["view"] = "run"
+    r = subprocess.run([node, "-e", _DRAWIO_JS, str(VIEWER), json.dumps(opts)],
+                       input=json.dumps(model).encode("utf-8"), stdout=subprocess.PIPE, stderr=subprocess.PIPE)
+    if r.returncode:
+        raise _CliError("the draw.io export failed: " + r.stderr.decode("utf-8", "replace").strip())
+    if args.output == "-":
+        sys.stdout.write(r.stdout.decode("utf-8"))
+    else:
+        out = Path(args.output)
+        out.parent.mkdir(parents=True, exist_ok=True)
+        out.write_bytes(r.stdout)
+        print(f"wrote {out} ({len(r.stdout) // 1024} KB)", file=sys.stderr)
     return 0
 
 
@@ -258,6 +302,14 @@ def build_parser() -> argparse.ArgumentParser:
     sp.add_argument("--viewer", help="viewer bundle (default assets/viewer.js)")
     sp.add_argument("--allow-errors", action="store_true", help="build even when the model has lint errors")
     sp.set_defaults(func=cmd_page)
+
+    sp = sub.add_parser("drawio", help="export an editable .drawio file for draw.io and Lucid (needs Node.js; refuses secrets)")
+    sp.add_argument("file", help="model as .json or .amn ('-' for stdin)")
+    sp.add_argument("-o", "--output", default="report.drawio", help="output file (default report.drawio, '-' for stdout)")
+    sp.add_argument("--run", action="store_true", help="number the lines with the recorded run steps")
+    sp.add_argument("--icons", choices=["shape", "image"], default="shape",
+                    help="'image' embeds the icons as pictures, for apps that lose the default ones")
+    sp.set_defaults(func=cmd_drawio)
 
     sp = sub.add_parser("text", help="JSON model -> AMN text")
     sp.add_argument("file")

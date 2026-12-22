@@ -16,7 +16,7 @@ One self-contained HTML file that works offline, with:
 2. A **diagram** of the agent's setup, with its key: where it runs, which models it uses, its system prompt (summarised, never pasted), tools and where each comes from, MCP servers, skills, stores, hooks and the agents it delegated to.
 3. For a run report, the **numbered steps** of this execution, each clickable to show the call, redacted arguments, duration and a result summary.
 4. Filters to hide low-value steps, and a timeline scrubber to replay the run.
-5. A download button for the JSON model and SVG.
+5. Download buttons for the JSON model, AMN text, SVG and an editable draw.io file (which Lucid can import).
 
 ## Install
 
