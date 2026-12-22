@@ -254,7 +254,7 @@ amn page support.json -o support.html
 | [`libraries/`](libraries/), [`icons/`](icons/) | Editor libraries and 44 SVG icons |
 | [`examples/`](examples/) | The diagrams on this page and every rendered fixture |
 | [`site/`](site/) | The website |
-| [`tools/`](tools/) | Generators: `generator/build.py` for icons, `generator/readme_assets.py` for the images here, `libraries/` for the editor libraries |
+| [`tools/`](tools/) | Generators: `generator/build.py` for icons, `generator/readme_assets.py` for the images here, `libraries/` for the editor libraries, `brand/` for the GitHub pictures |
 
 ## Roadmap
 
