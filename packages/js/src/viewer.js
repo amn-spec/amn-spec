@@ -152,7 +152,7 @@ const Base = typeof HTMLElement !== 'undefined' ? HTMLElement : class {};
 let counter = 0;
 
 export class AmnViewer extends Base {
-  static get observedAttributes() { return ['src', 'view', 'theme']; }
+  static get observedAttributes() { return ['src', 'view', 'theme', 'collapsed']; }
 
   constructor() {
     super();
@@ -190,6 +190,7 @@ export class AmnViewer extends Base {
     if (!this._built || oldV === newV) return;
     if (name === 'src') this._loadInput();
     else if (name === 'view') { this._view = newV; this._update(true); } else if (name === 'theme') { this._theme = newV; this._update(false); }
+    else if (name === 'collapsed') { this._collapsed = null; this._update(true); }
   }
 
   // ----- input
@@ -231,6 +232,7 @@ export class AmnViewer extends Base {
     <div class="title" part="title"></div>
     <div class="tabs" role="tablist" aria-label="Diagram mode"></div>
     <div class="tools">
+      <button type="button" data-act="collapse" title="Switch between the exploded and the collapsed view"></button>
       <button type="button" data-act="zoom-out" title="Zoom out" aria-label="Zoom out">−</button>
       <button type="button" data-act="zoom-in" title="Zoom in" aria-label="Zoom in">+</button>
       <button type="button" data-act="fit" title="Fit to view" aria-label="Fit to view">Fit</button>
@@ -254,7 +256,7 @@ export class AmnViewer extends Base {
     const q = (s) => root.querySelector(s);
     this._els = {
       root: q('.root'), title: q('.title'), tabs: q('.tabs'), stage: q('.stage'), canvas: q('.canvas'), side: q('.side'),
-      timeline: q('.timeline'), range: q('.timeline input'), pos: q('.timeline .pos'), play: q('[data-act=play]'),
+      timeline: q('.timeline'), range: q('.timeline input'), pos: q('.timeline .pos'), play: q('[data-act=play]'), collapse: q('[data-act=collapse]'),
     };
     root.addEventListener('click', (ev) => this._onClick(ev));
     root.addEventListener('keydown', (ev) => this._onKey(ev));
@@ -279,6 +281,15 @@ export class AmnViewer extends Base {
     const attr = this.getAttribute && this.getAttribute('theme');
     if (attr === 'dark' || attr === 'light') return attr;
     return this._mq && this._mq.matches ? 'dark' : 'light';
+  }
+
+  /** True while the collapsed view is showing. */
+  get collapsed() { return this._isCollapsed(); }
+
+  /** The collapsed view lists tools, skills and stores inside each agent; the exploded view draws each one. */
+  _isCollapsed() {
+    if (this._collapsed != null) return this._collapsed;
+    return !!(this.hasAttribute && this.hasAttribute('collapsed'));
   }
 
   _views() { return this._model ? availableViews(this._model) : []; }
@@ -318,9 +329,12 @@ export class AmnViewer extends Base {
     const view = this._currentView();
     E.title.textContent = (m.meta && m.meta.title) || 'AMN diagram';
     E.tabs.innerHTML = this._views().map((v) => `<button type="button" role="tab" data-view="${v}" aria-selected="${v === view}" tabindex="${v === view ? 0 : -1}">${VIEW_NAMES[v]}</button>`).join('');
+    const collapsed = this._isCollapsed();
+    E.collapse.textContent = collapsed ? 'Explode' : 'Collapse';
+    E.collapse.setAttribute('aria-label', collapsed ? 'Show the exploded view' : 'Show the collapsed view');
     let svg;
     try {
-      svg = render(m, { view, theme: dark ? 'dark' : 'light', idPrefix: this._id });
+      svg = render(m, { view, collapsed, theme: dark ? 'dark' : 'light', idPrefix: this._id });
     } catch (e) {
       E.canvas.innerHTML = `<div class="msg error">Could not draw this diagram: ${escHtml(e.message || e)}</div>`;
       return;
@@ -427,6 +441,9 @@ ${d.description ? `<p class="desc">${escHtml(d.description)}</p>` : ''}
     // tools collapsed into their MCP server highlight the server
     const alias = (id) => {
       const e = (m.elements || []).find((x) => x && x.id === id);
+      // in the collapsed view a store may be named only on the row of the tool that reaches it
+      const row = E.canvas.querySelector(`.amn-row[data-holds~="${cssEsc(id)}"]`);
+      if (row && !E.canvas.querySelector(`.amn-el[data-id="${cssEsc(id)}"]`)) return row.getAttribute('data-id');
       return e && e.server != null && !E.canvas.querySelector(`.amn-el[data-id="${cssEsc(id)}"]`) ? e.server : id;
     };
     const elSet = new Set(els.map(alias));
@@ -456,9 +473,10 @@ ${d.description ? `<p class="desc">${escHtml(d.description)}</p>` : ''}
       if (act === 'zoom-out') return this._zoomBy(0.8);
       if (act === 'fit') return this._fit();
       if (act === 'theme') { this._theme = this._themeNow() === 'dark' ? 'light' : 'dark'; this._update(false); return; }
+      if (act === 'collapse') { this._collapsed = !this._isCollapsed(); this._update(true); return; }
       if (act === 'dl-json') return this._download(JSON.stringify(this._model, null, 2) + '\n', 'json', 'application/json');
       if (act === 'dl-amn') { let txt; try { txt = print(this._model); } catch (e) { txt = '# could not print: ' + e.message + '\n'; } return this._download(txt, 'amn', 'text/plain'); }
-      if (act === 'dl-drawio') return this._download(toDrawio(this._model, { view: this._currentView() }), 'drawio', 'application/xml');
+      if (act === 'dl-drawio') return this._download(toDrawio(this._model, { view: this._currentView(), collapsed: this._isCollapsed() }), 'drawio', 'application/xml');
       if (act === 'dl-svg') return this._download(this._svg || '', 'svg', 'image/svg+xml');
       if (act === 'close') { this._sel = null; this._renderSide(); this._applyHighlight(); return; }
       if (act === 'play') return this._timer ? this._stop() : this._play();

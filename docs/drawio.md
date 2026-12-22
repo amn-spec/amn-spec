@@ -5,6 +5,7 @@
 ```sh
 node packages/js/src/cli.js drawio conformance/valid/01-support-agent.amn -o support.drawio
 node packages/js/src/cli.js drawio conformance/valid/11-run.amn --run -o run.drawio   # with the run's step numbers
+node packages/js/src/cli.js drawio conformance/valid/15-claude-code.amn --view collapsed -o claude.drawio   # tools, skills and stores listed inside each agent
 ```
 
 You can also use **Export > Download for draw.io or Lucid** in the [playground](https://amn-spec.org/play), or the **draw.io** button on any AMN viewer page. In code: `import { toDrawio } from 'amn-notation'`, or `window.AMN.toDrawio(model)` in the browser bundle.
@@ -21,6 +22,7 @@ The export is checked against draw.io's own viewer. The Lucid import has not bee
 The picture matches the SVG: both use the same layout.
 
 - Elements are shapes with editable labels. Icons, model badges, loop limits, locks and warning marks are parts of their element and move with it.
+- In the collapsed view, the rows are parts of their agent and move with it.
 - Environments are containers: move the box and everything in it moves too.
 - Connectors are attached at both ends and follow the elements they join.
 - The key under the diagram lists the symbols used, as in every AMN diagram.

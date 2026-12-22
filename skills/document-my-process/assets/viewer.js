@@ -2,7 +2,7 @@
 (function () {
 'use strict';
 // ---- src/catalogue.js
-const __m5 = (function () {
+const __m4 = (function () {
 // @ts-check
 /**
  * The AMN v0.2 kind catalogue: the single source of truth for element kinds,
@@ -405,9 +405,9 @@ return { AMN_VERSION: AMN_VERSION, AMN_NAME: AMN_NAME, SITE_URL: SITE_URL, ELEME
 })();
 
 // ---- src/render/kinds.js
-const __m4 = (function () {
+const __m5 = (function () {
 // Kind tables used by the renderer, derived from the shared catalogue.
-const ELEMENT_KINDS = __m5.ELEMENT_KINDS;
+const ELEMENT_KINDS = __m4.ELEMENT_KINDS;
 
 const FAMILY = Object.fromEntries(Object.entries(ELEMENT_KINDS).map(([k, v]) => [k, v.family]));
 
@@ -437,8 +437,419 @@ function familyOf(el) {
 return { FAMILY: FAMILY, CONTAINER_KINDS: CONTAINER_KINDS, ACTOR_KINDS: ACTOR_KINDS, REASONING_KINDS: REASONING_KINDS, CONTEXT_KINDS: CONTEXT_KINDS, CAPABILITY_KINDS: CAPABILITY_KINDS, EVENT_KINDS: EVENT_KINDS, CONTROL_KINDS: CONTROL_KINDS, MODEL_KINDS: MODEL_KINDS, FLOW_CONNECTORS: FLOW_CONNECTORS, coreKind: coreKind, familyOf: familyOf };
 })();
 
-// ---- src/lint.js
+// ---- src/render/glyphs.js
 const __m6 = (function () {
+// AMN glyphs and family shapes, ported from tools/generator/prims.py.
+// Everything is outline-only and drawn with currentColor so it themes and
+// prints in greyscale. Glyphs are drawn in a 16-unit box centred on 0,0.
+
+/** Format a number compactly (at most 2 decimals), like Python's :g. */
+function f(n) {
+  const r = Math.round(n * 100) / 100;
+  return Object.is(r, -0) ? '0' : String(r);
+}
+
+const SPARK = 'M0 -8C.9 -2.6 2.6 -.9 8 0C2.6 .9 .9 2.6 0 8C-.9 2.6 -2.6 .9 -8 0C-2.6 -.9 -.9 -2.6 0 -8Z';
+const PERSON = '<circle cx="0" cy="-3.6" r="3.2"/><path d="M-6.5 7.5C-6.5 2.6 -3.4 .9 0 .9S6.5 2.6 6.5 7.5"/>';
+
+function gear() {
+  let s = '<circle cx="0" cy="0" r="2.4"/><circle cx="0" cy="0" r="5.4"/>';
+  for (let i = 0; i < 8; i++) {
+    const a = (i * Math.PI) / 4;
+    s += `<path d="M${(5.4 * Math.cos(a)).toFixed(2)} ${(5.4 * Math.sin(a)).toFixed(2)}L${(7.8 * Math.cos(a)).toFixed(2)} ${(7.8 * Math.sin(a)).toFixed(2)}"/>`;
+  }
+  return s;
+}
+
+const GLYPHS = {
+  spark: `<path d="${SPARK}"/>`,
+  hub: '<circle cx="0" cy="0" r="2.6"/><circle cx="-5.6" cy="-4.6" r="2"/><circle cx="5.6" cy="-4.6" r="2"/><circle cx="0" cy="6.2" r="2"/>' +
+    '<path d="M-2 -1.6L-4.1 -3.4M2 -1.6L4.1 -3.4M0 2.6V4.2"/>',
+  person: PERSON,
+  gear: gear(),
+  wrench: '<path d="M6.6 -6.6A4.6 4.6 0 0 0 .8 -.9L-6.2 6.1A1.5 1.5 0 0 0 -4.1 8.2L2.9 1.2A4.6 4.6 0 0 0 8.6 -4.6L5.7 -1.7L3.2 -2.2L2.7 -4.7Z"/>',
+  plug: '<path d="M-3 -8V-4M3 -8V-4M-6 -4H6V-1A6 6 0 0 1 -6 -1Z M0 5V8"/>',
+  book: '<path d="M0 -5C-2 -6.6 -5 -7 -8 -6.5V6C-5 5.5 -2 6 0 7.5C2 6 5 5.5 8 6V-6.5C5 -7 2 -6.6 0 -5ZM0 -5V7.5"/>',
+  terminal: '<path d="M-7 -5L-1.5 0L-7 5M0.5 6H7.5"/>',
+  magnifier: '<circle cx="-1.6" cy="-1.6" r="5.2"/><path d="M2.3 2.3L7.5 7.5"/>',
+  chip: '<rect x="-5" y="-5" width="10" height="10" rx="1.5"/><rect x="-1.8" y="-1.8" width="3.6" height="3.6"/>' +
+    '<path d="M-2 -5V-8M2 -5V-8M-2 5V8M2 5V8M-5 -2H-8M-5 2H-8M5 -2H8M5 2H8"/>',
+  slash: '<path d="M-6 -4L-2 0L-6 4M5 -7L0 7"/>',
+  list: '<circle class="gf" cx="-5.5" cy="-4.5" r="1.3"/><circle class="gf" cx="-5.5" cy="0" r="1.3"/><circle class="gf" cx="-5.5" cy="4.5" r="1.3"/>' +
+    '<path d="M-2 -4.5H6.5M-2 0H6.5M-2 4.5H4"/>',
+  clock: '<circle cx="0" cy="0" r="7"/><path d="M0 -4V0L3 2"/>',
+  lines: '<path d="M-5 -4H5M-5 0H5M-5 4H2"/>',
+  frame: '<path d="M-4 -8H-7.5V8H-4M4 -8H7.5V8H4"/><circle class="gf" cx="-2.5" cy="0" r="1.2"/><circle class="gf" cx="0" cy="0" r="1.2"/><circle class="gf" cx="2.5" cy="0" r="1.2"/>',
+  plus: '<path d="M0 -6.5V6.5M-6.5 0H6.5"/>',
+  check: '<path d="M-6 0L-2 4.5L6 -4.5"/>',
+  shield: '<path d="M0 -8L7 -5.2V-.5C7 4 4 6.8 0 8C-4 6.8 -7 4 -7 -.5V-5.2Z"/>',
+  loop: '<path d="M6.4 -1.5A6.6 6.6 0 1 0 5.8 3.6"/><path d="M7.2 -6.4L6.4 -1.5L1.8 -2.9"/>',
+  lock: '<rect x="-5.5" y="-1" width="11" height="8.5" rx="1.6"/><path d="M-3.2 -1V-3.8A3.2 3.2 0 0 1 3.2 -3.8V-1"/>',
+  a2a: `<path transform="translate(-3.6 -3.4) scale(.55)" d="${SPARK}"/><path transform="translate(3.6 3.4) scale(.55)" d="${SPARK}"/><path d="M-.6 .6L.6 -.6"/>`,
+  spawn: `<path transform="translate(0 -3.8) scale(.52)" d="${SPARK}"/><path d="M0 2.6V8M-3 5L0 8L3 5"/>`,
+  envelope: '<rect x="-7.5" y="-5.5" width="15" height="11" rx="1.4"/><path d="M-7.5 -4.5L0 1.2L7.5 -4.5"/>',
+  braces: '<path d="M-3 -7.5C-5.2 -7.5 -5 -5.5 -5 -3.5C-5 -1.5 -5.5 0 -7.5 0C-5.5 0 -5 1.5 -5 3.5C-5 5.5 -5.2 7.5 -3 7.5' +
+    'M3 -7.5C5.2 -7.5 5 -5.5 5 -3.5C5 -1.5 5.5 0 7.5 0C5.5 0 5 1.5 5 3.5C5 5.5 5.2 7.5 3 7.5"/>',
+  back: '<path d="M6.5 6V1.5A4 4 0 0 0 2.5 -2.5H-6.5M-2.5 -6.5L-6.5 -2.5L-2.5 1.5"/>',
+  page: '<path d="M-5 -7.5H2L6 -3.5V7.5H-5ZM2 -7.5V-3.5H6"/>',
+  dbl: '<path d="M-7.5 0H5M-2.5 -5L2.5 0L-2.5 5M2.5 -5L7.5 0L2.5 5"/>',
+  cross: '<path d="M-5.5 -5.5L5.5 5.5M5.5 -5.5L-5.5 5.5"/>',
+  laptop: '<rect x="-6" y="-6.5" width="12" height="9" rx="1.2"/><path d="M-8.5 4.5H8.5L7.3 6.8H-7.3Z"/>',
+  sandbox: '<path d="M-1 -8L5.5 -4.5V3L-1 6.5L-7.5 3V-4.5ZM-7.5 -4.5L-1 -1L5.5 -4.5M-1 -1V6.5"/>' +
+    '<rect class="gp" x="2.6" y="2.4" width="6" height="5" rx="1"/><path d="M3.9 2.4V1A1.7 1.7 0 0 1 7.3 1V2.4"/>',
+  cloud: '<path d="M-4.6 5.5H5A3.6 3.6 0 0 0 5.6 -1.6A5.3 5.3 0 0 0 -4.6 -2.4A4 4 0 0 0 -4.6 5.5Z"/>',
+  server: '<rect x="-7" y="-7" width="14" height="6" rx="1.2"/><rect x="-7" y="1" width="14" height="6" rx="1.2"/>' +
+    '<circle class="gf" cx="4" cy="-4" r="1"/><circle class="gf" cx="4" cy="4" r="1"/>',
+  window: '<rect x="-7.5" y="-6.5" width="15" height="13" rx="1.6"/><path d="M-7.5 -2.5H7.5"/>' +
+    '<circle class="gf" cx="-5" cy="-4.5" r=".8"/><circle class="gf" cx="-2.6" cy="-4.5" r=".8"/>',
+  layers: '<path d="M-7.5 -2L0 -6L7.5 -2L0 2ZM-7.5 2L0 6L7.5 2"/>',
+  branch: '<path d="M-7.5 0H-2.5M-2.5 0L4 -5.5M-2.5 0H4.5M-2.5 0L4 5.5"/><circle cx="6" cy="-5.5" r="1.6"/><circle cx="6.5" cy="0" r="1.6"/><circle cx="6" cy="5.5" r="1.6"/>',
+  bolt: '<path d="M2 -8L-4.5 1H0L-2 8L4.5 -1H0Z"/>',
+  bookmark: '<path d="M-5 -8H5V8L0 3.8L-5 8Z"/>',
+  pointer: '<path d="M-2 4H-7A1 1 0 0 1 -8 3V-6A1 1 0 0 1 -7 -7H7A1 1 0 0 1 8 -6V-1"/>' +
+    '<path d="M0.5 -2.5L8 4L4.6 4.6L6.4 8L4.8 8.8L3 5.4L0.5 7.5Z"/>',
+  hook: '<circle cx="2.5" cy="-6" r="2"/><path d="M2.5 -4V2.5A4.5 4.5 0 0 1 -6.5 2.5V-1.5M-6.5 -1.5L-4 1"/>',
+  passage: '<path d="M-3.5 -8V-3M-3.5 3V8M3.5 -8V-3M3.5 3V8M-8 0H7.5M4.8 -2.8L7.6 0L4.8 2.8"/>',
+  none: '',
+};
+
+/** A glyph centred on cx,cy at the given size. */
+function glyph(name, cx, cy, size = 16, sw = 1.75) {
+  const body = GLYPHS[name];
+  if (!body) return '';
+  const s = size / 16;
+  return `<g transform="translate(${f(cx)} ${f(cy)}) scale(${Number(s.toFixed(4))})" fill="none" stroke="currentColor" ` +
+    `stroke-width="${Number((sw / s).toPrecision(3))}" stroke-linecap="round" stroke-linejoin="round">${body}</g>`;
+}
+
+// ---------- glyph choice per kind ----------
+const KIND_GLYPH = {
+  agent: 'spark', human: 'person', 'external-system': 'gear',
+  tool: 'wrench', 'mcp-server': 'plug', 'model-call': 'chip',
+  prompt: 'slash', skill: 'book', store: 'none', artifact: 'lines',
+  decision: 'none', gate: 'person', gateway: 'passage', model: 'layers', hook: 'hook',
+};
+const START_GLYPH = { human: 'person', a2a: 'a2a', mcp: 'plug', parent: 'spawn', spawn: 'spawn', schedule: 'clock',
+  event: 'envelope', webhook: 'envelope', api: 'braces' };
+const END_GLYPH = { returned: 'back', result: 'back', artifact: 'page', handoff: 'dbl', escalated: 'person',
+  failed: 'cross', silent: 'none' };
+const ENV_GLYPH = { 'developer-machine': 'laptop', sandbox: 'sandbox', 'vendor-hosted': 'cloud',
+  'self-hosted': 'server', 'client-device': 'window', client: 'window' };
+
+// ---------- shapes, given a bounding box ----------
+function attrs(cls, sw, dash, extra = '') {
+  const d = dash ? ` stroke-dasharray="${dash}"` : '';
+  return `class="sh ${cls}" stroke="currentColor" stroke-width="${f(sw)}" stroke-linejoin="round"${d}${extra}`;
+}
+
+function pts(...ps) {
+  return ps.map(([x, y]) => `${f(x)},${f(y)}`).join(' ');
+}
+
+function rrect(x, y, w, h, cls, sw = 2, r = null, dash = null) {
+  const rr = r == null ? h * 0.26 : r;
+  return `<rect x="${f(x)}" y="${f(y)}" width="${f(w)}" height="${f(h)}" rx="${f(rr)}" ${attrs(cls, sw, dash)}/>`;
+}
+
+function hexa(x, y, w, h, cls, sw = 2, dash = null) {
+  const i = h * 0.34;
+  return `<polygon points="${pts([x + i, y], [x + w - i, y], [x + w, y + h / 2], [x + w - i, y + h], [x + i, y + h], [x, y + h / 2])}" ${attrs(cls, sw, dash)}/>`;
+}
+
+function docPath(x, y, w, h, fold = false) {
+  const b = y + h;
+  const c = Math.min(w, h) * 0.24;
+  const top = fold ? `M${f(x)} ${f(y)}H${f(x + w - c)}L${f(x + w)} ${f(y + c)}` : `M${f(x)} ${f(y)}H${f(x + w)}`;
+  const d = top + `V${f(b - 3)}C${f(x + w * 0.78)} ${f(b - 9)} ${f(x + w * 0.55)} ${f(b + 3.5)} ${f(x + w * 0.3)} ${f(b - 1.5)}` +
+    `C${f(x + w * 0.18)} ${f(b - 4)} ${f(x + w * 0.08)} ${f(b - 3.5)} ${f(x)} ${f(b - 1)}Z`;
+  return [d, fold ? `M${f(x + w - c)} ${f(y)}V${f(y + c)}H${f(x + w)}` : ''];
+}
+
+function doc(x, y, w, h, cls, sw = 2, fold = false, dash = null) {
+  const [d, fd] = docPath(x, y, w, h, fold);
+  let s = `<path d="${d}" ${attrs(cls, sw, dash)}/>`;
+  if (fd) s += `<path d="${fd}" fill="none" stroke="currentColor" stroke-width="${f(sw)}" stroke-linejoin="round"/>`;
+  return s;
+}
+
+function cyl(x, y, w, h, cls, sw = 2, dash = null) {
+  const ry = Math.max(3, h * 0.13);
+  const rx = w / 2;
+  return `<path d="M${f(x)} ${f(y + ry)}V${f(y + h - ry)}A${f(rx)} ${f(ry)} 0 0 0 ${f(x + w)} ${f(y + h - ry)}V${f(y + ry)}" ${attrs(cls, sw, dash)}/>` +
+    `<ellipse cx="${f(x + rx)}" cy="${f(y + ry)}" rx="${f(rx)}" ry="${f(ry)}" ${attrs(cls, sw, dash)}/>`;
+}
+
+function diamond(x, y, w, h, cls, sw = 2, dash = null) {
+  return `<polygon points="${pts([x + w / 2, y], [x + w, y + h / 2], [x + w / 2, y + h], [x, y + h / 2])}" ${attrs(cls, sw, dash)}/>`;
+}
+
+function octa(x, y, w, h, cls, sw = 2, dash = null) {
+  const c = Math.min(w, h) * 0.29;
+  return `<polygon points="${pts([x + c, y], [x + w - c, y], [x + w, y + c], [x + w, y + h - c], [x + w - c, y + h], [x + c, y + h], [x, y + h - c], [x, y + c])}" ${attrs(cls, sw, dash)}/>`;
+}
+
+/** Hook: a square-cornered block with a notch on the left, where it attaches. */
+function hookBox(x, y, w, h, cls, sw = 2, dash = null) {
+  const n = Math.min(9, h * 0.2), my = y + h / 2;
+  return `<polygon points="${pts([x, y], [x + w, y], [x + w, y + h], [x, y + h], [x, my + n], [x + n, my], [x, my - n])}" ${attrs(cls, sw, dash)}/>`;
+}
+
+/** Deterministic mark: a solid square on the top-left corner (code, not a model). */
+function detMark(x, y, s = 9) {
+  return `<rect class="amn-det" x="${f(x - s / 2)}" y="${f(y - s / 2)}" width="${f(s)}" height="${f(s)}" fill="currentColor"/>`;
+}
+
+/** Untrusted input mark: a warning triangle where text written by outsiders gets in. */
+function warnMark(cx, cy, s = 20) {
+  const k = s / 20;
+  const at = (dx, dy) => `${f(cx + dx * k)} ${f(cy + dy * k)}`;
+  return `<g class="amn-untrusted"><path d="M${at(0, -9)}L${at(10, 8)}H${f(cx - 10 * k)}Z" class="paper" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>` +
+    `<path d="M${at(0, -3)}V${f(cy + 2.4 * k)}M${at(0, 5.3)}V${f(cy + 5.4 * k)}" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></g>`;
+}
+
+function slab(x, y, w, h, cls, sw = 2, dash = null) {
+  const s = h * 0.42;
+  return `<polygon points="${pts([x + s, y], [x + w, y], [x + w - s, y + h], [x, y + h])}" ${attrs(cls, sw, dash)}/>`;
+}
+
+/** Event circle: start thin, intermediate double, end thick. */
+function circleEvent(cx, cy, r, kind, cls = 'f-event', dash = null) {
+  if (kind === 'start') return `<circle cx="${f(cx)}" cy="${f(cy)}" r="${f(r)}" ${attrs(cls, 1.6, dash)}/>`;
+  if (kind === 'end') return `<circle cx="${f(cx)}" cy="${f(cy)}" r="${f(r - 1.5)}" ${attrs(cls, 4.2, dash)}/>`;
+  return `<circle cx="${f(cx)}" cy="${f(cy)}" r="${f(r)}" ${attrs(cls, 1.5, dash)}/>` +
+    `<circle cx="${f(cx)}" cy="${f(cy)}" r="${f(r - 3.4)}" fill="none" stroke="currentColor" stroke-width="1.5"/>`;
+}
+
+const FAMILY_CLASS = { actor: 'f-actor', capability: 'f-cap', context: 'f-ctx', control: 'f-ctl', event: 'f-event',
+  boundary: 'f-bnd', environment: 'f-env', model: 'f-model' };
+
+// ---------- text measurement (approximate, Inter-like metrics) ----------
+const NARROW = new Set("iljt.,:;'|!`()[]{} I".split(''));
+const MID = new Set('frJ-"/\\*'.split(''));
+const WIDE = new Set('mwMW@%&'.split(''));
+
+/** Approximate rendered width of a string in px. */
+function textWidth(s, size = 13, bold = false) {
+  let w = 0;
+  for (const ch of String(s)) {
+    let e;
+    if (NARROW.has(ch)) e = 0.29;
+    else if (MID.has(ch)) e = 0.39;
+    else if (WIDE.has(ch)) e = 0.86;
+    else if (ch >= 'A' && ch <= 'Z') e = 0.66;
+    else if (ch >= '0' && ch <= '9') e = 0.58;
+    else if (ch.charCodeAt(0) > 0x2000) e = 0.9;
+    else e = 0.56;
+    w += e;
+  }
+  return w * size * (bold ? 1.05 : 1);
+}
+
+/** Wrap text into lines of at most `max` px. Breaks at spaces and after commas. */
+function wrapText(s, max, size = 13, bold = false) {
+  const words = String(s).split(/ +/);
+  const lines = [];
+  let cur = '';
+  for (const w of words) {
+    const t = cur ? cur + ' ' + w : w;
+    if (cur && textWidth(t, size, bold) > max) {
+      lines.push(cur);
+      cur = w;
+    } else cur = t;
+  }
+  if (cur) lines.push(cur);
+  return lines.length ? lines : [''];
+}
+
+function esc(s) {
+  return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+}
+
+/** A caller's intended order, on the line: a number in an open circle. The numbers of a recorded run are filled. */
+function orderMark(x, y, n) {
+  const t = String(n);
+  const w = Math.max(18, textWidth(t, 11, true) + 10);
+  return `<g class="amn-order" data-order="${esc(t)}"><rect x="${f(x - w / 2)}" y="${f(y - 9)}" width="${f(w)}" height="18" rx="9" class="paper" stroke="currentColor" stroke-width="1.5"/>` +
+    `<text x="${f(x)}" y="${f(y + 4)}" text-anchor="middle" class="card">${esc(t)}</text></g>`;
+}
+
+return { f: f, GLYPHS: GLYPHS, glyph: glyph, KIND_GLYPH: KIND_GLYPH, START_GLYPH: START_GLYPH, END_GLYPH: END_GLYPH, ENV_GLYPH: ENV_GLYPH, pts: pts, rrect: rrect, hexa: hexa, docPath: docPath, doc: doc, cyl: cyl, diamond: diamond, octa: octa, hookBox: hookBox, detMark: detMark, warnMark: warnMark, slab: slab, circleEvent: circleEvent, FAMILY_CLASS: FAMILY_CLASS, textWidth: textWidth, wrapText: wrapText, esc: esc, orderMark: orderMark };
+})();
+
+// ---- src/render/collapse.js
+const __m3 = (function () {
+// The collapsed view: what an agent works with is listed as rows inside its
+// box, instead of being drawn around it with a line to each. This works out
+// which elements become rows and what each row says; layout.js makes room for
+// the rows and svg.js and drawio.js draw them.
+//
+// Nothing the drawing states may get lost. An element becomes a row only when
+// the row can say all of it, so these keep their own shape and lines:
+//  - anything in another environment than the agent that uses it
+//  - anything the flow (then, delegate) passes through
+//  - a store more than one agent uses, because work passes between them there
+//  - external systems, MCP servers and artifacts
+
+const isDeterministic = __m4.isDeterministic; const modelsOf = __m4.modelsOf;
+const FLOW_CONNECTORS = __m5.FLOW_CONNECTORS; const coreKind = __m5.coreKind;
+const textWidth = __m6.textWidth; const wrapText = __m6.wrapText;
+
+const ROW_KINDS = new Set(['prompt', 'skill', 'store', 'tool', 'hook']);
+const KIND_RANK = { prompt: 0, skill: 1, store: 2, tool: 3, hook: 4 };
+const TARGET_KINDS = new Set(['read', 'write', 'read-write']);
+const DIRECTION = { read: '←', write: '→', 'read-write': '↔' };
+
+const LINE_H = 15, PAD_Y = 7;
+const TEXT_X = 46, SIDE_PAD = 12, SUB_GAP = 14;
+const MAX_TEXT = 320; // wrap a name longer than this
+const MAX_ROW = 400; // put the small text under the name when the row would be wider
+const ROW_MARK = 22; // room for one mark (order or step number, warning, lock) after the name
+
+/** When a diagram has more than this, the collapsed view is usually easier to read. */
+const BIG = { elements: 30, skills: 4, subagents: 4 };
+
+/** Why a model counts as big, in words, or '' when it does not. */
+function bigReason(model) {
+  const els = (model && Array.isArray(model.elements) ? model.elements : []).filter(Boolean);
+  const cons = (model && Array.isArray(model.connectors) ? model.connectors : []).filter(Boolean);
+  const agents = new Set(els.filter((e) => e.kind === 'agent').map((e) => e.id));
+  const skills = els.filter((e) => e.kind === 'skill').length;
+  const subagents = new Set(cons.filter((c) => c.kind === 'delegate' && agents.has(c.to)).map((c) => c.to)).size;
+  if (els.length > BIG.elements) return `${els.length} elements`;
+  if (skills > BIG.skills) return `${skills} skills`;
+  return subagents > BIG.subagents ? `${subagents} subagents` : '';
+}
+
+/**
+ * @param {object[]} els elements to draw
+ * @param {{c: object, idx: number}[]} cons connectors to draw
+ * @param {{sub: (el: object) => string, label: (el: object) => string, steps: Object<number, number[]>, elementSteps: Object<string, number[]>, order: boolean}} o
+ * @returns {{rows: Map<string, object[]>, at: Map<string, {agent: string, row: number}[]>, inRow: Set<number>}}
+ *   rows: per agent; at: where each element that lost its shape is listed; inRow: connectors a row already states
+ */
+function collapse(els, cons, { sub, label, steps, elementSteps, order }) {
+  const byId = new Map(els.map((e) => [e.id, e]));
+  const kindOf = (id) => coreKind(byId.get(id));
+  const links = new Map(els.map((e) => [e.id, []]));
+  for (const l of cons) for (const id of new Set([l.c.from, l.c.to])) if (links.has(id)) links.get(id).push(l);
+  const other = (l, id) => (l.c.from === id ? l.c.to : l.c.from);
+  const isAgent = (id) => byId.has(id) && kindOf(id) === 'agent';
+  const sameBox = (a, b) => byId.get(a).in === byId.get(b).in;
+
+  /** The agents an element is listed under, or null when it keeps its own shape. */
+  const usersOf = (e) => {
+    const k = coreKind(e), ls = links.get(e.id);
+    if (!ROW_KINDS.has(k) || e.server != null || e.loop || modelsOf(e).length) return null;
+    if (ls.some((l) => FLOW_CONNECTORS.has(l.c.kind))) return null;
+    if (k === 'hook') return !ls.length && isAgent(e.attachedTo) ? [e.attachedTo] : null;
+    const users = new Set();
+    for (const l of ls) {
+      const o = other(l, e.id);
+      if (k === 'tool') {
+        if (l.c.kind === 'invoke' && l.c.to === e.id && isAgent(o)) users.add(o);
+        else if (!TARGET_KINDS.has(l.c.kind) || isAgent(o)) return null;
+      } else if (isAgent(o) && (k === 'store' ? TARGET_KINDS.has(l.c.kind) : l.c.kind === 'read')) users.add(o);
+      else if (k !== 'store' || kindOf(o) !== 'tool') return null;
+    }
+    return users.size && [...users].every((a) => sameBox(a, e.id)) ? [...users] : null;
+  };
+  const users = new Map();
+  for (const e of els) { const u = usersOf(e); if (u) users.set(e.id, u); }
+  // a store counts everyone who reaches it, directly or through a tool
+  const reach = (id) => {
+    const out = new Set();
+    for (const l of links.get(id)) {
+      const o = other(l, id);
+      if (kindOf(o) !== 'tool') out.add(o);
+      else if (users.has(o)) users.get(o).forEach((a) => out.add(a));
+      else return null; // a tool with its own shape has a line to it
+    }
+    return out;
+  };
+  const stores = els.filter((e) => coreKind(e) === 'store');
+  const own = new Set(stores.filter((s) => { const r = reach(s.id); return r && r.size === 1 && isAgent([...r][0]) && sameBox([...r][0], s.id); }).map((s) => s.id));
+  for (const s of stores) if (!own.has(s.id)) users.delete(s.id);
+  // a store only one agent's tool reaches is named on the tool's row, unless it has more to say than its name, type and scope
+  const plain = (e) => !e.untrusted && !e.inferred && !e.lock && !e.credentials && !(elementSteps[e.id] || []).length;
+  const named = new Set(stores.filter((s) => own.has(s.id) && !users.has(s.id) && plain(s)).map((s) => s.id));
+
+  const rows = new Map(), at = new Map(), inRow = new Set();
+  const parts = els.filter((e) => users.has(e.id)).map((e, i) => ({ e, i }))
+    .sort((p, q) => KIND_RANK[coreKind(p.e)] - KIND_RANK[coreKind(q.e)] || p.i - q.i);
+  for (const { e } of parts) {
+    const k = coreKind(e), list = users.get(e.id);
+    for (const agent of list) {
+      if (!rows.has(agent)) rows.set(agent, []);
+      const mine = links.get(e.id).filter((l) => other(l, e.id) === agent);
+      const row = { id: e.id, el: e, kind: k, targets: [], order: [], steps: [...(elementSteps[e.id] || [])],
+        untrusted: e.untrusted === true, lock: !!(e.lock || e.credentials), det: isDeterministic(e, k),
+        inferred: !!e.inferred || (mine.length > 0 && mine.every((l) => l.c.inferred)) };
+      const extra = [];
+      for (const l of mine) {
+        inRow.add(l.idx);
+        if (l.c.label) extra.push(String(l.c.label));
+        if (order && l.c.order != null) row.order.push(l.c.order);
+        row.steps.push(...(steps[l.idx] || []));
+      }
+      let text = [label(e), [...new Set(extra)].join(', ')].filter(Boolean).join(': ');
+      if (k === 'tool') {
+        for (const l of links.get(e.id)) {
+          const t = other(l, e.id);
+          if (!named.has(t) && !(users.has(t) && kindOf(t) === 'store')) continue;
+          inRow.add(l.idx);
+          row.targets.push(t);
+          row.steps.push(...(steps[l.idx] || []));
+          const s = byId.get(t);
+          text += ` ${DIRECTION[l.c.kind]} ${label(s)}${users.has(t) ? '' : ` (${sub(s)})`}${l.c.label ? `: ${l.c.label}` : ''}`;
+        }
+      }
+      // a direct write by the agent; a read is what every other listed store means
+      const writes = k === 'store' && mine.some((l) => l.c.kind !== 'read') ? 'writes' : '';
+      const small = [sub(e), writes, list.length > 1 ? `used by ${list.length}` : ''].filter(Boolean).join(' · ');
+      row.steps = [...new Set(row.steps)].sort((a, b) => a - b);
+      row.order = [...new Set(row.order)].sort((a, b) => a - b);
+      Object.assign(row, { text, small });
+      if (!at.has(e.id)) at.set(e.id, []);
+      at.get(e.id).push({ agent, row: rows.get(agent).length });
+      rows.get(agent).push(row);
+    }
+  }
+  for (const t of named) at.set(t, at.get(t) || []);
+  return { rows, at, inRow };
+}
+
+/** Give rows their lines of text and their place under a heading `top` high. Returns the space they need. */
+function placeRows(rows, top) {
+  let y = top + 4, w = 0;
+  for (const r of rows) {
+    const marks = (r.order.length + r.steps.length + (r.untrusted ? 1 : 0) + (r.lock ? 1 : 0)) * ROW_MARK;
+    r.lines = wrapText(r.text, MAX_TEXT, 12);
+    r.textW = Math.max(...r.lines.map((l) => textWidth(l, 12)));
+    const lastW = textWidth(r.lines[r.lines.length - 1], 12);
+    r.markX = TEXT_X + lastW + (marks ? 9 : 0);
+    const subW = r.small ? textWidth(r.small, 11) : 0;
+    const wide = TEXT_X + Math.max(r.textW, lastW + marks + (marks ? 9 : 0)) + SUB_GAP + subW + SIDE_PAD;
+    r.under = wide > MAX_ROW && r.small ? wrapText(r.small, MAX_TEXT, 11) : [];
+    r.beside = r.under.length ? '' : r.small;
+    r.y = y;
+    r.h = (r.lines.length + r.under.length) * LINE_H + PAD_Y;
+    y += r.h;
+    w = Math.max(w, r.under.length ? TEXT_X + Math.max(r.textW, lastW + marks + 9, ...r.under.map((l) => textWidth(l, 11))) + SIDE_PAD : wide);
+  }
+  return { w: Math.ceil(w), bottom: y + 4 };
+}
+
+/** Where line `i` of a row's text sits, from the top of the agent's box (text baseline). */
+const rowLineY = (r, i) => r.y + PAD_Y / 2 + LINE_H * i + 11.5;
+const ROW_TEXT_X = TEXT_X;
+const ROW_ICON = { x: 12, w: 26, h: 16 };
+const ROW_SIDE = SIDE_PAD;
+
+return { ROW_MARK: ROW_MARK, BIG: BIG, bigReason: bigReason, collapse: collapse, placeRows: placeRows, rowLineY: rowLineY, ROW_TEXT_X: ROW_TEXT_X, ROW_ICON: ROW_ICON, ROW_SIDE: ROW_SIDE };
+})();
+
+// ---- src/lint.js
+const __m8 = (function () {
 // @ts-check
 /**
  * The AMN linter: one structural rule, `invalid` (an error), and eleven named
@@ -447,7 +858,7 @@ const __m6 = (function () {
  * @module lint
  */
 
-const TOOL_PROVIDERS = __m5.TOOL_PROVIDERS; const AMN_VERSION = __m5.AMN_VERSION; const CORE_KINDS = __m5.CORE_KINDS; const CONNECTOR_KINDS = __m5.CONNECTOR_KINDS; const ACTOR_KINDS = __m5.ACTOR_KINDS; const REASONING_KINDS = __m5.REASONING_KINDS; const CAPABILITY_KINDS = __m5.CAPABILITY_KINDS; const CONTEXT_KINDS = __m5.CONTEXT_KINDS; const CONTAINER_KINDS = __m5.CONTAINER_KINDS; const FLOW_KINDS = __m5.FLOW_KINDS; const FLOW_CONNECTORS = __m5.FLOW_CONNECTORS; const START_TRIGGERS = __m5.START_TRIGGERS; const END_OUTCOMES = __m5.END_OUTCOMES; const ENV_KINDS = __m5.ENV_KINDS; const EGRESS = __m5.EGRESS; const TRUST_LEVELS = __m5.TRUST_LEVELS; const STORE_SCOPES = __m5.STORE_SCOPES; const STORE_TYPES = __m5.STORE_TYPES; const TOOL_TYPES = __m5.TOOL_TYPES; const GATE_BY = __m5.GATE_BY; const CONTEXT_MODES = __m5.CONTEXT_MODES; const ORDER_KINDS = __m5.ORDER_KINDS; const UNTRUSTED_KINDS = __m5.UNTRUSTED_KINDS; const CAP_KINDS = __m5.CAP_KINDS; const SIDES = __m5.SIDES; const SIDE_RANK = __m5.SIDE_RANK; const STEP_STATUSES = __m5.STEP_STATUSES; const KIND_TO_ARROW = __m5.KIND_TO_ARROW; const RULES = __m5.RULES; const modelsOf = __m5.modelsOf; const isDeterministic = __m5.isDeterministic; const gateBy = __m5.gateBy;
+const TOOL_PROVIDERS = __m4.TOOL_PROVIDERS; const AMN_VERSION = __m4.AMN_VERSION; const CORE_KINDS = __m4.CORE_KINDS; const CONNECTOR_KINDS = __m4.CONNECTOR_KINDS; const ACTOR_KINDS = __m4.ACTOR_KINDS; const REASONING_KINDS = __m4.REASONING_KINDS; const CAPABILITY_KINDS = __m4.CAPABILITY_KINDS; const CONTEXT_KINDS = __m4.CONTEXT_KINDS; const CONTAINER_KINDS = __m4.CONTAINER_KINDS; const FLOW_KINDS = __m4.FLOW_KINDS; const FLOW_CONNECTORS = __m4.FLOW_CONNECTORS; const START_TRIGGERS = __m4.START_TRIGGERS; const END_OUTCOMES = __m4.END_OUTCOMES; const ENV_KINDS = __m4.ENV_KINDS; const EGRESS = __m4.EGRESS; const TRUST_LEVELS = __m4.TRUST_LEVELS; const STORE_SCOPES = __m4.STORE_SCOPES; const STORE_TYPES = __m4.STORE_TYPES; const TOOL_TYPES = __m4.TOOL_TYPES; const GATE_BY = __m4.GATE_BY; const CONTEXT_MODES = __m4.CONTEXT_MODES; const ORDER_KINDS = __m4.ORDER_KINDS; const UNTRUSTED_KINDS = __m4.UNTRUSTED_KINDS; const CAP_KINDS = __m4.CAP_KINDS; const SIDES = __m4.SIDES; const SIDE_RANK = __m4.SIDE_RANK; const STEP_STATUSES = __m4.STEP_STATUSES; const KIND_TO_ARROW = __m4.KIND_TO_ARROW; const RULES = __m4.RULES; const modelsOf = __m4.modelsOf; const isDeterministic = __m4.isDeterministic; const gateBy = __m4.gateBy;
 
 /**
  * @typedef {object} Finding
@@ -983,247 +1394,8 @@ function hasErrors(findings) {
 return { describeConnector: describeConnector, lint: lint, unguardedWrites: unguardedWrites, hasErrors: hasErrors };
 })();
 
-// ---- src/render/glyphs.js
-const __m7 = (function () {
-// AMN glyphs and family shapes, ported from tools/generator/prims.py.
-// Everything is outline-only and drawn with currentColor so it themes and
-// prints in greyscale. Glyphs are drawn in a 16-unit box centred on 0,0.
-
-/** Format a number compactly (at most 2 decimals), like Python's :g. */
-function f(n) {
-  const r = Math.round(n * 100) / 100;
-  return Object.is(r, -0) ? '0' : String(r);
-}
-
-const SPARK = 'M0 -8C.9 -2.6 2.6 -.9 8 0C2.6 .9 .9 2.6 0 8C-.9 2.6 -2.6 .9 -8 0C-2.6 -.9 -.9 -2.6 0 -8Z';
-const PERSON = '<circle cx="0" cy="-3.6" r="3.2"/><path d="M-6.5 7.5C-6.5 2.6 -3.4 .9 0 .9S6.5 2.6 6.5 7.5"/>';
-
-function gear() {
-  let s = '<circle cx="0" cy="0" r="2.4"/><circle cx="0" cy="0" r="5.4"/>';
-  for (let i = 0; i < 8; i++) {
-    const a = (i * Math.PI) / 4;
-    s += `<path d="M${(5.4 * Math.cos(a)).toFixed(2)} ${(5.4 * Math.sin(a)).toFixed(2)}L${(7.8 * Math.cos(a)).toFixed(2)} ${(7.8 * Math.sin(a)).toFixed(2)}"/>`;
-  }
-  return s;
-}
-
-const GLYPHS = {
-  spark: `<path d="${SPARK}"/>`,
-  hub: '<circle cx="0" cy="0" r="2.6"/><circle cx="-5.6" cy="-4.6" r="2"/><circle cx="5.6" cy="-4.6" r="2"/><circle cx="0" cy="6.2" r="2"/>' +
-    '<path d="M-2 -1.6L-4.1 -3.4M2 -1.6L4.1 -3.4M0 2.6V4.2"/>',
-  person: PERSON,
-  gear: gear(),
-  wrench: '<path d="M6.6 -6.6A4.6 4.6 0 0 0 .8 -.9L-6.2 6.1A1.5 1.5 0 0 0 -4.1 8.2L2.9 1.2A4.6 4.6 0 0 0 8.6 -4.6L5.7 -1.7L3.2 -2.2L2.7 -4.7Z"/>',
-  plug: '<path d="M-3 -8V-4M3 -8V-4M-6 -4H6V-1A6 6 0 0 1 -6 -1Z M0 5V8"/>',
-  book: '<path d="M0 -5C-2 -6.6 -5 -7 -8 -6.5V6C-5 5.5 -2 6 0 7.5C2 6 5 5.5 8 6V-6.5C5 -7 2 -6.6 0 -5ZM0 -5V7.5"/>',
-  terminal: '<path d="M-7 -5L-1.5 0L-7 5M0.5 6H7.5"/>',
-  magnifier: '<circle cx="-1.6" cy="-1.6" r="5.2"/><path d="M2.3 2.3L7.5 7.5"/>',
-  chip: '<rect x="-5" y="-5" width="10" height="10" rx="1.5"/><rect x="-1.8" y="-1.8" width="3.6" height="3.6"/>' +
-    '<path d="M-2 -5V-8M2 -5V-8M-2 5V8M2 5V8M-5 -2H-8M-5 2H-8M5 -2H8M5 2H8"/>',
-  slash: '<path d="M-6 -4L-2 0L-6 4M5 -7L0 7"/>',
-  list: '<circle class="gf" cx="-5.5" cy="-4.5" r="1.3"/><circle class="gf" cx="-5.5" cy="0" r="1.3"/><circle class="gf" cx="-5.5" cy="4.5" r="1.3"/>' +
-    '<path d="M-2 -4.5H6.5M-2 0H6.5M-2 4.5H4"/>',
-  clock: '<circle cx="0" cy="0" r="7"/><path d="M0 -4V0L3 2"/>',
-  lines: '<path d="M-5 -4H5M-5 0H5M-5 4H2"/>',
-  frame: '<path d="M-4 -8H-7.5V8H-4M4 -8H7.5V8H4"/><circle class="gf" cx="-2.5" cy="0" r="1.2"/><circle class="gf" cx="0" cy="0" r="1.2"/><circle class="gf" cx="2.5" cy="0" r="1.2"/>',
-  plus: '<path d="M0 -6.5V6.5M-6.5 0H6.5"/>',
-  check: '<path d="M-6 0L-2 4.5L6 -4.5"/>',
-  shield: '<path d="M0 -8L7 -5.2V-.5C7 4 4 6.8 0 8C-4 6.8 -7 4 -7 -.5V-5.2Z"/>',
-  loop: '<path d="M6.4 -1.5A6.6 6.6 0 1 0 5.8 3.6"/><path d="M7.2 -6.4L6.4 -1.5L1.8 -2.9"/>',
-  lock: '<rect x="-5.5" y="-1" width="11" height="8.5" rx="1.6"/><path d="M-3.2 -1V-3.8A3.2 3.2 0 0 1 3.2 -3.8V-1"/>',
-  a2a: `<path transform="translate(-3.6 -3.4) scale(.55)" d="${SPARK}"/><path transform="translate(3.6 3.4) scale(.55)" d="${SPARK}"/><path d="M-.6 .6L.6 -.6"/>`,
-  spawn: `<path transform="translate(0 -3.8) scale(.52)" d="${SPARK}"/><path d="M0 2.6V8M-3 5L0 8L3 5"/>`,
-  envelope: '<rect x="-7.5" y="-5.5" width="15" height="11" rx="1.4"/><path d="M-7.5 -4.5L0 1.2L7.5 -4.5"/>',
-  braces: '<path d="M-3 -7.5C-5.2 -7.5 -5 -5.5 -5 -3.5C-5 -1.5 -5.5 0 -7.5 0C-5.5 0 -5 1.5 -5 3.5C-5 5.5 -5.2 7.5 -3 7.5' +
-    'M3 -7.5C5.2 -7.5 5 -5.5 5 -3.5C5 -1.5 5.5 0 7.5 0C5.5 0 5 1.5 5 3.5C5 5.5 5.2 7.5 3 7.5"/>',
-  back: '<path d="M6.5 6V1.5A4 4 0 0 0 2.5 -2.5H-6.5M-2.5 -6.5L-6.5 -2.5L-2.5 1.5"/>',
-  page: '<path d="M-5 -7.5H2L6 -3.5V7.5H-5ZM2 -7.5V-3.5H6"/>',
-  dbl: '<path d="M-7.5 0H5M-2.5 -5L2.5 0L-2.5 5M2.5 -5L7.5 0L2.5 5"/>',
-  cross: '<path d="M-5.5 -5.5L5.5 5.5M5.5 -5.5L-5.5 5.5"/>',
-  laptop: '<rect x="-6" y="-6.5" width="12" height="9" rx="1.2"/><path d="M-8.5 4.5H8.5L7.3 6.8H-7.3Z"/>',
-  sandbox: '<path d="M-1 -8L5.5 -4.5V3L-1 6.5L-7.5 3V-4.5ZM-7.5 -4.5L-1 -1L5.5 -4.5M-1 -1V6.5"/>' +
-    '<rect class="gp" x="2.6" y="2.4" width="6" height="5" rx="1"/><path d="M3.9 2.4V1A1.7 1.7 0 0 1 7.3 1V2.4"/>',
-  cloud: '<path d="M-4.6 5.5H5A3.6 3.6 0 0 0 5.6 -1.6A5.3 5.3 0 0 0 -4.6 -2.4A4 4 0 0 0 -4.6 5.5Z"/>',
-  server: '<rect x="-7" y="-7" width="14" height="6" rx="1.2"/><rect x="-7" y="1" width="14" height="6" rx="1.2"/>' +
-    '<circle class="gf" cx="4" cy="-4" r="1"/><circle class="gf" cx="4" cy="4" r="1"/>',
-  window: '<rect x="-7.5" y="-6.5" width="15" height="13" rx="1.6"/><path d="M-7.5 -2.5H7.5"/>' +
-    '<circle class="gf" cx="-5" cy="-4.5" r=".8"/><circle class="gf" cx="-2.6" cy="-4.5" r=".8"/>',
-  layers: '<path d="M-7.5 -2L0 -6L7.5 -2L0 2ZM-7.5 2L0 6L7.5 2"/>',
-  branch: '<path d="M-7.5 0H-2.5M-2.5 0L4 -5.5M-2.5 0H4.5M-2.5 0L4 5.5"/><circle cx="6" cy="-5.5" r="1.6"/><circle cx="6.5" cy="0" r="1.6"/><circle cx="6" cy="5.5" r="1.6"/>',
-  bolt: '<path d="M2 -8L-4.5 1H0L-2 8L4.5 -1H0Z"/>',
-  bookmark: '<path d="M-5 -8H5V8L0 3.8L-5 8Z"/>',
-  pointer: '<path d="M-2 4H-7A1 1 0 0 1 -8 3V-6A1 1 0 0 1 -7 -7H7A1 1 0 0 1 8 -6V-1"/>' +
-    '<path d="M0.5 -2.5L8 4L4.6 4.6L6.4 8L4.8 8.8L3 5.4L0.5 7.5Z"/>',
-  hook: '<circle cx="2.5" cy="-6" r="2"/><path d="M2.5 -4V2.5A4.5 4.5 0 0 1 -6.5 2.5V-1.5M-6.5 -1.5L-4 1"/>',
-  passage: '<path d="M-3.5 -8V-3M-3.5 3V8M3.5 -8V-3M3.5 3V8M-8 0H7.5M4.8 -2.8L7.6 0L4.8 2.8"/>',
-  none: '',
-};
-
-/** A glyph centred on cx,cy at the given size. */
-function glyph(name, cx, cy, size = 16, sw = 1.75) {
-  const body = GLYPHS[name];
-  if (!body) return '';
-  const s = size / 16;
-  return `<g transform="translate(${f(cx)} ${f(cy)}) scale(${Number(s.toFixed(4))})" fill="none" stroke="currentColor" ` +
-    `stroke-width="${Number((sw / s).toPrecision(3))}" stroke-linecap="round" stroke-linejoin="round">${body}</g>`;
-}
-
-// ---------- glyph choice per kind ----------
-const KIND_GLYPH = {
-  agent: 'spark', human: 'person', 'external-system': 'gear',
-  tool: 'wrench', 'mcp-server': 'plug', 'model-call': 'chip',
-  prompt: 'slash', skill: 'book', store: 'none', artifact: 'lines',
-  decision: 'none', gate: 'person', gateway: 'passage', model: 'layers', hook: 'hook',
-};
-const START_GLYPH = { human: 'person', a2a: 'a2a', mcp: 'plug', parent: 'spawn', spawn: 'spawn', schedule: 'clock',
-  event: 'envelope', webhook: 'envelope', api: 'braces' };
-const END_GLYPH = { returned: 'back', result: 'back', artifact: 'page', handoff: 'dbl', escalated: 'person',
-  failed: 'cross', silent: 'none' };
-const ENV_GLYPH = { 'developer-machine': 'laptop', sandbox: 'sandbox', 'vendor-hosted': 'cloud',
-  'self-hosted': 'server', 'client-device': 'window', client: 'window' };
-
-// ---------- shapes, given a bounding box ----------
-function attrs(cls, sw, dash, extra = '') {
-  const d = dash ? ` stroke-dasharray="${dash}"` : '';
-  return `class="sh ${cls}" stroke="currentColor" stroke-width="${f(sw)}" stroke-linejoin="round"${d}${extra}`;
-}
-
-function pts(...ps) {
-  return ps.map(([x, y]) => `${f(x)},${f(y)}`).join(' ');
-}
-
-function rrect(x, y, w, h, cls, sw = 2, r = null, dash = null) {
-  const rr = r == null ? h * 0.26 : r;
-  return `<rect x="${f(x)}" y="${f(y)}" width="${f(w)}" height="${f(h)}" rx="${f(rr)}" ${attrs(cls, sw, dash)}/>`;
-}
-
-function hexa(x, y, w, h, cls, sw = 2, dash = null) {
-  const i = h * 0.34;
-  return `<polygon points="${pts([x + i, y], [x + w - i, y], [x + w, y + h / 2], [x + w - i, y + h], [x + i, y + h], [x, y + h / 2])}" ${attrs(cls, sw, dash)}/>`;
-}
-
-function docPath(x, y, w, h, fold = false) {
-  const b = y + h;
-  const c = Math.min(w, h) * 0.24;
-  const top = fold ? `M${f(x)} ${f(y)}H${f(x + w - c)}L${f(x + w)} ${f(y + c)}` : `M${f(x)} ${f(y)}H${f(x + w)}`;
-  const d = top + `V${f(b - 3)}C${f(x + w * 0.78)} ${f(b - 9)} ${f(x + w * 0.55)} ${f(b + 3.5)} ${f(x + w * 0.3)} ${f(b - 1.5)}` +
-    `C${f(x + w * 0.18)} ${f(b - 4)} ${f(x + w * 0.08)} ${f(b - 3.5)} ${f(x)} ${f(b - 1)}Z`;
-  return [d, fold ? `M${f(x + w - c)} ${f(y)}V${f(y + c)}H${f(x + w)}` : ''];
-}
-
-function doc(x, y, w, h, cls, sw = 2, fold = false, dash = null) {
-  const [d, fd] = docPath(x, y, w, h, fold);
-  let s = `<path d="${d}" ${attrs(cls, sw, dash)}/>`;
-  if (fd) s += `<path d="${fd}" fill="none" stroke="currentColor" stroke-width="${f(sw)}" stroke-linejoin="round"/>`;
-  return s;
-}
-
-function cyl(x, y, w, h, cls, sw = 2, dash = null) {
-  const ry = Math.max(3, h * 0.13);
-  const rx = w / 2;
-  return `<path d="M${f(x)} ${f(y + ry)}V${f(y + h - ry)}A${f(rx)} ${f(ry)} 0 0 0 ${f(x + w)} ${f(y + h - ry)}V${f(y + ry)}" ${attrs(cls, sw, dash)}/>` +
-    `<ellipse cx="${f(x + rx)}" cy="${f(y + ry)}" rx="${f(rx)}" ry="${f(ry)}" ${attrs(cls, sw, dash)}/>`;
-}
-
-function diamond(x, y, w, h, cls, sw = 2, dash = null) {
-  return `<polygon points="${pts([x + w / 2, y], [x + w, y + h / 2], [x + w / 2, y + h], [x, y + h / 2])}" ${attrs(cls, sw, dash)}/>`;
-}
-
-function octa(x, y, w, h, cls, sw = 2, dash = null) {
-  const c = Math.min(w, h) * 0.29;
-  return `<polygon points="${pts([x + c, y], [x + w - c, y], [x + w, y + c], [x + w, y + h - c], [x + w - c, y + h], [x + c, y + h], [x, y + h - c], [x, y + c])}" ${attrs(cls, sw, dash)}/>`;
-}
-
-/** Hook: a square-cornered block with a notch on the left, where it attaches. */
-function hookBox(x, y, w, h, cls, sw = 2, dash = null) {
-  const n = Math.min(9, h * 0.2), my = y + h / 2;
-  return `<polygon points="${pts([x, y], [x + w, y], [x + w, y + h], [x, y + h], [x, my + n], [x + n, my], [x, my - n])}" ${attrs(cls, sw, dash)}/>`;
-}
-
-/** Deterministic mark: a solid square on the top-left corner (code, not a model). */
-function detMark(x, y, s = 9) {
-  return `<rect class="amn-det" x="${f(x - s / 2)}" y="${f(y - s / 2)}" width="${f(s)}" height="${f(s)}" fill="currentColor"/>`;
-}
-
-/** Untrusted input mark: a warning triangle where text written by outsiders gets in. */
-function warnMark(cx, cy, s = 20) {
-  const k = s / 20;
-  const at = (dx, dy) => `${f(cx + dx * k)} ${f(cy + dy * k)}`;
-  return `<g class="amn-untrusted"><path d="M${at(0, -9)}L${at(10, 8)}H${f(cx - 10 * k)}Z" class="paper" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/>` +
-    `<path d="M${at(0, -3)}V${f(cy + 2.4 * k)}M${at(0, 5.3)}V${f(cy + 5.4 * k)}" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"/></g>`;
-}
-
-function slab(x, y, w, h, cls, sw = 2, dash = null) {
-  const s = h * 0.42;
-  return `<polygon points="${pts([x + s, y], [x + w, y], [x + w - s, y + h], [x, y + h])}" ${attrs(cls, sw, dash)}/>`;
-}
-
-/** Event circle: start thin, intermediate double, end thick. */
-function circleEvent(cx, cy, r, kind, cls = 'f-event', dash = null) {
-  if (kind === 'start') return `<circle cx="${f(cx)}" cy="${f(cy)}" r="${f(r)}" ${attrs(cls, 1.6, dash)}/>`;
-  if (kind === 'end') return `<circle cx="${f(cx)}" cy="${f(cy)}" r="${f(r - 1.5)}" ${attrs(cls, 4.2, dash)}/>`;
-  return `<circle cx="${f(cx)}" cy="${f(cy)}" r="${f(r)}" ${attrs(cls, 1.5, dash)}/>` +
-    `<circle cx="${f(cx)}" cy="${f(cy)}" r="${f(r - 3.4)}" fill="none" stroke="currentColor" stroke-width="1.5"/>`;
-}
-
-const FAMILY_CLASS = { actor: 'f-actor', capability: 'f-cap', context: 'f-ctx', control: 'f-ctl', event: 'f-event',
-  boundary: 'f-bnd', environment: 'f-env', model: 'f-model' };
-
-// ---------- text measurement (approximate, Inter-like metrics) ----------
-const NARROW = new Set("iljt.,:;'|!`()[]{} I".split(''));
-const MID = new Set('frJ-"/\\*'.split(''));
-const WIDE = new Set('mwMW@%&'.split(''));
-
-/** Approximate rendered width of a string in px. */
-function textWidth(s, size = 13, bold = false) {
-  let w = 0;
-  for (const ch of String(s)) {
-    let e;
-    if (NARROW.has(ch)) e = 0.29;
-    else if (MID.has(ch)) e = 0.39;
-    else if (WIDE.has(ch)) e = 0.86;
-    else if (ch >= 'A' && ch <= 'Z') e = 0.66;
-    else if (ch >= '0' && ch <= '9') e = 0.58;
-    else if (ch.charCodeAt(0) > 0x2000) e = 0.9;
-    else e = 0.56;
-    w += e;
-  }
-  return w * size * (bold ? 1.05 : 1);
-}
-
-/** Wrap text into lines of at most `max` px. Breaks at spaces and after commas. */
-function wrapText(s, max, size = 13, bold = false) {
-  const words = String(s).split(/ +/);
-  const lines = [];
-  let cur = '';
-  for (const w of words) {
-    const t = cur ? cur + ' ' + w : w;
-    if (cur && textWidth(t, size, bold) > max) {
-      lines.push(cur);
-      cur = w;
-    } else cur = t;
-  }
-  if (cur) lines.push(cur);
-  return lines.length ? lines : [''];
-}
-
-function esc(s) {
-  return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-}
-
-/** A caller's intended order, on the line: a number in an open circle. The numbers of a recorded run are filled. */
-function orderMark(x, y, n) {
-  const t = String(n);
-  const w = Math.max(18, textWidth(t, 11, true) + 10);
-  return `<g class="amn-order" data-order="${esc(t)}"><rect x="${f(x - w / 2)}" y="${f(y - 9)}" width="${f(w)}" height="18" rx="9" class="paper" stroke="currentColor" stroke-width="1.5"/>` +
-    `<text x="${f(x)}" y="${f(y + 4)}" text-anchor="middle" class="card">${esc(t)}</text></g>`;
-}
-
-return { f: f, GLYPHS: GLYPHS, glyph: glyph, KIND_GLYPH: KIND_GLYPH, START_GLYPH: START_GLYPH, END_GLYPH: END_GLYPH, ENV_GLYPH: ENV_GLYPH, pts: pts, rrect: rrect, hexa: hexa, docPath: docPath, doc: doc, cyl: cyl, diamond: diamond, octa: octa, hookBox: hookBox, detMark: detMark, warnMark: warnMark, slab: slab, circleEvent: circleEvent, FAMILY_CLASS: FAMILY_CLASS, textWidth: textWidth, wrapText: wrapText, esc: esc, orderMark: orderMark };
-})();
-
 // ---- src/render/route.js
-const __m8 = (function () {
+const __m9 = (function () {
 // Orthogonal connector routing on a sparse grid (A* over grid lines placed
 // around obstacles). Used for connectors the layered layout cannot route
 // directly: back edges, runs-on lines to the model band, links into
@@ -1466,13 +1638,13 @@ return { DIRS: DIRS, DIR_INDEX: DIR_INDEX, simplify: simplify, pathHits: pathHit
 })();
 
 // ---- src/render/tidy.js
-const __m9 = (function () {
+const __m10 = (function () {
 // Line clarity: after every connector has a first route, find the ones that run
 // on top of, too close to, or across another connector, take them up one at a
 // time and route them again around the rest. A new route is kept only when it
 // scores better under the same measure, so the picture never gets worse.
 
-const DIRS = __m8.DIRS; const DIR_INDEX = __m8.DIR_INDEX; const Heap = __m8.Heap; const simplify = __m8.simplify;
+const DIRS = __m9.DIRS; const DIR_INDEX = __m9.DIR_INDEX; const Heap = __m9.Heap; const simplify = __m9.simplify;
 
 /** The space kept between two lines that do not belong together. */
 const LINE_GAP = 12;
@@ -1490,9 +1662,9 @@ const MAX_PASSES = 8;
 const MAX_STEPS = 1200000;
 const OPPOSITE = { r: 'l', l: 'r', u: 'd', d: 'u' };
 
-/** Two connectors of one fan-out or fan-in: these may share a trunk. */
+/** Two connectors of one fan-out or fan-in: these may share a trunk. In a collapsed box each row is an end of its own. */
 function sameFan(a, b) {
-  return a.kind === b.kind && (a.from === b.from || a.to === b.to);
+  return a.kind === b.kind && ((a.from === b.from && a.fromRow === b.fromRow) || (a.to === b.to && a.toRow === b.toRow));
 }
 
 /** The horizontal and vertical pieces of a polyline: {h, c, a, b}, at `c`, from `a` to `b`. */
@@ -1787,17 +1959,18 @@ return { LINE_GAP: LINE_GAP, sameFan: sameFan, segmentsOf: segmentsOf, tidy: tid
 })();
 
 // ---- src/render/layout.js
-const __m3 = (function () {
+const __m7 = (function () {
 // Automatic layout for AMN models: a compound layered layout (left to right
 // for control flow), satellites for context and capabilities, a model band,
 // and orthogonal connector routing. Pure and deterministic.
 
-const FAMILY = __m4.FAMILY; const CONTAINER_KINDS = __m4.CONTAINER_KINDS; const CONTEXT_KINDS = __m4.CONTEXT_KINDS; const CAPABILITY_KINDS = __m4.CAPABILITY_KINDS; const FLOW_CONNECTORS = __m4.FLOW_CONNECTORS; const coreKind = __m4.coreKind;
-const modelsOf = __m5.modelsOf; const gatewayPlaces = __m5.gatewayPlaces; const gateBy = __m5.gateBy; const capText = __m5.capText; const internetText = __m5.internetText; const ORDER_KINDS = __m5.ORDER_KINDS;
-const unguardedWrites = __m6.unguardedWrites;
-const textWidth = __m7.textWidth; const wrapText = __m7.wrapText;
-const astar = __m8.astar; const occupy = __m8.occupy; const simplify = __m8.simplify; const pathHits = __m8.pathHits;
-const tidy = __m9.tidy;
+const FAMILY = __m5.FAMILY; const CONTAINER_KINDS = __m5.CONTAINER_KINDS; const CONTEXT_KINDS = __m5.CONTEXT_KINDS; const CAPABILITY_KINDS = __m5.CAPABILITY_KINDS; const FLOW_CONNECTORS = __m5.FLOW_CONNECTORS; const coreKind = __m5.coreKind;
+const modelsOf = __m4.modelsOf; const gatewayPlaces = __m4.gatewayPlaces; const gateBy = __m4.gateBy; const capText = __m4.capText; const internetText = __m4.internetText; const ORDER_KINDS = __m4.ORDER_KINDS;
+const unguardedWrites = __m8.unguardedWrites;
+const textWidth = __m6.textWidth; const wrapText = __m6.wrapText;
+const astar = __m9.astar; const occupy = __m9.occupy; const simplify = __m9.simplify; const pathHits = __m9.pathHits;
+const tidy = __m10.tidy;
+const collapse = __m3.collapse; const placeRows = __m3.placeRows;
 
 // ---------------------------------------------------------------- mode
 
@@ -2076,6 +2249,14 @@ function metrics(el, kind, extra) {
     const ext = Math.max(0, (lw - size) / 2 + 2);
     m.fp.l = ext; m.fp.r = ext;
   }
+  if (extra.rows) {
+    // the name keeps the height of a plain box; the rows go under it, clear of a loop badge
+    m.head = m.h;
+    m.rows = extra.rows;
+    const list = placeRows(m.rows, m.head);
+    m.w = Math.max(m.w, list.w);
+    m.h = list.bottom + (extra.loop ? 6 : 0);
+  }
   // badges
   if (extra.badge) {
     m.badge = extra.badge;
@@ -2103,12 +2284,13 @@ const GAP_RANK_Y = 30;
 const SAT_GAP_Y = 36;
 const SAT_GAP_X = 30;
 const MIN_CHANNEL = 56;
+const rowLine = (e) => e.fromRow != null || e.toRow != null; // an end sits at a row of a collapsed agent
 const TRACK = 12;
 const PAD = { x: 26, top: 26, bottom: 26 };
 const MARGIN = 24;
 const GATEWAY_GAP = 36; // between a gateway and the models below it
 
-function buildGraph(model, vf) {
+function buildGraph(model, vf, collapsed) {
   const els = (Array.isArray(model.elements) ? model.elements : []).filter((e) => e && e.id != null);
   const cons = Array.isArray(model.connectors) ? model.connectors : [];
   const byId = new Map(els.map((e) => [e.id, e]));
@@ -2164,6 +2346,14 @@ function buildGraph(model, vf) {
     if (ms.length && FAMILY[kind.get(e.id)] !== 'model') badge.set(e.id, { text: modelShort(displayLabel(byId.get(ms[0]))) });
   }
 
+  // the collapsed view lists what an agent works with inside its box
+  const folded = collapsed ? collapse(els.filter((e) => shown.has(e.id) && !alias.has(e.id)),
+    vf.connectors.map((idx) => ({ idx, c: { ...cons[idx], from: draw(cons[idx].from), to: draw(cons[idx].to) } })),
+    { sub: (e) => subLabel(e, kind.get(e.id)), label: displayLabel, steps: vf.connectorSteps, elementSteps: vf.elementSteps, order: vf.type !== 'run' })
+    : { rows: new Map(), at: new Map(), inRow: new Set() };
+  /** Where lines to an element go: its own shape, or the row of each agent it is listed under. */
+  const spots = (id) => (folded.at.has(id) ? folded.at.get(id).map((p) => ({ id: p.agent, row: p.row })) : [{ id }]);
+
   const nodes = new Map();
   const containers = new Map();
   const errorsOf = new Map();
@@ -2171,7 +2361,7 @@ function buildGraph(model, vf) {
   const order = [...(virtualWindow ? [virtualWindow] : []), ...els].filter((e) => shown.has(e.id));
   for (const e of order) {
     const id = e.id;
-    if (alias.has(id)) continue;
+    if (alias.has(id) || folded.at.has(id)) continue;
     const k = kind.get(id);
     if (isCont(id)) {
       const lab = e.label == null && isOutside(e) && e.id === e.trust ? prettyWord(e.trust) : displayLabel(e);
@@ -2187,6 +2377,7 @@ function buildGraph(model, vf) {
       // an MCP server carries the mark for the tools drawn inside it
       untrusted: e.untrusted === true || (serverTools.get(id) || []).some((t) => t.untrusted === true),
       det: isDeterministic(e, k),
+      rows: folded.rows.get(id),
     });
     nodes.set(id, { id, el: e, kind: k, fam: FAMILY[k], parent: parent.get(id), m, order: nodes.size });
   }
@@ -2195,32 +2386,40 @@ function buildGraph(model, vf) {
   const risky = new Set(unguardedWrites(model).map((u) => u.connector));
   for (const idx of vf.connectors) {
     const c = cons[idx];
-    const a = draw(c.from), b = draw(c.to);
+    if (folded.inRow.has(idx)) continue;
+    for (const [i, [p, q]] of spots(draw(c.from)).flatMap((x) => spots(draw(c.to)).map((y) => [x, y])).entries()) {
+    const a = p.id, b = q.id;
     if (a === b || !(nodes.has(a) || containers.has(a)) || !(nodes.has(b) || containers.has(b))) continue;
     if (containers.has(a) || containers.has(b)) continue;
     let label = c.label != null ? String(c.label) : '';
     if (!label && alias.has(c.to)) label = displayLabel(byId.get(c.to));
     else if (!label && alias.has(c.from)) label = displayLabel(byId.get(c.from));
     const k = c.kind === 'delegate' && c.returns === false ? 'handoff' : c.kind;
-    edges.push({ idx, c, kind: k, from: a, to: b, label, context: c.kind === 'delegate' ? CONTEXT_WORD[c.context] || '' : '', card: c.count, risky: risky.has(idx),
+    edges.push({ idx, c, kind: k, from: a, to: b, fromRow: p.row, toRow: q.row, again: i > 0, label, context: c.kind === 'delegate' ? CONTEXT_WORD[c.context] || '' : '', card: c.count, risky: risky.has(idx),
       // a run numbers what happened, so the intended order is left off it
       order: vf.type !== 'run' && ORDER_KINDS.has(c.kind) && c.order != null ? [c.order] : [] });
+    }
   }
   // Drawn-only lines that the model implies: a hook to the agent it is attached
   // to, and a tool or MCP server to the system it reaches. They carry no connector index.
   let synth = 0;
-  const linked = (a, b) => edges.some((e) => (e.from === a && e.to === b) || (e.from === b && e.to === a));
-  for (const [id, n] of nodes) {
-    const e = n.el;
+  const linked = (a, b, ra, rb) => edges.some((e) => (e.from === a && e.to === b && e.fromRow === ra && e.toRow === rb)
+    || (e.from === b && e.to === a && e.fromRow === rb && e.toRow === ra));
+  for (const e of els) {
+    const id = e.id, ek = kind.get(id);
+    if (!nodes.has(id) && !(folded.at.get(id) || []).length) continue;
     let from = null, to = null, k = null;
-    if (n.kind === 'hook' && typeof e.attachedTo === 'string' && shown.has(e.attachedTo)) {
+    if (nodes.has(id) && ek === 'hook' && typeof e.attachedTo === 'string' && shown.has(e.attachedTo)) {
       from = draw(e.attachedTo); to = id; k = 'attach';
-    } else if ((n.kind === 'tool' || n.kind === 'mcp-server') && typeof e.system === 'string' && shown.has(e.system)) {
+    } else if ((ek === 'tool' || ek === 'mcp-server') && typeof e.system === 'string' && shown.has(e.system)) {
       from = id; to = draw(e.system); k = 'invoke';
     }
-    if (!k || from === to || !nodes.has(from) || !nodes.has(to) || linked(from, to)) continue;
-    synth += 1;
-    edges.push({ idx: -synth, c: { kind: k, from, to, synthetic: true }, kind: k, from, to, label: '', synthetic: true });
+    if (!k || from === to) continue;
+    for (const p of spots(from)) for (const q of spots(to)) {
+      if (!nodes.has(p.id) || !nodes.has(q.id) || linked(p.id, q.id, p.row, q.row)) continue;
+      synth += 1;
+      edges.push({ idx: -synth, c: { kind: k, from, to, synthetic: true }, kind: k, from: p.id, to: q.id, fromRow: p.row, toRow: q.row, label: '', synthetic: true });
+    }
   }
   // who uses each model, for placing models under their users
   const modelUsers = new Map();
@@ -2255,7 +2454,7 @@ function buildGraph(model, vf) {
   const sameLine = new Map();
   for (const e of edges) {
     if (e.synthetic) continue;
-    const key = `${e.from}|${e.to}|${e.kind}`;
+    const key = `${e.from}|${e.to}|${e.kind}|${e.fromRow}|${e.toRow}`;
     const first = sameLine.get(key);
     if (!first) { sameLine.set(key, e); continue; }
     if (e.label && !first.label.split(' · ').includes(e.label)) first.label = first.label ? `${first.label} · ${e.label}` : e.label;
@@ -2310,7 +2509,7 @@ const mean = (a) => a.reduce((s, x) => s + x, 0) / a.length;
  */
 function layout(model, opts = {}) {
   const vf = viewFilter(model, opts.view);
-  const G = buildGraph(model, vf);
+  const G = buildGraph(model, vf, opts.collapsed === true);
   const { nodes, containers, edges } = G;
   const contextView = vf.type === 'context';
 
@@ -2379,7 +2578,7 @@ function layout(model, opts = {}) {
     let cur = id;
     const so = shapeOff.get(id);
     const n = nodes.get(id);
-    x += so.x + n.m.w / 2; y += so.y + n.m.h / 2;
+    x += so.x + n.m.w / 2; y += so.y + (n.m.rows ? n.m.head : n.m.h) / 2;
     const seen = new Set();
     while (cur !== X && cur != null && !seen.has(cur)) {
       seen.add(cur);
@@ -2563,7 +2762,10 @@ function layout(model, opts = {}) {
       // a hub with many other lines needs room for some of them to pass between it and its satellites
       const passing = lev.filter((l) => (l.a === B || l.b === B) && !above.includes(l.a) && !above.includes(l.b) && !below.includes(l.a) && !below.includes(l.b)).length;
       const extra = containers.has(B) ? 0 : 12 * Math.max(0, Math.min(3, passing - 4));
-      const gapA = above.length ? (containers.has(B) ? 30 : SAT_GAP_Y + extra) : 0;
+      // between two boxes a label, and any order numbers, need clear space of their own
+      const across = lev.filter((l) => above.includes(l.a) || above.includes(l.b)).map((l) => l.e)
+        .map((e) => (e.label ? labelBox(e.label).h + (e.order && e.order.length ? 62 : 10) : 0));
+      const gapA = above.length ? (containers.has(B) ? Math.max(30, ...across) : SAT_GAP_Y + extra) : 0;
       // calls share a trunk under the agent, so a labelled one needs room for its label and arrowhead after the fork;
       // so does a lone one that also carries a run step number
       const labelled = lev.filter((l) => l.e.label && (below.includes(l.a) || below.includes(l.b))
@@ -2837,7 +3039,7 @@ function layout(model, opts = {}) {
       hops[r].push({ l, y1, y2, src: verts.get(l.u).block ? `${l.ch.be.e.from}@${Math.round(y1)}@${l.ch.be.e.kind}` : null,
         tgt: verts.get(l.v).block ? `${l.ch.be.e.to}@${Math.round(y2)}@${l.ch.be.e.kind}` : null, last: !verts.get(l.v).dummy });
     }
-    const gaps = [];
+    const gaps = [], bases = []; // bases: where the first track of each gap starts
     const trackOf = new Map(); // hop -> track index
     for (let r = 0; r + 1 < nR; r++) {
       const hs = hops[r];
@@ -2881,14 +3083,19 @@ function layout(model, opts = {}) {
       }
       const nT = tr.length ? Math.max(...tr) + 1 : 0;
       let need = MIN_CHANNEL;
-      const trackSpan = nT ? 22 + (nT - 1) * TRACK : 0;
+      // a fan-out count is written on the piece before the first turn
+      const base = hs.some((h) => h.src && h.l.ch.be.e.card === '*') ? 32 : 22;
+      bases.push(base);
+      const trackSpan = nT ? base + (nT - 1) * TRACK : 0;
       for (const h of hs) {
         const lab = h.last && (h.l.ch.be.e.label || h.l.ch.be.e.context) ? labelBox(h.l.ch.be.e.label, h.l.ch.be.e.context) : null;
         const orders = h.last && h.l.ch.be.e.order ? h.l.ch.be.e.order.length : 0;
         const extra = (h.last && h.l.ch.be.e.card != null ? 30 : 0) + (orders ? 30 + ORDER_STEP * orders : 0);
         if (Math.abs(h.y1 - h.y2) > 1) {
           const t = trackOf.get(h) || 0;
-          need = Math.max(need, 22 + t * TRACK + (lab ? lab.w + 30 : 30) + extra);
+          need = Math.max(need, base + t * TRACK + (lab ? lab.w + 30 : 30) + extra);
+          // lines to rows cannot leave by the top or bottom, so keep the label clear of every track
+          if (lab && hs.some((q) => rowLine(q.l.ch.be.e))) need = Math.max(need, trackSpan + lab.w + 40 + extra);
         } else if (lab) need = Math.max(need, trackSpan + lab.w + 40 + extra);
       }
       need = Math.max(need, trackSpan + 30);
@@ -2918,7 +3125,7 @@ function layout(model, opts = {}) {
         const r = verts.get(l.u).rank;
         const h = hops[r].find((q) => q.l === l);
         const t = trackOf.get(h) || 0;
-        pts.push({ r, y1: h.y1, y2: h.y2, tx: colX[r] + colW[r] + 22 + t * TRACK, dummyX: verts.get(l.v).dummy ? [colX[r + 1], colX[r + 1] + colW[r + 1]] : null });
+        pts.push({ r, y1: h.y1, y2: h.y2, tx: colX[r] + colW[r] + bases[r] + t * TRACK, dummyX: verts.get(l.v).dummy ? [colX[r + 1], colX[r + 1] + colW[r + 1]] : null });
       }
       levelEdges.push({ e: ch.be.e, L, back: false, hops: pts });
     }
@@ -3056,7 +3263,10 @@ function layout(model, opts = {}) {
     if (group) usedGroup.set(id + '|' + side + '|' + group, f);
   };
   const tips = (n) => ['dia', 'ev', 'error'].includes(n.m.shape);
-  const port = (n, side, frac = 0.5) => {
+  // On a box with rows, lines of the agent itself join beside its name, and a row's lines beside that row.
+  const headFrac = (n) => n.m.head / 2 / n.h;
+  const rowFrac = (n, i) => (n.m.rows[i].y + n.m.rows[i].h / 2) / n.h;
+  const port = (n, side, frac = n.m.rows && (side === 'l' || side === 'r') ? headFrac(n) : 0.5) => {
     const { x, y, w, h } = n;
     if (tips(n) || ((side === 'l' || side === 'r') && n.m.shape === 'cap')) frac = 0.5;
     if (side === 'l') return { x, y: y + h * frac };
@@ -3068,6 +3278,7 @@ function layout(model, opts = {}) {
   };
   const pickFrac = (id, side, n, group) => {
     if (tips(n)) return 0.5;
+    if (n.m.rows && (side === 'l' || side === 'r')) return headFrac(n);
     if (group && usedGroup.has(id + '|' + side + '|' + group)) return usedGroup.get(id + '|' + side + '|' + group);
     const u = (used.get(id) || { l: [], r: [], u: [], d: [] })[side];
     const cands = side === 'u' || side === 'd' ? [0.5, 0.72, 0.28, 0.6, 0.4, 0.84, 0.16] : [0.5, 0.3, 0.7];
@@ -3096,13 +3307,15 @@ function layout(model, opts = {}) {
   const containerRects = Object.values(outContainers);
 
   const routeAstar = (e, srcSides, tgtSides, group) => {
+    if (e.fromRow != null) srcSides = ['r', 'l'];
+    if (e.toRow != null) tgtSides = ['r', 'l'];
     const a = outNodes[e.from], b = outNodes[e.to];
     const allowed = new Set(crossed(e));
     const borders = containerRects.map((c) => ({ x: c.x, y: c.y, w: c.w, h: c.h, allowed: allowed.has(c.id) }));
     const obstacles = [...nodeRects, ...tabRects].map((r) => ({ ...r, x: r.x - 6, y: r.y - 6, w: r.w + 12, h: r.h + 12 }));
     let best = null;
     for (const [si, ss] of srcSides.entries()) for (const [ti, ts] of tgtSides.entries()) {
-      const fa = pickFrac(a.id, ss, a, 'src:' + group), fb = pickFrac(b.id, ts, b, 'tgt:' + e.to + e.kind);
+      const fa = e.fromRow != null ? rowFrac(a, e.fromRow) : pickFrac(a.id, ss, a, 'src:' + group), fb = e.toRow != null ? rowFrac(b, e.toRow) : pickFrac(b.id, ts, b, 'tgt:' + e.to + e.kind);
       const p1 = port(a, ss, fa), p2 = port(b, ts, fb);
       const inDir = { l: 'r', r: 'l', u: 'd', d: 'u' }[ts];
       const stub = (n, side, p) => {
@@ -3120,7 +3333,7 @@ function layout(model, opts = {}) {
     return best.points;
   };
 
-  const groupOf = (e) => (e.kind === 'runs-on' ? 'runs:' + e.to : e.from + '>' + e.kind);
+  const groupOf = (e) => (e.kind === 'runs-on' ? 'runs:' + e.to : e.from + (e.fromRow != null ? '#' + e.fromRow : '') + '>' + e.kind);
   const finish = (e, points, how) => {
     occupy(occ, points, groupOf(e));
     routed.set(e, { points, how });
@@ -3132,7 +3345,7 @@ function layout(model, opts = {}) {
     const byMain = new Map();
     for (const e of edges) {
       const info = satInfo.get(e);
-      if (!satEdges.has(e) || info.side !== 'below' || info.of < 2) continue;
+      if (!satEdges.has(e) || rowLine(e) || info.side !== 'below' || info.of < 2) continue;
       const M = outNodes[info.main], S = outNodes[info.sat];
       const dx = S.x + S.w / 2 - (M.x + M.w / 2);
       const key = `${e.kind}|${Math.abs(dx) < 10 ? 0 : Math.sign(dx)}`;
@@ -3149,7 +3362,7 @@ function layout(model, opts = {}) {
 
   // 1. satellite edges (straight or one elbow)
   for (const e of edges) {
-    if (!satEdges.has(e)) continue;
+    if (!satEdges.has(e) || rowLine(e)) continue;
     const info = satInfo.get(e);
     const M = outNodes[info.main], S = outNodes[info.sat];
     const frac = trunkPorts.has(e) ? trunkPorts.get(e) : (info.slot + 1) / (info.of + 1);
@@ -3172,7 +3385,7 @@ function layout(model, opts = {}) {
   const levelOf = new Map(levelEdges.map((l) => [l.e, l]));
   for (const e of edges) {
     const l = levelOf.get(e);
-    if (!l || l.back || routed.has(e)) continue;
+    if (!l || l.back || routed.has(e) || rowLine(e)) continue;
     if (G.errorHost.has(e.from) || G.errorHost.has(e.to)) continue;
     const a = outNodes[e.from], b = outNodes[e.to];
     // the level's origin in absolute coordinates
@@ -3277,8 +3490,9 @@ function layout(model, opts = {}) {
   {
     const flat = { act: [0, 0], cap: [22, 22], doc: [4, 4], cyl: [8, 8], slab: [20, 20], hook: [14, 4] };
     /** Every port a line may use on a shape, with sides in order of preference. */
-    const portsOf = (n, sides, towards, label, arrow) => {
+    const portsOf = (n, sides, towards, label, arrow, row) => {
       const out = [];
+      if (row != null) sides = ['r', 'l'];
       const f = n.fp;
       sides.forEach((side, rank) => {
         const across = side === 'l' || side === 'r';
@@ -3292,6 +3506,8 @@ function layout(model, opts = {}) {
           if (label) out.push({ ...at, own: true, stub: at.stub + (across ? label.w + 16 : label.h + 10) });
           out.push(at);
         };
+        if (row != null) { add(rowFrac(n, row)); return; }
+        if (n.m.rows && across) { for (const d of [0, -13, 13]) if (!d || side === 'l' || !n.m.badge || d > 0) add((n.m.head / 2 + d) / n.h); return; }
         if (tips(n) || !flat[n.m.shape] || (across && ['cap', 'slab', 'hook'].includes(n.m.shape))) { add(0.5); return; }
         const len = across ? n.h : n.w;
         let lo = across ? 12 : flat[n.m.shape][0] + 12, hi = len - (across ? 12 : flat[n.m.shape][1] + 12);
@@ -3319,7 +3535,7 @@ function layout(model, opts = {}) {
     for (const e of edges) {
       const r = routed.get(e);
       if (!r) continue;
-      const key = `${e.from}|${e.to}|${e.kind}`;
+      const key = `${e.from}|${e.to}|${e.kind}|${e.fromRow}|${e.toRow}`;
       if (lines.has(key)) { lines.get(key).all.push(e); continue; }
       const a = outNodes[e.from], b = outNodes[e.to];
       const allowed = new Set(crossed(e));
@@ -3343,7 +3559,7 @@ function layout(model, opts = {}) {
       if (marks) label = label ? { w: label.w + marks + 12, h: label.h } : { w: marks, h: 20 };
       const line = { e, all: [e], points: r.points, label,
         borders: containerRects.map((c) => ({ x: c.x, y: c.y, w: c.w, h: c.h, allowed: r.how === 'runs' || allowed.has(c.id) })),
-        starts: () => portsOf(a, ss, [centre(b), ...others(b)]), ends: () => portsOf(b, ts, [centre(a), ...others(a)], label, true) };
+        starts: () => portsOf(a, ss, [centre(b), ...others(b)], null, false, e.fromRow), ends: () => portsOf(b, ts, [centre(a), ...others(a)], label, true, e.toRow) };
       lines.set(key, line);
     }
     const obstacles = [...nodeRects, ...tabRects].map((r) => ({ x: r.x - 8, y: r.y - 8, w: r.w + 16, h: r.h + 16 }));
@@ -3380,7 +3596,7 @@ function layout(model, opts = {}) {
   const outEdges = [];
   for (const e of edges) {
     const r = routed.get(e);
-    const ns = vf.connectorSteps[e.idx] || [];
+    const ns = e.again ? [] : vf.connectorSteps[e.idx] || [];
     if (r && ns.length) {
       const sp = pointAlongPath(r.points, 0.32);
       e.stepPos = sp;
@@ -3484,12 +3700,12 @@ function layout(model, opts = {}) {
       }
     }
     outEdges.push({ connectorIndex: e.idx, kind: e.kind, from: e.from, to: e.to, points: pts, label: e.label || '', context: e.context || '',
-      labelPos, labelBox: lb, stepPos: e.stepPos || null, card: e.card, gates, steps: vf.connectorSteps[e.idx] || [],
+      labelPos, labelBox: lb, stepPos: e.stepPos || null, card: e.card, gates, steps: e.again ? [] : vf.connectorSteps[e.idx] || [], ...(rowLine(e) ? { fromRow: e.fromRow, toRow: e.toRow } : {}),
       order: e.order || [], orderPos: e.orderPos || null, connector: e.c });
   }
   outEdges.sort((p, q) => p.connectorIndex - q.connectorIndex);
 
-  return { width: Math.ceil(width), height: Math.ceil(height), view: vf, nodes: outNodes, containers: outContainers, edges: outEdges, band };
+  return { width: Math.ceil(width), height: Math.ceil(height), view: vf, nodes: outNodes, containers: outContainers, edges: outEdges, band, collapsed: opts.collapsed === true };
 }
 
 function pointAlongPath(pts, t) {
@@ -3518,7 +3734,7 @@ return { normView: normView, viewFilter: viewFilter, SIDE_WORD: SIDE_WORD, PROVI
 })();
 
 // ---- src/render/legend.js
-const __m11 = (function () {
+const __m12 = (function () {
 // Automatic legend (key) for a rendered AMN diagram.
 //
 // AMN is a new notation, so every rendered diagram carries a key that shows
@@ -3526,8 +3742,8 @@ const __m11 = (function () {
 // uses, and nothing else. The key is drawn under the diagram in the same
 // visual language, so it works in greyscale and in both themes.
 
-const f = __m7.f; const glyph = __m7.glyph; const rrect = __m7.rrect; const hexa = __m7.hexa; const doc = __m7.doc; const cyl = __m7.cyl; const diamond = __m7.diamond; const octa = __m7.octa; const slab = __m7.slab; const circleEvent = __m7.circleEvent; const esc = __m7.esc; const textWidth = __m7.textWidth; const hookBox = __m7.hookBox; const detMark = __m7.detMark; const warnMark = __m7.warnMark; const KIND_GLYPH = __m7.KIND_GLYPH; const START_GLYPH = __m7.START_GLYPH; const END_GLYPH = __m7.END_GLYPH; const ENV_GLYPH = __m7.ENV_GLYPH; const FAMILY_CLASS = __m7.FAMILY_CLASS; const orderMark = __m7.orderMark;
-const effectiveKind = __m5.effectiveKind; const familyOf = __m5.familyOf; const GATE_GLYPHS = __m5.GATE_GLYPHS; const TYPE_GLYPHS = __m5.TYPE_GLYPHS; const gateBy = __m5.gateBy;
+const f = __m6.f; const glyph = __m6.glyph; const rrect = __m6.rrect; const hexa = __m6.hexa; const doc = __m6.doc; const cyl = __m6.cyl; const diamond = __m6.diamond; const octa = __m6.octa; const slab = __m6.slab; const circleEvent = __m6.circleEvent; const esc = __m6.esc; const textWidth = __m6.textWidth; const hookBox = __m6.hookBox; const detMark = __m6.detMark; const warnMark = __m6.warnMark; const KIND_GLYPH = __m6.KIND_GLYPH; const START_GLYPH = __m6.START_GLYPH; const END_GLYPH = __m6.END_GLYPH; const ENV_GLYPH = __m6.ENV_GLYPH; const FAMILY_CLASS = __m6.FAMILY_CLASS; const orderMark = __m6.orderMark;
+const effectiveKind = __m4.effectiveKind; const familyOf = __m4.familyOf; const GATE_GLYPHS = __m4.GATE_GLYPHS; const TYPE_GLYPHS = __m4.TYPE_GLYPHS; const gateBy = __m4.gateBy;
 
 const KIND_NAME = {
   agent: 'Agent', human: 'Human', 'external-system': 'External system',
@@ -3559,14 +3775,24 @@ const CONNECTOR_NAME = {
 const CONNECTOR_ORDER = ['sequence', 'delegate', 'handoff', 'invoke', 'read', 'write', 'read-write', 'attach'];
 const FAMILY_ORDER = ['event', 'actor', 'capability', 'context', 'control', 'model'];
 
-const SAMPLE_W = 50, SAMPLE_H = 26, ITEM_H = 36, COL_GAP = 18, PAD = 16, TITLE_H = 30;
+const SAMPLE_W = 50;
+const SAMPLE_H = 26;
+const ITEM_H = 36;
+const COL_GAP = 18;
+const PAD = 16;
+const TITLE_H = 30;
 
 /** The distinct legend items a laid-out diagram needs, in a stable order. */
 function legendItems(L) {
   const items = new Map();
   const add = (key, item) => { if (!items.has(key)) items.set(key, item); };
   let hasDet = false, hasUntrusted = false, hasLimits = false, hasContext = false;
-  let hasBadge = false, hasLoop = false, hasLock = false, hasInferred = false, hasGates = false, hasCard = false, hasOrder = false;
+  let hasBadge = false, hasLoop = false, hasLock = false, hasInferred = false, hasGates = false, hasCard = false, hasOrder = false, hasStoreRow = false;
+  const addShape = (kind, fam, el) => {
+    const group = 1 + Math.max(FAMILY_ORDER.indexOf(fam), 0);
+    if ((kind === 'store' || kind === 'tool') && TYPE_GLYPHS[kind][el.type]) add(`${kind}:${el.type}`, { group, rank: 1, kind, el: { type: el.type }, family: fam, label: TYPE_NAME[kind][el.type] });
+    else add(kind, { group, rank: 0, kind, el: {}, family: fam, label: KIND_NAME[kind] || kind });
+  };
   for (const n of Object.values(L.nodes)) {
     const el = n.el;
     const kind = effectiveKind(el);
@@ -3578,6 +3804,15 @@ function legendItems(L) {
     if (n.m && n.m.untrusted) hasUntrusted = true;
     if (n.m && n.m.lock) hasLock = true;
     if (n.m && n.m.det) hasDet = true;
+    for (const r of (n.m && n.m.rows) || []) {
+      if (r.det) hasDet = true;
+      if (r.targets.length) hasStoreRow = true;
+      if (r.untrusted) hasUntrusted = true;
+      if (r.lock) hasLock = true;
+      if (r.inferred) hasInferred = true;
+      if (r.order.length) hasOrder = true;
+      addShape(r.kind, familyOf(r.el), r.el);
+    }
     if (kind === 'start') {
       const t = el.trigger || '';
       add(`start:${t}`, { group: 0, rank: 0, kind, el: { trigger: t }, label: t ? `Start: by ${TRIGGER_NAME[t] || t}` : 'Start' });
@@ -3589,13 +3824,7 @@ function legendItems(L) {
       add(`gate:${by}`, { group: 1 + FAMILY_ORDER.indexOf('control'), rank: 1, kind, el: { by }, family: fam, label: GATE_NAME[by] });
     } else if (kind === 'agent' && n.delegated) {
       add('agent:delegated', { group: 1 + FAMILY_ORDER.indexOf('actor'), rank: 1, kind, el: {}, delegated: true, family: fam, label: 'Agent run by a delegate' });
-    } else if ((kind === 'store' || kind === 'tool') && TYPE_GLYPHS[kind][el.type]) {
-      const rank = FAMILY_ORDER.indexOf(fam);
-      add(`${kind}:${el.type}`, { group: 1 + Math.max(rank, 0), rank: 1, kind, el: { type: el.type }, family: fam, label: TYPE_NAME[kind][el.type] });
-    } else {
-      const rank = FAMILY_ORDER.indexOf(fam);
-      add(kind, { group: 1 + Math.max(rank, 0), rank: 0, kind, el: {}, family: fam, label: KIND_NAME[kind] || kind });
-    }
+    } else addShape(kind, fam, el);
   }
   for (const c of Object.values(L.containers)) {
     if (c.virtual || c.kind !== 'environment') continue;
@@ -3617,6 +3846,7 @@ function legendItems(L) {
   for (const k of CONNECTOR_ORDER) if (used.has(k)) add(`conn:${k}`, { group: 9, rank: CONNECTOR_ORDER.indexOf(k), conn: k, label: CONNECTOR_NAME[k] });
   if (hasGates) add('mark:gate', { group: 10, rank: 0, mark: 'gate', label: 'Risky call with no gate' });
   if (hasOrder) add('mark:order', { group: 10, rank: -1, mark: 'order', label: 'Intended order; same number, same time' });
+  if (hasStoreRow) add('mark:row-store', { group: 10, rank: 0.7, mark: 'row-store', label: 'In a list: reads from, writes to' });
   if (hasCard) add('mark:card', { group: 10, rank: 1, mark: 'card', label: 'How many run' });
   if (hasContext) add('mark:context', { group: 10, rank: 1.5, mark: 'context', label: 'Context the caller passes on' });
   if (hasUntrusted) add('mark:untrusted', { group: 10, rank: 0.5, mark: 'untrusted', label: 'Untrusted text gets in here' });
@@ -3700,6 +3930,8 @@ function sampleMark(mark, x, y) {
         `<path d="M${f(cx)} ${f(y + 2)}V${f(y + SAMPLE_H - 2)}" stroke="currentColor" stroke-width="1.4" stroke-dasharray="4 2"/>` +
         `<rect x="${f(cx - 4)}" y="${f(cy - 7)}" width="8" height="14" rx="1.5" class="paper" stroke="currentColor" stroke-width="1.5"/>` +
         `<path d="M${f(cx)} ${f(cy - 7)}V${f(cy + 7)}" stroke="currentColor" stroke-width="1.5"/>`;
+    case 'row-store':
+      return `<text x="${f(cx)}" y="${f(cy + 5)}" text-anchor="middle" class="el">← →</text>`;
     case 'card':
       return `<text x="${f(cx)}" y="${f(cy + 4)}" text-anchor="middle" class="card">×n</text>`;
     case 'badge':
@@ -3775,17 +4007,18 @@ function drawLegend(L, width, top, prefix) {
   return { svg: s, height, width };
 }
 
-return { SAMPLE_W: SAMPLE_W, legendItems: legendItems, MAX_KEY_ROWS: MAX_KEY_ROWS, legendWidth: legendWidth, keyColumnWidth: keyColumnWidth, drawLegend: drawLegend };
+return { SAMPLE_W: SAMPLE_W, SAMPLE_H: SAMPLE_H, ITEM_H: ITEM_H, COL_GAP: COL_GAP, PAD: PAD, TITLE_H: TITLE_H, legendItems: legendItems, MAX_KEY_ROWS: MAX_KEY_ROWS, legendWidth: legendWidth, keyColumnWidth: keyColumnWidth, drawLegend: drawLegend };
 })();
 
 // ---- src/render/svg.js
-const __m10 = (function () {
+const __m11 = (function () {
 // Draw a laid-out AMN model as a standalone SVG string.
 
-const AMN_NAME = __m5.AMN_NAME; const GATE_GLYPHS = __m5.GATE_GLYPHS; const SITE_URL = __m5.SITE_URL; const TYPE_GLYPHS = __m5.TYPE_GLYPHS; const gateBy = __m5.gateBy;
-const f = __m7.f; const glyph = __m7.glyph; const rrect = __m7.rrect; const hexa = __m7.hexa; const doc = __m7.doc; const cyl = __m7.cyl; const diamond = __m7.diamond; const octa = __m7.octa; const slab = __m7.slab; const circleEvent = __m7.circleEvent; const esc = __m7.esc; const textWidth = __m7.textWidth; const hookBox = __m7.hookBox; const detMark = __m7.detMark; const warnMark = __m7.warnMark; const KIND_GLYPH = __m7.KIND_GLYPH; const START_GLYPH = __m7.START_GLYPH; const END_GLYPH = __m7.END_GLYPH; const ENV_GLYPH = __m7.ENV_GLYPH; const FAMILY_CLASS = __m7.FAMILY_CLASS; const orderMark = __m7.orderMark;
-const ORDER_STEP = __m3.ORDER_STEP;
-const drawLegend = __m11.drawLegend; const legendWidth = __m11.legendWidth;
+const AMN_NAME = __m4.AMN_NAME; const GATE_GLYPHS = __m4.GATE_GLYPHS; const SITE_URL = __m4.SITE_URL; const TYPE_GLYPHS = __m4.TYPE_GLYPHS; const gateBy = __m4.gateBy;
+const f = __m6.f; const glyph = __m6.glyph; const rrect = __m6.rrect; const hexa = __m6.hexa; const doc = __m6.doc; const cyl = __m6.cyl; const diamond = __m6.diamond; const octa = __m6.octa; const slab = __m6.slab; const circleEvent = __m6.circleEvent; const esc = __m6.esc; const textWidth = __m6.textWidth; const hookBox = __m6.hookBox; const detMark = __m6.detMark; const warnMark = __m6.warnMark; const KIND_GLYPH = __m6.KIND_GLYPH; const START_GLYPH = __m6.START_GLYPH; const END_GLYPH = __m6.END_GLYPH; const ENV_GLYPH = __m6.ENV_GLYPH; const FAMILY_CLASS = __m6.FAMILY_CLASS; const orderMark = __m6.orderMark;
+const ORDER_STEP = __m7.ORDER_STEP;
+const ROW_ICON = __m3.ROW_ICON; const ROW_MARK = __m3.ROW_MARK; const ROW_SIDE = __m3.ROW_SIDE; const ROW_TEXT_X = __m3.ROW_TEXT_X; const rowLineY = __m3.rowLineY;
+const drawLegend = __m12.drawLegend; const legendWidth = __m12.legendWidth;
 
 /** Glyph for a store or tool, picked by its `type` when it has one. */
 function typedGlyph(kind, el, fallback) {
@@ -3821,6 +4054,9 @@ function css(P, theme = 'light', tint = true) {
   s += `${S} .sh.ext{fill:${t.ext}}`;
   return s;
 }
+
+/** Extra rules for the rows of the collapsed view. */
+const rowCss = (P) => `#${P} .rl{font-size:12px}#${P} .rs{font-size:11px;opacity:.72}#${P} rect.hit{stroke:none;pointer-events:all}#${P} .dim .dim{opacity:1}`;
 
 // connector styles: stroke width, dash, end marker, start marker
 const STY = {
@@ -3952,9 +4188,36 @@ function eventGlyph(n) {
   return END_GLYPH[el.outcome] || 'none';
 }
 
+/** The small symbol at the start of a row: the shape and glyph the element has when it is drawn on its own. */
+function rowSymbol(r, x, y) {
+  const { w, h } = ROW_ICON, cx = x + w / 2, cy = y + h / 2, g = typedGlyph(r.kind, r.el, 'none');
+  if (r.kind === 'tool') return hexa(x, y, w, h, 'f-cap', 1.3) + glyph(g, cx, cy, 10, 1.3);
+  if (r.kind === 'hook') return hookBox(x, y, w, h, 'f-ctl', 1.3) + glyph(g, cx + 1, cy, 10, 1.3);
+  if (r.kind === 'store') return cyl(x + 2, y, w - 4, h, 'f-ctx', 1.3) + glyph(g, cx, cy + 2, 9, 1.3);
+  return doc(x + 1, y, w - 2, h, 'f-ctx', 1.3) + glyph(g, cx, cy - 1, 10, 1.3);
+}
+
+/** One line of a collapsed agent's list. It keeps the id of the element it stands for. */
+function drawRow(n, r) {
+  const { x, w } = n, y = n.y + r.y, mid = n.y + rowLineY(r, 0) - 4;
+  let s = `<rect class="hit" x="${f(x + 4)}" y="${f(y)}" width="${f(w - 8)}" height="${f(r.h)}" stroke="none"/>` + rowSymbol(r, x + ROW_ICON.x, mid - ROW_ICON.h / 2);
+  if (r.det) s += detMark(x + ROW_ICON.x + 1, mid - ROW_ICON.h / 2 + 1, 7);
+  r.lines.forEach((l, i) => { s += `<text x="${f(x + ROW_TEXT_X)}" y="${f(n.y + rowLineY(r, i))}" class="rl">${esc(l)}</text>`; });
+  r.under.forEach((l, i) => { s += `<text x="${f(x + ROW_TEXT_X)}" y="${f(n.y + rowLineY(r, r.lines.length + i))}" class="rl rs">${esc(l)}</text>`; });
+  if (r.beside) s += `<text x="${f(x + w - ROW_SIDE)}" y="${f(mid + 4)}" text-anchor="end" class="rl rs">${esc(r.beside)}</text>`;
+  let mx = x + r.markX + ROW_MARK / 2;
+  const my = n.y + rowLineY(r, r.lines.length - 1) - 4;
+  const mark = (t) => { s += t; mx += ROW_MARK; };
+  if (r.untrusted) mark(warnMark(mx, my, 14));
+  if (r.lock) mark(glyph('lock', mx, my, 11, 1.4));
+  for (const k of r.order) mark(orderMark(mx, my, k));
+  for (const k of r.steps) mark(stepBadge(mx, my, k));
+  return `<g class="amn-el amn-row${r.inferred ? ' inferred' : ''}"${attrList({ 'data-id': r.id, 'data-kind': r.el.kind, 'data-holds': r.targets.length ? r.targets.join(' ') : null })}>${s}</g>`;
+}
+
 function drawNode(n) {
   const { x, y, w, h, kind, m } = n;
-  const cx = x + w / 2, cy = y + h / 2;
+  const cx = x + w / 2, cy = y + (m.rows ? m.head : h) / 2;
   const inferred = !!n.el.inferred;
   const dash = inferred ? '4 3' : null;
   const fc = FAMILY_CLASS[n.family] || 'f-actor';
@@ -4014,6 +4277,7 @@ function drawNode(n) {
     for (const l of m.lines) { s += `<text x="${f(cx)}" y="${f(ly)}" text-anchor="middle" class="nl b">${esc(l)}</text>`; ly += 15; }
     for (const l of m.sub) { s += `<text x="${f(cx)}" y="${f(ly)}" text-anchor="middle" class="nl s">${esc(l)}</text>`; ly += 15; }
   }
+  if (m.rows) s += `<path d="M${f(x)} ${f(y + m.head)}H${f(x + w)}" stroke="currentColor" stroke-width="1" opacity=".35"/>` + m.rows.map((r) => drawRow(n, r)).join('');
   if (m.badge) {
     if (m.inside) s += badge(x + w - m.badgeW + 6, y - 9, m.badge);
     else s += badge(x + w - 8, y - 6, m.badge);
@@ -4101,10 +4365,10 @@ function toSVG(L, model, opts = {}) {
   const legend = opts.legend === false ? { svg: '', height: 0 } : drawLegend(L, W, L.height, P);
   const H = L.height + legend.height + (credit ? CREDIT_H : 0);
   const out = [];
-  out.push(`<svg xmlns="http://www.w3.org/2000/svg" id="${P}" class="amn amn-${theme}${tint ? ' amn-tint' : ''}" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${esc(aria)}" data-view="${esc(L.view.type)}">`);
+  out.push(`<svg xmlns="http://www.w3.org/2000/svg" id="${P}" class="amn amn-${theme}${tint ? ' amn-tint' : ''}" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${esc(aria)}" data-view="${esc(L.view.type)}"${L.collapsed ? ' data-collapsed="true"' : ''}>`);
   out.push(`<title>${esc(title)}</title>`);
   if (meta.description) out.push(`<desc>${esc(meta.description)}</desc>`);
-  out.push(`<style>${css(P, theme, tint)}</style>`);
+  out.push(`<style>${css(P, theme, tint)}${L.collapsed ? rowCss(P) : ''}</style>`);
   out.push(defs(P));
   out.push(`<rect class="bg" x="0" y="0" width="${W}" height="${H}"/>`);
   if (L.band) {
@@ -4154,13 +4418,15 @@ return { typedGlyph: typedGlyph, THEMES: THEMES, css: css, pathD: pathD, pointAl
 // ---- src/render/index.js
 const __m2 = (function () {
 // AMN renderer: automatic layout and SVG output.
-const layout = __m3.layout; const viewFilter = __m3.viewFilter;
-const toSVG = __m10.toSVG;
+const bigReason = __m3.bigReason;
+const layout = __m7.layout; const viewFilter = __m7.viewFilter;
+const toSVG = __m11.toSVG;
 
 /**
  * Render a model to a standalone SVG string.
  * @param {object} model AMN JSON model
- * @param {{view?: string|object, theme?: 'light'|'dark', tint?: boolean, idPrefix?: string, legend?: boolean, credit?: boolean}} [opts]
+ * @param {{view?: string|object, theme?: 'light'|'dark', tint?: boolean, idPrefix?: string, legend?: boolean, credit?: boolean, collapsed?: boolean}} [opts]
+ *   collapsed: list each agent's tools, skills, prompts, hooks and own stores inside its box (default false: the exploded view)
  *   legend: draw the key of symbols used (default true)
  *   credit: draw the "Made with AMN" link under the diagram (default true)
  */
@@ -4171,11 +4437,11 @@ function render(model, opts = {}) {
 
 
 
-return { layout: layout, viewFilter: viewFilter, render: render };
+return { bigReason: bigReason, layout: layout, viewFilter: viewFilter, render: render };
 })();
 
 // ---- src/parse.js
-const __m12 = (function () {
+const __m13 = (function () {
 // @ts-check
 /**
  * AMN text syntax → JSON model, following docs/model.md section 5.
@@ -4183,7 +4449,7 @@ const __m12 = (function () {
  * @module parse
  */
 
-const AMN_VERSION = __m5.AMN_VERSION; const ARROWS = __m5.ARROWS; const CLAUSE_KEYWORDS = __m5.CLAUSE_KEYWORDS; const REF_CLAUSES = __m5.REF_CLAUSES; const SIMPLE_KEYWORDS = __m5.SIMPLE_KEYWORDS; const KEYWORD_TO_KIND = __m5.KEYWORD_TO_KIND; const ELEMENT_KINDS = __m5.ELEMENT_KINDS; const START_TRIGGERS = __m5.START_TRIGGERS; const TRIGGER_ALIASES = __m5.TRIGGER_ALIASES; const END_OUTCOMES = __m5.END_OUTCOMES; const OUTCOME_ALIASES = __m5.OUTCOME_ALIASES; const ENV_KINDS = __m5.ENV_KINDS; const ENV_ALIASES = __m5.ENV_ALIASES; const TRUST_LEVELS = __m5.TRUST_LEVELS; const SIDES = __m5.SIDES; const CONTEXT_KINDS = __m5.CONTEXT_KINDS; const CONTEXT_MODES = __m5.CONTEXT_MODES; const ORDER_KINDS = __m5.ORDER_KINDS; const coreKind = __m5.coreKind; const effectiveKind = __m5.effectiveKind;
+const AMN_VERSION = __m4.AMN_VERSION; const ARROWS = __m4.ARROWS; const CLAUSE_KEYWORDS = __m4.CLAUSE_KEYWORDS; const REF_CLAUSES = __m4.REF_CLAUSES; const SIMPLE_KEYWORDS = __m4.SIMPLE_KEYWORDS; const KEYWORD_TO_KIND = __m4.KEYWORD_TO_KIND; const ELEMENT_KINDS = __m4.ELEMENT_KINDS; const START_TRIGGERS = __m4.START_TRIGGERS; const TRIGGER_ALIASES = __m4.TRIGGER_ALIASES; const END_OUTCOMES = __m4.END_OUTCOMES; const OUTCOME_ALIASES = __m4.OUTCOME_ALIASES; const ENV_KINDS = __m4.ENV_KINDS; const ENV_ALIASES = __m4.ENV_ALIASES; const TRUST_LEVELS = __m4.TRUST_LEVELS; const SIDES = __m4.SIDES; const CONTEXT_KINDS = __m4.CONTEXT_KINDS; const CONTEXT_MODES = __m4.CONTEXT_MODES; const ORDER_KINDS = __m4.ORDER_KINDS; const coreKind = __m4.coreKind; const effectiveKind = __m4.effectiveKind;
 
 /** A syntax error in AMN text, with a 1-based line and column. */
 class AmnSyntaxError extends SyntaxError {
@@ -5068,7 +5334,7 @@ return { AmnSyntaxError: AmnSyntaxError, tokenize: tokenize, parse: parse };
 })();
 
 // ---- src/print.js
-const __m13 = (function () {
+const __m14 = (function () {
 // @ts-check
 /**
  * JSON model → canonical AMN text (docs/model.md, "Printing JSON back to text").
@@ -5089,7 +5355,7 @@ const __m13 = (function () {
  * @module print
  */
 
-const KIND_TO_KEYWORD = __m5.KIND_TO_KEYWORD; const KIND_TO_ARROW = __m5.KIND_TO_ARROW; const ENV_KINDS = __m5.ENV_KINDS; const TRUST_LEVELS = __m5.TRUST_LEVELS; const SIDES = __m5.SIDES; const CONTEXT_KINDS = __m5.CONTEXT_KINDS; const CONTEXT_MODES = __m5.CONTEXT_MODES; const ORDER_KINDS = __m5.ORDER_KINDS; const START_TRIGGERS = __m5.START_TRIGGERS; const END_OUTCOMES = __m5.END_OUTCOMES; const ELEMENT_KINDS = __m5.ELEMENT_KINDS; const effectiveKind = __m5.effectiveKind; const CLAUSE_KEYWORDS = __m5.CLAUSE_KEYWORDS;
+const KIND_TO_KEYWORD = __m4.KIND_TO_KEYWORD; const KIND_TO_ARROW = __m4.KIND_TO_ARROW; const ENV_KINDS = __m4.ENV_KINDS; const TRUST_LEVELS = __m4.TRUST_LEVELS; const SIDES = __m4.SIDES; const CONTEXT_KINDS = __m4.CONTEXT_KINDS; const CONTEXT_MODES = __m4.CONTEXT_MODES; const ORDER_KINDS = __m4.ORDER_KINDS; const START_TRIGGERS = __m4.START_TRIGGERS; const END_OUTCOMES = __m4.END_OUTCOMES; const ELEMENT_KINDS = __m4.ELEMENT_KINDS; const effectiveKind = __m4.effectiveKind; const CLAUSE_KEYWORDS = __m4.CLAUSE_KEYWORDS;
 
 const IDENT = /^[A-Za-z][A-Za-z0-9_-]*$/;
 const ELEMENT_ID = /^[A-Za-z][A-Za-z0-9_-]*(\.[A-Za-z][A-Za-z0-9_-]*)?$/;
@@ -5631,7 +5897,7 @@ return { quote: quote, print: print };
 })();
 
 // ---- src/drawio.js
-const __m14 = (function () {
+const __m15 = (function () {
 // draw.io (diagrams.net) export: a .drawio file with native, editable shapes.
 //
 // Positions and routes come from the same layout() the SVG renderer uses, so
@@ -5640,11 +5906,12 @@ const __m14 = (function () {
 // Every shape and connector carries its AMN kind in an `amn` property, with the
 // names the draw.io library uses (libraries/drawio). See docs/drawio.md.
 
-const GATE_GLYPHS = __m5.GATE_GLYPHS; const gateBy = __m5.gateBy; const SITE_URL = __m5.SITE_URL; const TYPE_GLYPHS = __m5.TYPE_GLYPHS;
-const ENV_GLYPH = __m7.ENV_GLYPH; const GLYPHS = __m7.GLYPHS; const KIND_GLYPH = __m7.KIND_GLYPH; const FAMILY_CLASS = __m7.FAMILY_CLASS; const textWidth = __m7.textWidth; const esc = __m7.esc; const f = __m7.f; const docPath = __m7.docPath;
-const layout = __m3.layout; const ORDER_STEP = __m3.ORDER_STEP;
-const legendItems = __m11.legendItems; const legendWidth = __m11.legendWidth; const keyColumnWidth = __m11.keyColumnWidth; const MAX_KEY_ROWS = __m11.MAX_KEY_ROWS; const SAMPLE_W = __m11.SAMPLE_W; const SAMPLE_H = __m11.SAMPLE_H; const ITEM_H = __m11.ITEM_H; const PAD = __m11.PAD; const TITLE_H = __m11.TITLE_H;
-const THEMES = __m10.THEMES; const typedGlyph = __m10.typedGlyph; const eventGlyph = __m10.eventGlyph; const depth = __m10.depth; const pointAlong = __m10.pointAlong; const CREDIT_TEXT = __m10.CREDIT_TEXT; const CREDIT_H = __m10.CREDIT_H; const creditWidth = __m10.creditWidth;
+const GATE_GLYPHS = __m4.GATE_GLYPHS; const familyOf = __m4.familyOf; const gateBy = __m4.gateBy; const SITE_URL = __m4.SITE_URL; const TYPE_GLYPHS = __m4.TYPE_GLYPHS;
+const ENV_GLYPH = __m6.ENV_GLYPH; const GLYPHS = __m6.GLYPHS; const KIND_GLYPH = __m6.KIND_GLYPH; const FAMILY_CLASS = __m6.FAMILY_CLASS; const textWidth = __m6.textWidth; const esc = __m6.esc; const f = __m6.f; const docPath = __m6.docPath;
+const layout = __m7.layout; const ORDER_STEP = __m7.ORDER_STEP;
+const legendItems = __m12.legendItems; const legendWidth = __m12.legendWidth; const keyColumnWidth = __m12.keyColumnWidth; const MAX_KEY_ROWS = __m12.MAX_KEY_ROWS; const SAMPLE_W = __m12.SAMPLE_W; const SAMPLE_H = __m12.SAMPLE_H; const ITEM_H = __m12.ITEM_H; const PAD = __m12.PAD; const TITLE_H = __m12.TITLE_H;
+const ROW_ICON = __m3.ROW_ICON; const ROW_MARK = __m3.ROW_MARK; const ROW_SIDE = __m3.ROW_SIDE; const ROW_TEXT_X = __m3.ROW_TEXT_X; const rowLineY = __m3.rowLineY;
+const THEMES = __m11.THEMES; const typedGlyph = __m11.typedGlyph; const eventGlyph = __m11.eventGlyph; const depth = __m11.depth; const pointAlong = __m11.pointAlong; const CREDIT_TEXT = __m11.CREDIT_TEXT; const CREDIT_H = __m11.CREDIT_H; const creditWidth = __m11.creditWidth;
 
 const T = THEMES.light;
 const INK = T.ink;
@@ -5900,6 +6167,27 @@ function nodeOutline(n, dash) {
   return { ...o, x: n.x + (n.w - w) / 2 + o.x, y: n.y + (n.h - h) / 2 + o.y };
 }
 
+/** A line of a collapsed agent's list: the small symbol, its name (editable) and what the notes say. */
+function drawRow(C, n, r, id, x, y, tinted) {
+  const at = (i) => y + rowLineY(r, i) - 4, mid = at(0);
+  const { w, h } = ROW_ICON, g = typedGlyph(r.kind, r.el, 'none'), family = familyOf(r.el);
+  const o = outline(SHAPE[r.kind] || 'cap', r.kind, w, h, 1.3);
+  const fade = r.inferred ? 'opacity=55;textOpacity=55;' : '';
+  C.part(`${o.style}strokeColor=${INK};fillColor=${tint(family, r.kind, tinted)};${fade}`, x + ROW_ICON.x + o.x, mid - h / 2 + o.y, o.w, o.h, id);
+  C.glyph(g, x + ROW_ICON.x + w / 2, mid + (r.kind === 'store' ? 2 : 0), 10, 1.3, id);
+  if (r.det) C.det(x + ROW_ICON.x + 1, mid - h / 2 + 1, id, 7);
+  C.text(r.lines.map(esc).join('<br>'), x + ROW_TEXT_X, mid - 8, r.textW + 8, 15 * r.lines.length, id, `fontSize=12;${fade}`);
+  if (r.under.length) C.text(r.under.map(esc).join('<br>'), x + ROW_TEXT_X, at(r.lines.length) - 8, n.w - ROW_TEXT_X, 15 * r.under.length, id, 'fontSize=11;fontColor=#555555;');
+  if (r.beside) C.text(esc(r.beside), x + n.w - ROW_SIDE - 200, mid - 8, 200, 16, id, 'align=right;fontSize=11;fontColor=#555555;');
+  let mx = x + r.markX + ROW_MARK / 2;
+  const my = at(r.lines.length - 1);
+  const pill = (style, k, size) => { const pw = pillWidth(k, size); C.part(style, mx - pw / 2, my - 9, pw, 18, id, esc(k)); mx += ROW_MARK; };
+  if (r.untrusted) { C.warn(mx, my, id, 14); mx += ROW_MARK; }
+  if (r.lock) { C.glyph('lock', mx, my, 11, 1.4, id); mx += ROW_MARK; }
+  for (const k of r.order) pill(ORDER, k, 11);
+  for (const k of r.steps) pill(STEP, k, 10);
+}
+
 function drawNode(C, n, id, parent, ox, oy, tinted) {
   const { m, kind, el } = n;
   const dash = n.delegated && m.shape === 'act' ? '5 3' : el.inferred ? '4 3' : null;
@@ -5908,8 +6196,9 @@ function drawNode(C, n, id, parent, ox, oy, tinted) {
   let style = o.style + FONT + `fontSize=13;fontColor=${INK};strokeColor=${INK};fillColor=${tint(n.family, kind, tinted)};recursiveResize=0;`;
   if (el.inferred) style += 'opacity=55;textOpacity=55;';
   if (m.inside) {
-    style += `whiteSpace=nowrap;align=left;verticalAlign=middle;spacing=0;spacingLeft=${f(m.tx)};`;
+    style += `whiteSpace=nowrap;align=left;verticalAlign=${m.rows ? 'top' : 'middle'};spacing=0;spacingLeft=${f(m.tx)};`;
     if (m.shape === 'cyl') style += 'spacingTop=9;';
+    if (m.rows) style += `spacingTop=${f((m.head - 16 * m.lines.length - 14 * m.sub.length) / 2 - 5)};`;
     if (n.y > by) style += `spacingTop=${f(n.y - by)};`; // the MCP server's second hexagon
   } else {
     style += 'whiteSpace=nowrap;verticalLabelPosition=bottom;labelPosition=center;align=center;verticalAlign=top;spacingTop=2;';
@@ -5918,7 +6207,7 @@ function drawNode(C, n, id, parent, ox, oy, tinted) {
     props: { amn: libraryName(kind, el, n.delegated), amnId: n.id, tooltip: esc(el.description || '') } });
 
   // everything below sits on the shape: positions from svg.js, made relative to it
-  const x = n.x - bx, y = n.y - by, cx = x + n.w / 2, cy = y + n.h / 2;
+  const x = n.x - bx, y = n.y - by, cx = x + n.w / 2, cy = y + (m.rows ? m.head : n.h) / 2;
   const { w, h } = n;
   switch (m.shape) {
     case 'act': C.glyph(KIND_GLYPH[kind] || 'spark', x + 24, cy, 18, 1.75, id); break;
@@ -5930,6 +6219,10 @@ function drawNode(C, n, id, parent, ox, oy, tinted) {
     case 'oct': C.glyph(GATE_GLYPHS[gateBy(el)], cx, cy, 18, 1.75, id); break;
     case 'ev': C.glyph(eventGlyph(n), cx, cy, kind === 'end' ? 15 : 16, 1.75, id); break;
     default:
+  }
+  if (m.rows) {
+    C.part(`line;strokeColor=${INK};strokeWidth=1;opacity=35;`, x, y + m.head - 5, w, 10, id);
+    for (const r of m.rows) drawRow(C, n, r, id, x, y, tinted);
   }
   if (m.badge) {
     const [px, py] = m.inside ? [x + w - m.badgeW + 6, y - 9] : [x + w - 8, y - 6];
@@ -6054,7 +6347,8 @@ const riskyMark = (v) => stencil(v ? 8 : 14, v ? 14 : 8, (v ? '<roundrect x="0" 
   '<fillstroke/>' + stencilPath(v ? 'M4 0V14' : 'M0 4H14') + '<stroke/>') + `fillColor=${PAPER};strokeColor=${INK};strokeWidth=1.5;`;
 const STEP = `${PILL}fillColor=${INK};fontColor=${PAPER};fontSize=10;fontStyle=1;`;
 const pillWidth = (n, size) => Math.max(18, textWidth(String(n), size, true) + 10);
-const orderMark = (C, at, n, id) => C.onEdge(`${PILL}strokeWidth=1.5;fillColor=${PAPER};fontSize=11;fontStyle=1;`, at, pillWidth(n, 11), 18, id, esc(n));
+const ORDER = `${PILL}strokeWidth=1.5;fillColor=${PAPER};fontSize=11;fontStyle=1;`;
+const orderMark = (C, at, n, id) => C.onEdge(ORDER, at, pillWidth(n, 11), 18, id, esc(n));
 
 // ---------------------------------------------------------------- key
 
@@ -6089,6 +6383,7 @@ function sample(C, it, x, y, key, tinted) {
       case 'gate': C.onEdge(riskyMark(true), [0.5, 0, 0], 8, 14, plain()); break;
       case 'order': orderMark(C, [0.5, 0, 0], 1, plain()); break;
       case 'context': C.onEdge(`text;${FONT}align=center;verticalAlign=middle;fontSize=11.5;fontStyle=2;fontColor=${INK};fillColor=${PAPER};spacing=0;`, [0.5, 0, 0], 30, 16, plain(), 'brief'); break;
+      case 'row-store': C.text('← →', cx - 16, y, 32, SAMPLE_H, key, 'align=center;fontSize=12;'); break;
       case 'card': C.text('<b>×n</b>', cx - 10, y, 20, SAMPLE_H, key, 'align=center;fontSize=11.5;'); break;
       case 'badge': pill(42, 'Model', T.badge); break;
       case 'limits': pill(46, 'max', PAPER, 'align=left;spacingLeft=20;'); C.glyph('loop', cx - 12, cy, 11, 1.5, key); break;
@@ -6126,7 +6421,7 @@ function sample(C, it, x, y, key, tinted) {
  * shapes, one page. Lucidchart can import the same file.
  *
  * @param {object} model AMN JSON model
- * @param {{view?: string|object, tint?: boolean, legend?: boolean, credit?: boolean, icons?: 'shape'|'image'}} [opts]
+ * @param {{view?: string|object, tint?: boolean, legend?: boolean, credit?: boolean, collapsed?: boolean, icons?: 'shape'|'image'}} [opts]
  *   icons: 'shape' draws the glyphs as draw.io shapes (default), 'image' embeds
  *   them as small SVG pictures, for apps that skip draw.io's inline shapes
  * @returns {string}
@@ -6208,11 +6503,11 @@ const __m1 = (function () {
 // DOM, own styles, no network requests except an explicit `src` URL).
 
 const render = __m2.render; const viewFilter = __m2.viewFilter;
-const parse = __m12.parse;
-const print = __m13.print;
-const toDrawio = __m14.toDrawio;
-const coreKind = __m4.coreKind; const FAMILY = __m4.FAMILY;
-const displayLabel = __m3.displayLabel;
+const parse = __m13.parse;
+const print = __m14.print;
+const toDrawio = __m15.toDrawio;
+const coreKind = __m5.coreKind; const FAMILY = __m5.FAMILY;
+const displayLabel = __m7.displayLabel;
 
 // ---------------------------------------------------------------- pure helpers (exported for tests)
 
@@ -6358,7 +6653,7 @@ const Base = typeof HTMLElement !== 'undefined' ? HTMLElement : class {};
 let counter = 0;
 
 class AmnViewer extends Base {
-  static get observedAttributes() { return ['src', 'view', 'theme']; }
+  static get observedAttributes() { return ['src', 'view', 'theme', 'collapsed']; }
 
   constructor() {
     super();
@@ -6396,6 +6691,7 @@ class AmnViewer extends Base {
     if (!this._built || oldV === newV) return;
     if (name === 'src') this._loadInput();
     else if (name === 'view') { this._view = newV; this._update(true); } else if (name === 'theme') { this._theme = newV; this._update(false); }
+    else if (name === 'collapsed') { this._collapsed = null; this._update(true); }
   }
 
   // ----- input
@@ -6437,6 +6733,7 @@ class AmnViewer extends Base {
     <div class="title" part="title"></div>
     <div class="tabs" role="tablist" aria-label="Diagram mode"></div>
     <div class="tools">
+      <button type="button" data-act="collapse" title="Switch between the exploded and the collapsed view"></button>
       <button type="button" data-act="zoom-out" title="Zoom out" aria-label="Zoom out">−</button>
       <button type="button" data-act="zoom-in" title="Zoom in" aria-label="Zoom in">+</button>
       <button type="button" data-act="fit" title="Fit to view" aria-label="Fit to view">Fit</button>
@@ -6460,7 +6757,7 @@ class AmnViewer extends Base {
     const q = (s) => root.querySelector(s);
     this._els = {
       root: q('.root'), title: q('.title'), tabs: q('.tabs'), stage: q('.stage'), canvas: q('.canvas'), side: q('.side'),
-      timeline: q('.timeline'), range: q('.timeline input'), pos: q('.timeline .pos'), play: q('[data-act=play]'),
+      timeline: q('.timeline'), range: q('.timeline input'), pos: q('.timeline .pos'), play: q('[data-act=play]'), collapse: q('[data-act=collapse]'),
     };
     root.addEventListener('click', (ev) => this._onClick(ev));
     root.addEventListener('keydown', (ev) => this._onKey(ev));
@@ -6485,6 +6782,15 @@ class AmnViewer extends Base {
     const attr = this.getAttribute && this.getAttribute('theme');
     if (attr === 'dark' || attr === 'light') return attr;
     return this._mq && this._mq.matches ? 'dark' : 'light';
+  }
+
+  /** True while the collapsed view is showing. */
+  get collapsed() { return this._isCollapsed(); }
+
+  /** The collapsed view lists tools, skills and stores inside each agent; the exploded view draws each one. */
+  _isCollapsed() {
+    if (this._collapsed != null) return this._collapsed;
+    return !!(this.hasAttribute && this.hasAttribute('collapsed'));
   }
 
   _views() { return this._model ? availableViews(this._model) : []; }
@@ -6524,9 +6830,12 @@ class AmnViewer extends Base {
     const view = this._currentView();
     E.title.textContent = (m.meta && m.meta.title) || 'AMN diagram';
     E.tabs.innerHTML = this._views().map((v) => `<button type="button" role="tab" data-view="${v}" aria-selected="${v === view}" tabindex="${v === view ? 0 : -1}">${VIEW_NAMES[v]}</button>`).join('');
+    const collapsed = this._isCollapsed();
+    E.collapse.textContent = collapsed ? 'Explode' : 'Collapse';
+    E.collapse.setAttribute('aria-label', collapsed ? 'Show the exploded view' : 'Show the collapsed view');
     let svg;
     try {
-      svg = render(m, { view, theme: dark ? 'dark' : 'light', idPrefix: this._id });
+      svg = render(m, { view, collapsed, theme: dark ? 'dark' : 'light', idPrefix: this._id });
     } catch (e) {
       E.canvas.innerHTML = `<div class="msg error">Could not draw this diagram: ${escHtml(e.message || e)}</div>`;
       return;
@@ -6633,6 +6942,9 @@ ${d.description ? `<p class="desc">${escHtml(d.description)}</p>` : ''}
     // tools collapsed into their MCP server highlight the server
     const alias = (id) => {
       const e = (m.elements || []).find((x) => x && x.id === id);
+      // in the collapsed view a store may be named only on the row of the tool that reaches it
+      const row = E.canvas.querySelector(`.amn-row[data-holds~="${cssEsc(id)}"]`);
+      if (row && !E.canvas.querySelector(`.amn-el[data-id="${cssEsc(id)}"]`)) return row.getAttribute('data-id');
       return e && e.server != null && !E.canvas.querySelector(`.amn-el[data-id="${cssEsc(id)}"]`) ? e.server : id;
     };
     const elSet = new Set(els.map(alias));
@@ -6662,9 +6974,10 @@ ${d.description ? `<p class="desc">${escHtml(d.description)}</p>` : ''}
       if (act === 'zoom-out') return this._zoomBy(0.8);
       if (act === 'fit') return this._fit();
       if (act === 'theme') { this._theme = this._themeNow() === 'dark' ? 'light' : 'dark'; this._update(false); return; }
+      if (act === 'collapse') { this._collapsed = !this._isCollapsed(); this._update(true); return; }
       if (act === 'dl-json') return this._download(JSON.stringify(this._model, null, 2) + '\n', 'json', 'application/json');
       if (act === 'dl-amn') { let txt; try { txt = print(this._model); } catch (e) { txt = '# could not print: ' + e.message + '\n'; } return this._download(txt, 'amn', 'text/plain'); }
-      if (act === 'dl-drawio') return this._download(toDrawio(this._model, { view: this._currentView() }), 'drawio', 'application/xml');
+      if (act === 'dl-drawio') return this._download(toDrawio(this._model, { view: this._currentView(), collapsed: this._isCollapsed() }), 'drawio', 'application/xml');
       if (act === 'dl-svg') return this._download(this._svg || '', 'svg', 'image/svg+xml');
       if (act === 'close') { this._sel = null; this._renderSide(); this._applyHighlight(); return; }
       if (act === 'play') return this._timer ? this._stop() : this._play();
@@ -6846,7 +7159,7 @@ return { availableViews: availableViews, defaultView: defaultView, isLowValueSte
 })();
 
 // ---- src/mermaid.js
-const __m15 = (function () {
+const __m16 = (function () {
 // @ts-check
 /**
  * AMN → Mermaid flowchart export.
@@ -6869,7 +7182,7 @@ const __m15 = (function () {
  * dotted, and invoke is thin.
  */
 
-const AMN_NAME = __m5.AMN_NAME; const SITE_URL = __m5.SITE_URL; const effectiveKind = __m5.effectiveKind; const familyOf = __m5.familyOf; const CONTAINER_KINDS = __m5.CONTAINER_KINDS; const modelsOf = __m5.modelsOf; const gatewayPlaces = __m5.gatewayPlaces; const isDeterministic = __m5.isDeterministic; const gateBy = __m5.gateBy; const capText = __m5.capText; const internetText = __m5.internetText;
+const AMN_NAME = __m4.AMN_NAME; const SITE_URL = __m4.SITE_URL; const effectiveKind = __m4.effectiveKind; const familyOf = __m4.familyOf; const CONTAINER_KINDS = __m4.CONTAINER_KINDS; const modelsOf = __m4.modelsOf; const gatewayPlaces = __m4.gatewayPlaces; const isDeterministic = __m4.isDeterministic; const gateBy = __m4.gateBy; const capText = __m4.capText; const internetText = __m4.internetText;
 
 /** @typedef {{ direction?: 'LR'|'TB', modelLayer?: boolean, legend?: boolean }} MermaidOptions */
 
@@ -7243,11 +7556,11 @@ const __m0 = (function () {
 // Browser entry point: registers <amn-viewer> and exposes window.AMN.
 
 const AmnViewer = __m1.AmnViewer; const defineViewer = __m1.defineViewer;
-const parse = __m12.parse;
-const print = __m13.print;
-const toMermaid = __m15.toMermaid;
-const toDrawio = __m14.toDrawio;
-const lint = __m6.lint;
+const parse = __m13.parse;
+const print = __m14.print;
+const toMermaid = __m16.toMermaid;
+const toDrawio = __m15.toDrawio;
+const lint = __m8.lint;
 const render = __m2.render; const layout = __m2.layout; const viewFilter = __m2.viewFilter;
 
 /** Load AMN text, a JSON string or a model object. */

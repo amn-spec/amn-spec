@@ -203,15 +203,15 @@
     var act = b.getAttribute('data-act');
     if (act === 'amn') return download(fileBase() + '.amn', text.value, 'text/plain');
     if (!model) { toast('Fix the syntax error first'); return; }
-    var view = currentView() || undefined;
+    var view = currentView() || undefined, collapsed = !!viewer.collapsed;
     try {
-      if (act === 'svg') download(fileBase() + '.svg', AMN.render(model, { view: view }), 'image/svg+xml');
-      else if (act === 'svg-dark') download(fileBase() + '-dark.svg', AMN.render(model, { view: view, theme: 'dark' }), 'image/svg+xml');
-      else if (act === 'drawio') download(fileBase() + '.drawio', AMN.toDrawio(model, { view: view }), 'application/xml');
+      if (act === 'svg') download(fileBase() + '.svg', AMN.render(model, { view: view, collapsed: collapsed }), 'image/svg+xml');
+      else if (act === 'svg-dark') download(fileBase() + '-dark.svg', AMN.render(model, { view: view, collapsed: collapsed, theme: 'dark' }), 'image/svg+xml');
+      else if (act === 'drawio') download(fileBase() + '.drawio', AMN.toDrawio(model, { view: view, collapsed: collapsed }), 'application/xml');
       else if (act === 'json') download(fileBase() + '.json', JSON.stringify(model, null, 2) + '\n', 'application/json');
       else if (act === 'mermaid') copy(AMN.toMermaid(model, { view: view }), 'Mermaid copied');
       else if (act === 'embed') {
-        copy('<script src="' + location.origin + '/amn.js"></script>\n<amn-viewer>\n<script type="text/amn">\n' +
+        copy('<script src="' + location.origin + '/amn.js"></script>\n<amn-viewer' + (collapsed ? ' collapsed' : '') + '>\n<script type="text/amn">\n' +
           text.value.replace(/<\/script/gi, '<\\/script') + '\n</script>\n</amn-viewer>\n', 'Embed HTML copied');
       } else if (act === 'format') {
         if (badLine || right.classList.contains('is-stale')) { toast('Fix the syntax error first'); return; }

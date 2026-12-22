@@ -29,7 +29,7 @@ SKILL_DIR = HERE.parent
 VIEWER = SKILL_DIR / "assets" / "viewer.js"
 sys.path.insert(0, str(HERE / "amn_lib"))
 
-from amn.cli import _CliError, load_model  # noqa: E402  (vendored)
+from amn.cli import _CliError, add_view_option, is_collapsed, load_model  # noqa: E402  (vendored)
 from amn.lint import has_errors, lint  # noqa: E402
 from amn.page import SecretFoundError, build_page, find_secrets  # noqa: E402
 from amn.printer import print_text  # noqa: E402
@@ -127,7 +127,8 @@ def cmd_page(args: argparse.Namespace) -> int:
         raise _CliError(f"viewer not found: {viewer_path}")
     try:
         html = build_page(model, viewer_js=viewer_path.read_text(encoding="utf-8"),
-                          title=args.title, summary=args.summary, date=args.date)
+                          title=args.title, summary=args.summary, date=args.date,
+                          collapsed=is_collapsed(args, model))
     except SecretFoundError as e:
         raise _CliError(str(e)) from e
     if args.output == "-":
@@ -164,7 +165,7 @@ def cmd_drawio(args: argparse.Namespace) -> int:
     if not node:
         raise _CliError("the draw.io export needs Node.js, which is not installed here. Build the page instead: "
                         "its 'draw.io' button downloads the same file")
-    opts: Dict[str, Any] = {"icons": args.icons}
+    opts: Dict[str, Any] = {"icons": args.icons, "collapsed": is_collapsed(args, model)}
     if args.run:
         opts["view"] = "run"
     r = subprocess.run([node, "-e", _DRAWIO_JS, str(VIEWER), json.dumps(opts)],
@@ -296,6 +297,7 @@ def build_parser() -> argparse.ArgumentParser:
     sp = sub.add_parser("page", help="build one offline HTML page (refuses secrets)")
     sp.add_argument("file", help="model as .json or .amn ('-' for stdin)")
     sp.add_argument("-o", "--output", default="report.html", help="output file (default report.html, '-' for stdout)")
+    add_view_option(sp)
     sp.add_argument("--title", help="page title (default meta.title)")
     sp.add_argument("--summary", help="one paragraph shown under the title (default meta.description)")
     sp.add_argument("--date", help="date shown on the page (default meta.created, else today)")
@@ -306,6 +308,7 @@ def build_parser() -> argparse.ArgumentParser:
     sp = sub.add_parser("drawio", help="export an editable .drawio file for draw.io and Lucid (needs Node.js; refuses secrets)")
     sp.add_argument("file", help="model as .json or .amn ('-' for stdin)")
     sp.add_argument("-o", "--output", default="report.drawio", help="output file (default report.drawio, '-' for stdout)")
+    add_view_option(sp)
     sp.add_argument("--run", action="store_true", help="number the lines with the recorded run steps")
     sp.add_argument("--icons", choices=["shape", "image"], default="shape",
                     help="'image' embeds the icons as pictures, for apps that lose the default ones")

@@ -79,6 +79,9 @@ export function bundle(entry) {
       for (const s of parseSpecs(list)) exportsList.push(`${s.as}: ${s.name}`);
       return '';
     });
+    // only the first name of `export const A = 1, B = 2` would be exported, so refuse it
+    const several = code.match(/^export\s+(?:const|let|var)\s+[\w$]+\s*=\s*(?:[^,;()[\]{}'"`\n]|\{[^{}\n]*\})*,\s*[\w$]+\s*=.*$/m);
+    if (several) throw new Error(`export one name per statement (${mod.file}): ${several[0]}`);
     code = code.replace(/^export\s+(async\s+function\*?|function\*?|class|const|let|var)\s+([A-Za-z_$][\w$]*)/gm, (all, kw, name) => {
       exportsList.push(`${name}: ${name}`);
       return `${kw} ${name}`;

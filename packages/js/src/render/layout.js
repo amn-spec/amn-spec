@@ -11,6 +11,7 @@ import { unguardedWrites } from '../lint.js';
 import { textWidth, wrapText } from './glyphs.js';
 import { astar, occupy, simplify, pathHits } from './route.js';
 import { tidy } from './tidy.js';
+import { collapse, placeRows } from './collapse.js';
 
 // ---------------------------------------------------------------- mode
 
@@ -289,6 +290,14 @@ function metrics(el, kind, extra) {
     const ext = Math.max(0, (lw - size) / 2 + 2);
     m.fp.l = ext; m.fp.r = ext;
   }
+  if (extra.rows) {
+    // the name keeps the height of a plain box; the rows go under it, clear of a loop badge
+    m.head = m.h;
+    m.rows = extra.rows;
+    const list = placeRows(m.rows, m.head);
+    m.w = Math.max(m.w, list.w);
+    m.h = list.bottom + (extra.loop ? 6 : 0);
+  }
   // badges
   if (extra.badge) {
     m.badge = extra.badge;
@@ -316,12 +325,13 @@ const GAP_RANK_Y = 30;
 const SAT_GAP_Y = 36;
 const SAT_GAP_X = 30;
 const MIN_CHANNEL = 56;
+const rowLine = (e) => e.fromRow != null || e.toRow != null; // an end sits at a row of a collapsed agent
 const TRACK = 12;
 const PAD = { x: 26, top: 26, bottom: 26 };
 const MARGIN = 24;
 const GATEWAY_GAP = 36; // between a gateway and the models below it
 
-function buildGraph(model, vf) {
+function buildGraph(model, vf, collapsed) {
   const els = (Array.isArray(model.elements) ? model.elements : []).filter((e) => e && e.id != null);
   const cons = Array.isArray(model.connectors) ? model.connectors : [];
   const byId = new Map(els.map((e) => [e.id, e]));
@@ -377,6 +387,14 @@ function buildGraph(model, vf) {
     if (ms.length && FAMILY[kind.get(e.id)] !== 'model') badge.set(e.id, { text: modelShort(displayLabel(byId.get(ms[0]))) });
   }
 
+  // the collapsed view lists what an agent works with inside its box
+  const folded = collapsed ? collapse(els.filter((e) => shown.has(e.id) && !alias.has(e.id)),
+    vf.connectors.map((idx) => ({ idx, c: { ...cons[idx], from: draw(cons[idx].from), to: draw(cons[idx].to) } })),
+    { sub: (e) => subLabel(e, kind.get(e.id)), label: displayLabel, steps: vf.connectorSteps, elementSteps: vf.elementSteps, order: vf.type !== 'run' })
+    : { rows: new Map(), at: new Map(), inRow: new Set() };
+  /** Where lines to an element go: its own shape, or the row of each agent it is listed under. */
+  const spots = (id) => (folded.at.has(id) ? folded.at.get(id).map((p) => ({ id: p.agent, row: p.row })) : [{ id }]);
+
   const nodes = new Map();
   const containers = new Map();
   const errorsOf = new Map();
@@ -384,7 +402,7 @@ function buildGraph(model, vf) {
   const order = [...(virtualWindow ? [virtualWindow] : []), ...els].filter((e) => shown.has(e.id));
   for (const e of order) {
     const id = e.id;
-    if (alias.has(id)) continue;
+    if (alias.has(id) || folded.at.has(id)) continue;
     const k = kind.get(id);
     if (isCont(id)) {
       const lab = e.label == null && isOutside(e) && e.id === e.trust ? prettyWord(e.trust) : displayLabel(e);
@@ -400,6 +418,7 @@ function buildGraph(model, vf) {
       // an MCP server carries the mark for the tools drawn inside it
       untrusted: e.untrusted === true || (serverTools.get(id) || []).some((t) => t.untrusted === true),
       det: isDeterministic(e, k),
+      rows: folded.rows.get(id),
     });
     nodes.set(id, { id, el: e, kind: k, fam: FAMILY[k], parent: parent.get(id), m, order: nodes.size });
   }
@@ -408,32 +427,40 @@ function buildGraph(model, vf) {
   const risky = new Set(unguardedWrites(model).map((u) => u.connector));
   for (const idx of vf.connectors) {
     const c = cons[idx];
-    const a = draw(c.from), b = draw(c.to);
+    if (folded.inRow.has(idx)) continue;
+    for (const [i, [p, q]] of spots(draw(c.from)).flatMap((x) => spots(draw(c.to)).map((y) => [x, y])).entries()) {
+    const a = p.id, b = q.id;
     if (a === b || !(nodes.has(a) || containers.has(a)) || !(nodes.has(b) || containers.has(b))) continue;
     if (containers.has(a) || containers.has(b)) continue;
     let label = c.label != null ? String(c.label) : '';
     if (!label && alias.has(c.to)) label = displayLabel(byId.get(c.to));
     else if (!label && alias.has(c.from)) label = displayLabel(byId.get(c.from));
     const k = c.kind === 'delegate' && c.returns === false ? 'handoff' : c.kind;
-    edges.push({ idx, c, kind: k, from: a, to: b, label, context: c.kind === 'delegate' ? CONTEXT_WORD[c.context] || '' : '', card: c.count, risky: risky.has(idx),
+    edges.push({ idx, c, kind: k, from: a, to: b, fromRow: p.row, toRow: q.row, again: i > 0, label, context: c.kind === 'delegate' ? CONTEXT_WORD[c.context] || '' : '', card: c.count, risky: risky.has(idx),
       // a run numbers what happened, so the intended order is left off it
       order: vf.type !== 'run' && ORDER_KINDS.has(c.kind) && c.order != null ? [c.order] : [] });
+    }
   }
   // Drawn-only lines that the model implies: a hook to the agent it is attached
   // to, and a tool or MCP server to the system it reaches. They carry no connector index.
   let synth = 0;
-  const linked = (a, b) => edges.some((e) => (e.from === a && e.to === b) || (e.from === b && e.to === a));
-  for (const [id, n] of nodes) {
-    const e = n.el;
+  const linked = (a, b, ra, rb) => edges.some((e) => (e.from === a && e.to === b && e.fromRow === ra && e.toRow === rb)
+    || (e.from === b && e.to === a && e.fromRow === rb && e.toRow === ra));
+  for (const e of els) {
+    const id = e.id, ek = kind.get(id);
+    if (!nodes.has(id) && !(folded.at.get(id) || []).length) continue;
     let from = null, to = null, k = null;
-    if (n.kind === 'hook' && typeof e.attachedTo === 'string' && shown.has(e.attachedTo)) {
+    if (nodes.has(id) && ek === 'hook' && typeof e.attachedTo === 'string' && shown.has(e.attachedTo)) {
       from = draw(e.attachedTo); to = id; k = 'attach';
-    } else if ((n.kind === 'tool' || n.kind === 'mcp-server') && typeof e.system === 'string' && shown.has(e.system)) {
+    } else if ((ek === 'tool' || ek === 'mcp-server') && typeof e.system === 'string' && shown.has(e.system)) {
       from = id; to = draw(e.system); k = 'invoke';
     }
-    if (!k || from === to || !nodes.has(from) || !nodes.has(to) || linked(from, to)) continue;
-    synth += 1;
-    edges.push({ idx: -synth, c: { kind: k, from, to, synthetic: true }, kind: k, from, to, label: '', synthetic: true });
+    if (!k || from === to) continue;
+    for (const p of spots(from)) for (const q of spots(to)) {
+      if (!nodes.has(p.id) || !nodes.has(q.id) || linked(p.id, q.id, p.row, q.row)) continue;
+      synth += 1;
+      edges.push({ idx: -synth, c: { kind: k, from, to, synthetic: true }, kind: k, from: p.id, to: q.id, fromRow: p.row, toRow: q.row, label: '', synthetic: true });
+    }
   }
   // who uses each model, for placing models under their users
   const modelUsers = new Map();
@@ -468,7 +495,7 @@ function buildGraph(model, vf) {
   const sameLine = new Map();
   for (const e of edges) {
     if (e.synthetic) continue;
-    const key = `${e.from}|${e.to}|${e.kind}`;
+    const key = `${e.from}|${e.to}|${e.kind}|${e.fromRow}|${e.toRow}`;
     const first = sameLine.get(key);
     if (!first) { sameLine.set(key, e); continue; }
     if (e.label && !first.label.split(' · ').includes(e.label)) first.label = first.label ? `${first.label} · ${e.label}` : e.label;
@@ -523,7 +550,7 @@ const mean = (a) => a.reduce((s, x) => s + x, 0) / a.length;
  */
 export function layout(model, opts = {}) {
   const vf = viewFilter(model, opts.view);
-  const G = buildGraph(model, vf);
+  const G = buildGraph(model, vf, opts.collapsed === true);
   const { nodes, containers, edges } = G;
   const contextView = vf.type === 'context';
 
@@ -592,7 +619,7 @@ export function layout(model, opts = {}) {
     let cur = id;
     const so = shapeOff.get(id);
     const n = nodes.get(id);
-    x += so.x + n.m.w / 2; y += so.y + n.m.h / 2;
+    x += so.x + n.m.w / 2; y += so.y + (n.m.rows ? n.m.head : n.m.h) / 2;
     const seen = new Set();
     while (cur !== X && cur != null && !seen.has(cur)) {
       seen.add(cur);
@@ -776,7 +803,10 @@ export function layout(model, opts = {}) {
       // a hub with many other lines needs room for some of them to pass between it and its satellites
       const passing = lev.filter((l) => (l.a === B || l.b === B) && !above.includes(l.a) && !above.includes(l.b) && !below.includes(l.a) && !below.includes(l.b)).length;
       const extra = containers.has(B) ? 0 : 12 * Math.max(0, Math.min(3, passing - 4));
-      const gapA = above.length ? (containers.has(B) ? 30 : SAT_GAP_Y + extra) : 0;
+      // between two boxes a label, and any order numbers, need clear space of their own
+      const across = lev.filter((l) => above.includes(l.a) || above.includes(l.b)).map((l) => l.e)
+        .map((e) => (e.label ? labelBox(e.label).h + (e.order && e.order.length ? 62 : 10) : 0));
+      const gapA = above.length ? (containers.has(B) ? Math.max(30, ...across) : SAT_GAP_Y + extra) : 0;
       // calls share a trunk under the agent, so a labelled one needs room for its label and arrowhead after the fork;
       // so does a lone one that also carries a run step number
       const labelled = lev.filter((l) => l.e.label && (below.includes(l.a) || below.includes(l.b))
@@ -1050,7 +1080,7 @@ export function layout(model, opts = {}) {
       hops[r].push({ l, y1, y2, src: verts.get(l.u).block ? `${l.ch.be.e.from}@${Math.round(y1)}@${l.ch.be.e.kind}` : null,
         tgt: verts.get(l.v).block ? `${l.ch.be.e.to}@${Math.round(y2)}@${l.ch.be.e.kind}` : null, last: !verts.get(l.v).dummy });
     }
-    const gaps = [];
+    const gaps = [], bases = []; // bases: where the first track of each gap starts
     const trackOf = new Map(); // hop -> track index
     for (let r = 0; r + 1 < nR; r++) {
       const hs = hops[r];
@@ -1094,14 +1124,19 @@ export function layout(model, opts = {}) {
       }
       const nT = tr.length ? Math.max(...tr) + 1 : 0;
       let need = MIN_CHANNEL;
-      const trackSpan = nT ? 22 + (nT - 1) * TRACK : 0;
+      // a fan-out count is written on the piece before the first turn
+      const base = hs.some((h) => h.src && h.l.ch.be.e.card === '*') ? 32 : 22;
+      bases.push(base);
+      const trackSpan = nT ? base + (nT - 1) * TRACK : 0;
       for (const h of hs) {
         const lab = h.last && (h.l.ch.be.e.label || h.l.ch.be.e.context) ? labelBox(h.l.ch.be.e.label, h.l.ch.be.e.context) : null;
         const orders = h.last && h.l.ch.be.e.order ? h.l.ch.be.e.order.length : 0;
         const extra = (h.last && h.l.ch.be.e.card != null ? 30 : 0) + (orders ? 30 + ORDER_STEP * orders : 0);
         if (Math.abs(h.y1 - h.y2) > 1) {
           const t = trackOf.get(h) || 0;
-          need = Math.max(need, 22 + t * TRACK + (lab ? lab.w + 30 : 30) + extra);
+          need = Math.max(need, base + t * TRACK + (lab ? lab.w + 30 : 30) + extra);
+          // lines to rows cannot leave by the top or bottom, so keep the label clear of every track
+          if (lab && hs.some((q) => rowLine(q.l.ch.be.e))) need = Math.max(need, trackSpan + lab.w + 40 + extra);
         } else if (lab) need = Math.max(need, trackSpan + lab.w + 40 + extra);
       }
       need = Math.max(need, trackSpan + 30);
@@ -1131,7 +1166,7 @@ export function layout(model, opts = {}) {
         const r = verts.get(l.u).rank;
         const h = hops[r].find((q) => q.l === l);
         const t = trackOf.get(h) || 0;
-        pts.push({ r, y1: h.y1, y2: h.y2, tx: colX[r] + colW[r] + 22 + t * TRACK, dummyX: verts.get(l.v).dummy ? [colX[r + 1], colX[r + 1] + colW[r + 1]] : null });
+        pts.push({ r, y1: h.y1, y2: h.y2, tx: colX[r] + colW[r] + bases[r] + t * TRACK, dummyX: verts.get(l.v).dummy ? [colX[r + 1], colX[r + 1] + colW[r + 1]] : null });
       }
       levelEdges.push({ e: ch.be.e, L, back: false, hops: pts });
     }
@@ -1269,7 +1304,10 @@ export function layout(model, opts = {}) {
     if (group) usedGroup.set(id + '|' + side + '|' + group, f);
   };
   const tips = (n) => ['dia', 'ev', 'error'].includes(n.m.shape);
-  const port = (n, side, frac = 0.5) => {
+  // On a box with rows, lines of the agent itself join beside its name, and a row's lines beside that row.
+  const headFrac = (n) => n.m.head / 2 / n.h;
+  const rowFrac = (n, i) => (n.m.rows[i].y + n.m.rows[i].h / 2) / n.h;
+  const port = (n, side, frac = n.m.rows && (side === 'l' || side === 'r') ? headFrac(n) : 0.5) => {
     const { x, y, w, h } = n;
     if (tips(n) || ((side === 'l' || side === 'r') && n.m.shape === 'cap')) frac = 0.5;
     if (side === 'l') return { x, y: y + h * frac };
@@ -1281,6 +1319,7 @@ export function layout(model, opts = {}) {
   };
   const pickFrac = (id, side, n, group) => {
     if (tips(n)) return 0.5;
+    if (n.m.rows && (side === 'l' || side === 'r')) return headFrac(n);
     if (group && usedGroup.has(id + '|' + side + '|' + group)) return usedGroup.get(id + '|' + side + '|' + group);
     const u = (used.get(id) || { l: [], r: [], u: [], d: [] })[side];
     const cands = side === 'u' || side === 'd' ? [0.5, 0.72, 0.28, 0.6, 0.4, 0.84, 0.16] : [0.5, 0.3, 0.7];
@@ -1309,13 +1348,15 @@ export function layout(model, opts = {}) {
   const containerRects = Object.values(outContainers);
 
   const routeAstar = (e, srcSides, tgtSides, group) => {
+    if (e.fromRow != null) srcSides = ['r', 'l'];
+    if (e.toRow != null) tgtSides = ['r', 'l'];
     const a = outNodes[e.from], b = outNodes[e.to];
     const allowed = new Set(crossed(e));
     const borders = containerRects.map((c) => ({ x: c.x, y: c.y, w: c.w, h: c.h, allowed: allowed.has(c.id) }));
     const obstacles = [...nodeRects, ...tabRects].map((r) => ({ ...r, x: r.x - 6, y: r.y - 6, w: r.w + 12, h: r.h + 12 }));
     let best = null;
     for (const [si, ss] of srcSides.entries()) for (const [ti, ts] of tgtSides.entries()) {
-      const fa = pickFrac(a.id, ss, a, 'src:' + group), fb = pickFrac(b.id, ts, b, 'tgt:' + e.to + e.kind);
+      const fa = e.fromRow != null ? rowFrac(a, e.fromRow) : pickFrac(a.id, ss, a, 'src:' + group), fb = e.toRow != null ? rowFrac(b, e.toRow) : pickFrac(b.id, ts, b, 'tgt:' + e.to + e.kind);
       const p1 = port(a, ss, fa), p2 = port(b, ts, fb);
       const inDir = { l: 'r', r: 'l', u: 'd', d: 'u' }[ts];
       const stub = (n, side, p) => {
@@ -1333,7 +1374,7 @@ export function layout(model, opts = {}) {
     return best.points;
   };
 
-  const groupOf = (e) => (e.kind === 'runs-on' ? 'runs:' + e.to : e.from + '>' + e.kind);
+  const groupOf = (e) => (e.kind === 'runs-on' ? 'runs:' + e.to : e.from + (e.fromRow != null ? '#' + e.fromRow : '') + '>' + e.kind);
   const finish = (e, points, how) => {
     occupy(occ, points, groupOf(e));
     routed.set(e, { points, how });
@@ -1345,7 +1386,7 @@ export function layout(model, opts = {}) {
     const byMain = new Map();
     for (const e of edges) {
       const info = satInfo.get(e);
-      if (!satEdges.has(e) || info.side !== 'below' || info.of < 2) continue;
+      if (!satEdges.has(e) || rowLine(e) || info.side !== 'below' || info.of < 2) continue;
       const M = outNodes[info.main], S = outNodes[info.sat];
       const dx = S.x + S.w / 2 - (M.x + M.w / 2);
       const key = `${e.kind}|${Math.abs(dx) < 10 ? 0 : Math.sign(dx)}`;
@@ -1362,7 +1403,7 @@ export function layout(model, opts = {}) {
 
   // 1. satellite edges (straight or one elbow)
   for (const e of edges) {
-    if (!satEdges.has(e)) continue;
+    if (!satEdges.has(e) || rowLine(e)) continue;
     const info = satInfo.get(e);
     const M = outNodes[info.main], S = outNodes[info.sat];
     const frac = trunkPorts.has(e) ? trunkPorts.get(e) : (info.slot + 1) / (info.of + 1);
@@ -1385,7 +1426,7 @@ export function layout(model, opts = {}) {
   const levelOf = new Map(levelEdges.map((l) => [l.e, l]));
   for (const e of edges) {
     const l = levelOf.get(e);
-    if (!l || l.back || routed.has(e)) continue;
+    if (!l || l.back || routed.has(e) || rowLine(e)) continue;
     if (G.errorHost.has(e.from) || G.errorHost.has(e.to)) continue;
     const a = outNodes[e.from], b = outNodes[e.to];
     // the level's origin in absolute coordinates
@@ -1490,8 +1531,9 @@ export function layout(model, opts = {}) {
   {
     const flat = { act: [0, 0], cap: [22, 22], doc: [4, 4], cyl: [8, 8], slab: [20, 20], hook: [14, 4] };
     /** Every port a line may use on a shape, with sides in order of preference. */
-    const portsOf = (n, sides, towards, label, arrow) => {
+    const portsOf = (n, sides, towards, label, arrow, row) => {
       const out = [];
+      if (row != null) sides = ['r', 'l'];
       const f = n.fp;
       sides.forEach((side, rank) => {
         const across = side === 'l' || side === 'r';
@@ -1505,6 +1547,8 @@ export function layout(model, opts = {}) {
           if (label) out.push({ ...at, own: true, stub: at.stub + (across ? label.w + 16 : label.h + 10) });
           out.push(at);
         };
+        if (row != null) { add(rowFrac(n, row)); return; }
+        if (n.m.rows && across) { for (const d of [0, -13, 13]) if (!d || side === 'l' || !n.m.badge || d > 0) add((n.m.head / 2 + d) / n.h); return; }
         if (tips(n) || !flat[n.m.shape] || (across && ['cap', 'slab', 'hook'].includes(n.m.shape))) { add(0.5); return; }
         const len = across ? n.h : n.w;
         let lo = across ? 12 : flat[n.m.shape][0] + 12, hi = len - (across ? 12 : flat[n.m.shape][1] + 12);
@@ -1532,7 +1576,7 @@ export function layout(model, opts = {}) {
     for (const e of edges) {
       const r = routed.get(e);
       if (!r) continue;
-      const key = `${e.from}|${e.to}|${e.kind}`;
+      const key = `${e.from}|${e.to}|${e.kind}|${e.fromRow}|${e.toRow}`;
       if (lines.has(key)) { lines.get(key).all.push(e); continue; }
       const a = outNodes[e.from], b = outNodes[e.to];
       const allowed = new Set(crossed(e));
@@ -1556,7 +1600,7 @@ export function layout(model, opts = {}) {
       if (marks) label = label ? { w: label.w + marks + 12, h: label.h } : { w: marks, h: 20 };
       const line = { e, all: [e], points: r.points, label,
         borders: containerRects.map((c) => ({ x: c.x, y: c.y, w: c.w, h: c.h, allowed: r.how === 'runs' || allowed.has(c.id) })),
-        starts: () => portsOf(a, ss, [centre(b), ...others(b)]), ends: () => portsOf(b, ts, [centre(a), ...others(a)], label, true) };
+        starts: () => portsOf(a, ss, [centre(b), ...others(b)], null, false, e.fromRow), ends: () => portsOf(b, ts, [centre(a), ...others(a)], label, true, e.toRow) };
       lines.set(key, line);
     }
     const obstacles = [...nodeRects, ...tabRects].map((r) => ({ x: r.x - 8, y: r.y - 8, w: r.w + 16, h: r.h + 16 }));
@@ -1593,7 +1637,7 @@ export function layout(model, opts = {}) {
   const outEdges = [];
   for (const e of edges) {
     const r = routed.get(e);
-    const ns = vf.connectorSteps[e.idx] || [];
+    const ns = e.again ? [] : vf.connectorSteps[e.idx] || [];
     if (r && ns.length) {
       const sp = pointAlongPath(r.points, 0.32);
       e.stepPos = sp;
@@ -1697,12 +1741,12 @@ export function layout(model, opts = {}) {
       }
     }
     outEdges.push({ connectorIndex: e.idx, kind: e.kind, from: e.from, to: e.to, points: pts, label: e.label || '', context: e.context || '',
-      labelPos, labelBox: lb, stepPos: e.stepPos || null, card: e.card, gates, steps: vf.connectorSteps[e.idx] || [],
+      labelPos, labelBox: lb, stepPos: e.stepPos || null, card: e.card, gates, steps: e.again ? [] : vf.connectorSteps[e.idx] || [], ...(rowLine(e) ? { fromRow: e.fromRow, toRow: e.toRow } : {}),
       order: e.order || [], orderPos: e.orderPos || null, connector: e.c });
   }
   outEdges.sort((p, q) => p.connectorIndex - q.connectorIndex);
 
-  return { width: Math.ceil(width), height: Math.ceil(height), view: vf, nodes: outNodes, containers: outContainers, edges: outEdges, band };
+  return { width: Math.ceil(width), height: Math.ceil(height), view: vf, nodes: outNodes, containers: outContainers, edges: outEdges, band, collapsed: opts.collapsed === true };
 }
 
 export function pointAlongPath(pts, t) {

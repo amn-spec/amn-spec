@@ -1,0 +1,78 @@
+amn "Product launch assistant"
+  models {
+    model opus "Claude Opus" provider=anthropic hosting=vendor-api
+    model sonnet "Claude Sonnet" provider=anthropic hosting=vendor-api
+    model haiku "Claude Haiku" provider=anthropic hosting=vendor-api
+  }
+  start human "Launch brief" via chat
+  env vendor-hosted cloud "Agent platform" {
+    agent lead "Launch lead" on opus loop until="launch pack approved"
+      reads prompt:rules, skill:brand, skill:legal, skill:pricing, skill:tone, skill:launch, skill:reporting, store:memory
+    prompt rules "Launch rules"
+    skill brand "Brand guide"
+    skill legal "Legal claims"
+    skill pricing "Pricing rules"
+    skill tone "Tone of voice"
+    skill launch "Launch checklist"
+    skill reporting "Reporting"
+    store memory "Past launches" type=memory
+    agent market "Market researcher" on sonnet
+    agent rival "Competitor analyst" on sonnet
+    agent writer "Copywriter" on opus
+      reads skill:tone, skill:brand
+    agent designer "Designer" on sonnet
+      reads skill:brand
+    agent checker "Fact checker" on haiku
+      reads skill:legal
+    agent analyst "Data analyst" on sonnet
+    tool web "Web search" side=read provider=builtin
+    tool fetch "Fetch page" side=read provider=builtin
+    tool files "Read files" side=read provider=builtin
+    tool draft "Write draft" side=write provider=builtin writes store:drafts
+    tool image "Make image" side=write provider=api system=imgsvc writes store:assets
+    tool readdraft "Read draft" side=read provider=builtin reads store:drafts
+    tool sql "Run query" side=read provider=custom reads store:sales
+    tool chart "Draw chart" type=code side=write provider=builtin
+    store drafts "Drafts" type=files
+    store assets "Assets" type=files
+    store sales "Sales" type=database
+    hook claims "Block banned claims" at writer event=pre-tool effect=block
+    hook log "Log every call" at lead event=post-tool effect=log
+    gate ok "Marketing head approves"
+  }
+  env third-party {
+    system imgsvc "Image service"
+    mcp cms "CMS" transport=http tools publish(irreversible), preview(write)
+    mcp crm "CRM" transport=http tools list_segments(read), send_email(irreversible)
+    mcp slack "Slack" transport=http tools post_message(write)
+  }
+  start -> lead
+  lead =>[context=brief] market : size the market
+  lead =>[context=brief] rival : compare rivals
+  lead =>[context=brief] writer : write copy
+  lead =>[context=brief] designer : make visuals
+  lead =>[context=brief] checker : check claims
+  lead =>[context=brief] analyst : forecast sales
+  market ~> web
+  market ~> fetch
+  market ~> files
+  rival ~> web
+  rival ~> fetch
+  checker ~> web
+  checker ~> fetch
+  checker ~> readdraft
+  writer ~> files
+  writer ~> draft
+  designer ~> files
+  designer ~> image
+  analyst ~>[order=1] sql
+  analyst ~>[order=3] chart
+  analyst ~>[order=2] crm.list_segments
+  lead ~> files
+  lead ~> slack.post_message
+  lead ~> cms.preview
+  lead -> ok
+  ok -> cms.publish : approved
+  ok -> lead : rejected
+  cms.publish -> crm.send_email
+  crm.send_email -> end artifact "Live launch"

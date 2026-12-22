@@ -6,6 +6,7 @@ import {
   KIND_GLYPH, START_GLYPH, END_GLYPH, ENV_GLYPH, FAMILY_CLASS, orderMark,
 } from './glyphs.js';
 import { ORDER_STEP } from './layout.js';
+import { ROW_ICON, ROW_MARK, ROW_SIDE, ROW_TEXT_X, rowLineY } from './collapse.js';
 import { drawLegend, legendWidth } from './legend.js';
 
 /** Glyph for a store or tool, picked by its `type` when it has one. */
@@ -42,6 +43,9 @@ export function css(P, theme = 'light', tint = true) {
   s += `${S} .sh.ext{fill:${t.ext}}`;
   return s;
 }
+
+/** Extra rules for the rows of the collapsed view. */
+const rowCss = (P) => `#${P} .rl{font-size:12px}#${P} .rs{font-size:11px;opacity:.72}#${P} rect.hit{stroke:none;pointer-events:all}#${P} .dim .dim{opacity:1}`;
 
 // connector styles: stroke width, dash, end marker, start marker
 const STY = {
@@ -173,9 +177,36 @@ export function eventGlyph(n) {
   return END_GLYPH[el.outcome] || 'none';
 }
 
+/** The small symbol at the start of a row: the shape and glyph the element has when it is drawn on its own. */
+function rowSymbol(r, x, y) {
+  const { w, h } = ROW_ICON, cx = x + w / 2, cy = y + h / 2, g = typedGlyph(r.kind, r.el, 'none');
+  if (r.kind === 'tool') return hexa(x, y, w, h, 'f-cap', 1.3) + glyph(g, cx, cy, 10, 1.3);
+  if (r.kind === 'hook') return hookBox(x, y, w, h, 'f-ctl', 1.3) + glyph(g, cx + 1, cy, 10, 1.3);
+  if (r.kind === 'store') return cyl(x + 2, y, w - 4, h, 'f-ctx', 1.3) + glyph(g, cx, cy + 2, 9, 1.3);
+  return doc(x + 1, y, w - 2, h, 'f-ctx', 1.3) + glyph(g, cx, cy - 1, 10, 1.3);
+}
+
+/** One line of a collapsed agent's list. It keeps the id of the element it stands for. */
+function drawRow(n, r) {
+  const { x, w } = n, y = n.y + r.y, mid = n.y + rowLineY(r, 0) - 4;
+  let s = `<rect class="hit" x="${f(x + 4)}" y="${f(y)}" width="${f(w - 8)}" height="${f(r.h)}" stroke="none"/>` + rowSymbol(r, x + ROW_ICON.x, mid - ROW_ICON.h / 2);
+  if (r.det) s += detMark(x + ROW_ICON.x + 1, mid - ROW_ICON.h / 2 + 1, 7);
+  r.lines.forEach((l, i) => { s += `<text x="${f(x + ROW_TEXT_X)}" y="${f(n.y + rowLineY(r, i))}" class="rl">${esc(l)}</text>`; });
+  r.under.forEach((l, i) => { s += `<text x="${f(x + ROW_TEXT_X)}" y="${f(n.y + rowLineY(r, r.lines.length + i))}" class="rl rs">${esc(l)}</text>`; });
+  if (r.beside) s += `<text x="${f(x + w - ROW_SIDE)}" y="${f(mid + 4)}" text-anchor="end" class="rl rs">${esc(r.beside)}</text>`;
+  let mx = x + r.markX + ROW_MARK / 2;
+  const my = n.y + rowLineY(r, r.lines.length - 1) - 4;
+  const mark = (t) => { s += t; mx += ROW_MARK; };
+  if (r.untrusted) mark(warnMark(mx, my, 14));
+  if (r.lock) mark(glyph('lock', mx, my, 11, 1.4));
+  for (const k of r.order) mark(orderMark(mx, my, k));
+  for (const k of r.steps) mark(stepBadge(mx, my, k));
+  return `<g class="amn-el amn-row${r.inferred ? ' inferred' : ''}"${attrList({ 'data-id': r.id, 'data-kind': r.el.kind, 'data-holds': r.targets.length ? r.targets.join(' ') : null })}>${s}</g>`;
+}
+
 function drawNode(n) {
   const { x, y, w, h, kind, m } = n;
-  const cx = x + w / 2, cy = y + h / 2;
+  const cx = x + w / 2, cy = y + (m.rows ? m.head : h) / 2;
   const inferred = !!n.el.inferred;
   const dash = inferred ? '4 3' : null;
   const fc = FAMILY_CLASS[n.family] || 'f-actor';
@@ -235,6 +266,7 @@ function drawNode(n) {
     for (const l of m.lines) { s += `<text x="${f(cx)}" y="${f(ly)}" text-anchor="middle" class="nl b">${esc(l)}</text>`; ly += 15; }
     for (const l of m.sub) { s += `<text x="${f(cx)}" y="${f(ly)}" text-anchor="middle" class="nl s">${esc(l)}</text>`; ly += 15; }
   }
+  if (m.rows) s += `<path d="M${f(x)} ${f(y + m.head)}H${f(x + w)}" stroke="currentColor" stroke-width="1" opacity=".35"/>` + m.rows.map((r) => drawRow(n, r)).join('');
   if (m.badge) {
     if (m.inside) s += badge(x + w - m.badgeW + 6, y - 9, m.badge);
     else s += badge(x + w - 8, y - 6, m.badge);
@@ -322,10 +354,10 @@ export function toSVG(L, model, opts = {}) {
   const legend = opts.legend === false ? { svg: '', height: 0 } : drawLegend(L, W, L.height, P);
   const H = L.height + legend.height + (credit ? CREDIT_H : 0);
   const out = [];
-  out.push(`<svg xmlns="http://www.w3.org/2000/svg" id="${P}" class="amn amn-${theme}${tint ? ' amn-tint' : ''}" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${esc(aria)}" data-view="${esc(L.view.type)}">`);
+  out.push(`<svg xmlns="http://www.w3.org/2000/svg" id="${P}" class="amn amn-${theme}${tint ? ' amn-tint' : ''}" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="${esc(aria)}" data-view="${esc(L.view.type)}"${L.collapsed ? ' data-collapsed="true"' : ''}>`);
   out.push(`<title>${esc(title)}</title>`);
   if (meta.description) out.push(`<desc>${esc(meta.description)}</desc>`);
-  out.push(`<style>${css(P, theme, tint)}</style>`);
+  out.push(`<style>${css(P, theme, tint)}${L.collapsed ? rowCss(P) : ''}</style>`);
   out.push(defs(P));
   out.push(`<rect class="bg" x="0" y="0" width="${W}" height="${H}"/>`);
   if (L.band) {

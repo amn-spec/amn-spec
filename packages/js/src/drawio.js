@@ -6,12 +6,13 @@
 // Every shape and connector carries its AMN kind in an `amn` property, with the
 // names the draw.io library uses (libraries/drawio). See docs/drawio.md.
 
-import { GATE_GLYPHS, gateBy, SITE_URL, TYPE_GLYPHS } from './catalogue.js';
+import { GATE_GLYPHS, familyOf, gateBy, SITE_URL, TYPE_GLYPHS } from './catalogue.js';
 import { ENV_GLYPH, GLYPHS, KIND_GLYPH, FAMILY_CLASS, textWidth, esc, f, docPath } from './render/glyphs.js';
 import { layout, ORDER_STEP } from './render/layout.js';
 import {
   legendItems, legendWidth, keyColumnWidth, MAX_KEY_ROWS, SAMPLE_W, SAMPLE_H, ITEM_H, PAD, TITLE_H,
 } from './render/legend.js';
+import { ROW_ICON, ROW_MARK, ROW_SIDE, ROW_TEXT_X, rowLineY } from './render/collapse.js';
 import { THEMES, typedGlyph, eventGlyph, depth, pointAlong, CREDIT_TEXT, CREDIT_H, creditWidth } from './render/svg.js';
 
 const T = THEMES.light;
@@ -268,6 +269,27 @@ function nodeOutline(n, dash) {
   return { ...o, x: n.x + (n.w - w) / 2 + o.x, y: n.y + (n.h - h) / 2 + o.y };
 }
 
+/** A line of a collapsed agent's list: the small symbol, its name (editable) and what the notes say. */
+function drawRow(C, n, r, id, x, y, tinted) {
+  const at = (i) => y + rowLineY(r, i) - 4, mid = at(0);
+  const { w, h } = ROW_ICON, g = typedGlyph(r.kind, r.el, 'none'), family = familyOf(r.el);
+  const o = outline(SHAPE[r.kind] || 'cap', r.kind, w, h, 1.3);
+  const fade = r.inferred ? 'opacity=55;textOpacity=55;' : '';
+  C.part(`${o.style}strokeColor=${INK};fillColor=${tint(family, r.kind, tinted)};${fade}`, x + ROW_ICON.x + o.x, mid - h / 2 + o.y, o.w, o.h, id);
+  C.glyph(g, x + ROW_ICON.x + w / 2, mid + (r.kind === 'store' ? 2 : 0), 10, 1.3, id);
+  if (r.det) C.det(x + ROW_ICON.x + 1, mid - h / 2 + 1, id, 7);
+  C.text(r.lines.map(esc).join('<br>'), x + ROW_TEXT_X, mid - 8, r.textW + 8, 15 * r.lines.length, id, `fontSize=12;${fade}`);
+  if (r.under.length) C.text(r.under.map(esc).join('<br>'), x + ROW_TEXT_X, at(r.lines.length) - 8, n.w - ROW_TEXT_X, 15 * r.under.length, id, 'fontSize=11;fontColor=#555555;');
+  if (r.beside) C.text(esc(r.beside), x + n.w - ROW_SIDE - 200, mid - 8, 200, 16, id, 'align=right;fontSize=11;fontColor=#555555;');
+  let mx = x + r.markX + ROW_MARK / 2;
+  const my = at(r.lines.length - 1);
+  const pill = (style, k, size) => { const pw = pillWidth(k, size); C.part(style, mx - pw / 2, my - 9, pw, 18, id, esc(k)); mx += ROW_MARK; };
+  if (r.untrusted) { C.warn(mx, my, id, 14); mx += ROW_MARK; }
+  if (r.lock) { C.glyph('lock', mx, my, 11, 1.4, id); mx += ROW_MARK; }
+  for (const k of r.order) pill(ORDER, k, 11);
+  for (const k of r.steps) pill(STEP, k, 10);
+}
+
 function drawNode(C, n, id, parent, ox, oy, tinted) {
   const { m, kind, el } = n;
   const dash = n.delegated && m.shape === 'act' ? '5 3' : el.inferred ? '4 3' : null;
@@ -276,8 +298,9 @@ function drawNode(C, n, id, parent, ox, oy, tinted) {
   let style = o.style + FONT + `fontSize=13;fontColor=${INK};strokeColor=${INK};fillColor=${tint(n.family, kind, tinted)};recursiveResize=0;`;
   if (el.inferred) style += 'opacity=55;textOpacity=55;';
   if (m.inside) {
-    style += `whiteSpace=nowrap;align=left;verticalAlign=middle;spacing=0;spacingLeft=${f(m.tx)};`;
+    style += `whiteSpace=nowrap;align=left;verticalAlign=${m.rows ? 'top' : 'middle'};spacing=0;spacingLeft=${f(m.tx)};`;
     if (m.shape === 'cyl') style += 'spacingTop=9;';
+    if (m.rows) style += `spacingTop=${f((m.head - 16 * m.lines.length - 14 * m.sub.length) / 2 - 5)};`;
     if (n.y > by) style += `spacingTop=${f(n.y - by)};`; // the MCP server's second hexagon
   } else {
     style += 'whiteSpace=nowrap;verticalLabelPosition=bottom;labelPosition=center;align=center;verticalAlign=top;spacingTop=2;';
@@ -286,7 +309,7 @@ function drawNode(C, n, id, parent, ox, oy, tinted) {
     props: { amn: libraryName(kind, el, n.delegated), amnId: n.id, tooltip: esc(el.description || '') } });
 
   // everything below sits on the shape: positions from svg.js, made relative to it
-  const x = n.x - bx, y = n.y - by, cx = x + n.w / 2, cy = y + n.h / 2;
+  const x = n.x - bx, y = n.y - by, cx = x + n.w / 2, cy = y + (m.rows ? m.head : n.h) / 2;
   const { w, h } = n;
   switch (m.shape) {
     case 'act': C.glyph(KIND_GLYPH[kind] || 'spark', x + 24, cy, 18, 1.75, id); break;
@@ -298,6 +321,10 @@ function drawNode(C, n, id, parent, ox, oy, tinted) {
     case 'oct': C.glyph(GATE_GLYPHS[gateBy(el)], cx, cy, 18, 1.75, id); break;
     case 'ev': C.glyph(eventGlyph(n), cx, cy, kind === 'end' ? 15 : 16, 1.75, id); break;
     default:
+  }
+  if (m.rows) {
+    C.part(`line;strokeColor=${INK};strokeWidth=1;opacity=35;`, x, y + m.head - 5, w, 10, id);
+    for (const r of m.rows) drawRow(C, n, r, id, x, y, tinted);
   }
   if (m.badge) {
     const [px, py] = m.inside ? [x + w - m.badgeW + 6, y - 9] : [x + w - 8, y - 6];
@@ -422,7 +449,8 @@ const riskyMark = (v) => stencil(v ? 8 : 14, v ? 14 : 8, (v ? '<roundrect x="0" 
   '<fillstroke/>' + stencilPath(v ? 'M4 0V14' : 'M0 4H14') + '<stroke/>') + `fillColor=${PAPER};strokeColor=${INK};strokeWidth=1.5;`;
 const STEP = `${PILL}fillColor=${INK};fontColor=${PAPER};fontSize=10;fontStyle=1;`;
 const pillWidth = (n, size) => Math.max(18, textWidth(String(n), size, true) + 10);
-const orderMark = (C, at, n, id) => C.onEdge(`${PILL}strokeWidth=1.5;fillColor=${PAPER};fontSize=11;fontStyle=1;`, at, pillWidth(n, 11), 18, id, esc(n));
+const ORDER = `${PILL}strokeWidth=1.5;fillColor=${PAPER};fontSize=11;fontStyle=1;`;
+const orderMark = (C, at, n, id) => C.onEdge(ORDER, at, pillWidth(n, 11), 18, id, esc(n));
 
 // ---------------------------------------------------------------- key
 
@@ -457,6 +485,7 @@ function sample(C, it, x, y, key, tinted) {
       case 'gate': C.onEdge(riskyMark(true), [0.5, 0, 0], 8, 14, plain()); break;
       case 'order': orderMark(C, [0.5, 0, 0], 1, plain()); break;
       case 'context': C.onEdge(`text;${FONT}align=center;verticalAlign=middle;fontSize=11.5;fontStyle=2;fontColor=${INK};fillColor=${PAPER};spacing=0;`, [0.5, 0, 0], 30, 16, plain(), 'brief'); break;
+      case 'row-store': C.text('← →', cx - 16, y, 32, SAMPLE_H, key, 'align=center;fontSize=12;'); break;
       case 'card': C.text('<b>×n</b>', cx - 10, y, 20, SAMPLE_H, key, 'align=center;fontSize=11.5;'); break;
       case 'badge': pill(42, 'Model', T.badge); break;
       case 'limits': pill(46, 'max', PAPER, 'align=left;spacingLeft=20;'); C.glyph('loop', cx - 12, cy, 11, 1.5, key); break;
@@ -494,7 +523,7 @@ function sample(C, it, x, y, key, tinted) {
  * shapes, one page. Lucidchart can import the same file.
  *
  * @param {object} model AMN JSON model
- * @param {{view?: string|object, tint?: boolean, legend?: boolean, credit?: boolean, icons?: 'shape'|'image'}} [opts]
+ * @param {{view?: string|object, tint?: boolean, legend?: boolean, credit?: boolean, collapsed?: boolean, icons?: 'shape'|'image'}} [opts]
  *   icons: 'shape' draws the glyphs as draw.io shapes (default), 'image' embeds
  *   them as small SVG pictures, for apps that skip draw.io's inline shapes
  * @returns {string}

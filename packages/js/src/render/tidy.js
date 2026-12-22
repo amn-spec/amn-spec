@@ -21,9 +21,9 @@ const MAX_PASSES = 8;
 const MAX_STEPS = 1200000;
 const OPPOSITE = { r: 'l', l: 'r', u: 'd', d: 'u' };
 
-/** Two connectors of one fan-out or fan-in: these may share a trunk. */
+/** Two connectors of one fan-out or fan-in: these may share a trunk. In a collapsed box each row is an end of its own. */
 export function sameFan(a, b) {
-  return a.kind === b.kind && (a.from === b.from || a.to === b.to);
+  return a.kind === b.kind && ((a.from === b.from && a.fromRow === b.fromRow) || (a.to === b.to && a.toRow === b.toRow));
 }
 
 /** The horizontal and vertical pieces of a polyline: {h, c, a, b}, at `c`, from `a` to `b`. */

@@ -40,9 +40,11 @@ test('dist/amn.js is a classic script that exposes window.AMN', () => {
 test('the bundle matches the ES modules', async () => {
   const { render } = await import('../src/render/index.js');
   const { parse } = await import('../src/parse.js');
+  const { toDrawio } = await import('../src/drawio.js');
   const { AMN } = runBundle(bundle(path.resolve(here, '../src/browser.js')));
   const text = fs.readFileSync(path.join(fixtures, '09-insurance-claims.amn'), 'utf8');
   assert.equal(AMN.render(AMN.parse(text)), render(parse(text)));
+  for (const o of [{}, { collapsed: true }]) assert.equal(AMN.toDrawio(AMN.parse(text), o), toDrawio(parse(text), o));
 });
 
 test('the bundler rewrites the module forms the package uses', () => {
@@ -56,6 +58,8 @@ test('the bundler rewrites the module forms the package uses', () => {
   fs.writeFileSync(path.join(dir, 'bad.js'), 'export default 1;\n');
   fs.writeFileSync(path.join(dir, 'main2.js'), "import './bad.js';\n");
   assert.throws(() => bundle(path.join(dir, 'main2.js')), /export default/);
+  fs.writeFileSync(path.join(dir, 'bad.js'), 'export const a = 1, b = { c: 2 };\n');
+  assert.throws(() => bundle(path.join(dir, 'main2.js')), /one name per statement/);
 });
 
 function capture() {
@@ -74,6 +78,9 @@ test('amn render writes an SVG', async () => {
   assert.match(forced.o, /data-view="run"/);
   const bad = capture();
   assert.equal(await commands.render.run([path.join(fixtures, '04-router-handoffs.amn'), '--view', 'flow'], bad), 2);
+  const shut = capture();
+  assert.equal(await commands.render.run([path.join(fixtures, '15-claude-code.amn'), '--view', 'collapsed'], shut), 0);
+  assert.match(shut.o, /data-collapsed="true"/);
 });
 
 test('amn page inlines the viewer and the model', async () => {

@@ -1,5 +1,6 @@
 """Tests for the document-my-process skill. Run: python3 -m unittest discover -s skills/document-my-process/tests"""
 import json
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -51,6 +52,22 @@ class SkillTest(unittest.TestCase):
                 self.assertNotEqual(r.returncode, 0)
                 self.assertIn("secret", r.stderr)
                 self.assertFalse(out.exists())
+
+    def test_view_choice(self):
+        ex = SKILL / "references" / "examples" / "amn-build-session.json"
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp) / "m.html"
+            r = run("page", str(ex), "-o", str(out), "--view", "collapsed")
+            self.assertEqual(r.returncode, 0, r.stderr)
+            self.assertIn('<amn-viewer src="#amn-model" collapsed>', out.read_text())
+            self.assertNotEqual(run("page", str(ex), "-o", str(out), "--view", "other").returncode, 0)
+            if shutil.which("node"):
+                files = {}
+                for view in ("exploded", "collapsed"):
+                    r = run("drawio", str(ex), "-o", str(Path(tmp) / view), "--view", view)
+                    self.assertEqual(r.returncode, 0, r.stderr)
+                    files[view] = (Path(tmp) / view).read_text()
+                self.assertNotEqual(files["exploded"], files["collapsed"])
 
     def test_text_round_trip(self):
         ex = SKILL / "references" / "examples" / "amn-build-session.amn"

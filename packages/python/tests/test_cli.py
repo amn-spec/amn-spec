@@ -84,6 +84,26 @@ class Cli(unittest.TestCase):
         self.assertIn("How support works.", html)
         self.assertIn("customElements.define('amn-viewer'", html)
 
+    def test_page_view(self):
+        out = self.dir / "report.html"
+        viewer = self.dir / "viewer.js"
+        viewer.write_text("customElements.define('amn-viewer', class extends HTMLElement {});")
+        big = self.dir / "big.json"
+        big.write_text(json.dumps({"amn": "0.2", "connectors": [],
+                                   "elements": [{"id": f"s{i}", "kind": "skill"} for i in range(5)]}))
+        page = lambda src, *a: run("page", str(src), "-o", str(out), "--viewer", str(viewer), *a)
+        code, _, err = page(big)
+        self.assertEqual(code, 0)
+        self.assertIn("With 5 skills, --view collapsed", err)
+        self.assertIn('<amn-viewer src="#amn-model"></amn-viewer>', out.read_text())
+        _, _, err = page(big, "--view", "collapsed")
+        self.assertNotIn("note:", err)
+        self.assertIn('<amn-viewer src="#amn-model" collapsed></amn-viewer>', out.read_text())
+        _, _, err = page(big, "--view", "exploded")
+        self.assertNotIn("note:", err)
+        _, _, err = page(VALID01)
+        self.assertNotIn("note:", err)
+
     def test_page_refuses_secrets(self):
         m = load_json(CONFORMANCE / "valid" / "01-support-agent.json")
         m["elements"][0]["description"] = "uses AKIA" + "IOSFODNN7EXAMPLE"
