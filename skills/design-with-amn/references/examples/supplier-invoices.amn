@@ -1,0 +1,26 @@
+amn "Supplier invoice checking"
+  models { model main "Model to be chosen" inferred=true description="Undecided: which model. To be tested on past invoices" }
+  start event mail "Invoice arrives" source=inbox untrusted=true
+  env self-hosted cloud "Company cloud" {
+    agent checker "Invoice checker" on main max-turns=10 description="Reads the invoice, finds the purchase order and compares them"
+      reads prompt:policy
+    prompt policy "Purchasing policy"
+    tool find "Find purchase order" side=read provider=custom reads store:orders
+    store orders "Purchase orders" type=database
+    gate limit "Matches the order, up to 5,000 EUR?" by=code description="Plain code, so wording on an invoice cannot talk its way past the limit"
+    gate finance "Finance manager approves" approver=finance-manager timeout=48h
+  }
+  env third-party {
+    system bank "Bank"
+    tool pay "Schedule payment" side=irreversible provider=api system=bank description="Sends the invoice number as a unique reference, so a repeated request pays once"
+  }
+  mail -> checker
+  checker ~> find
+  checker -> limit : invoice and order
+  checker -> end escalated "Purchasing team" : no matching order
+  limit -> pay : yes
+  limit -> finance : no
+  finance -> pay : approved
+  finance -> end returned "Query sent to supplier" : rejected
+  finance -> end escalated "Nobody answers" inferred=true description="Undecided: who picks this up after 48 hours" : timed out
+  pay -> end returned "Payment scheduled"

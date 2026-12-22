@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""AMN tools for the document-my-process skill. Python 3.9+, standard library only.
+"""AMN tools shared by the AMN skills. Python 3.9+, standard library only.
 
   python3 scripts/amn.py validate model.json            lint + skill checks; exit 1 on errors
   python3 scripts/amn.py page model.json -o report.html --summary "..."
@@ -240,7 +240,7 @@ def cmd_skeleton(args: argparse.Namespace) -> int:
 # ----------------------------------------------------------------------
 
 def build_parser() -> argparse.ArgumentParser:
-    p = argparse.ArgumentParser(prog="amn.py", description="AMN tools for the document-my-process skill")
+    p = argparse.ArgumentParser(prog="amn.py", description="AMN tools shared by the AMN skills")
     sub = p.add_subparsers(dest="command", metavar="COMMAND")
     sub.required = True
 

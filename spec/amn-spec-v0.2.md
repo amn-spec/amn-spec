@@ -25,7 +25,7 @@ AMN is deliberately small. If a diagram would read the same in plain boxes and a
 | --- | --- |
 | **Notation** | 18 kinds of element, 4 connectors, readable in greyscale and sketchable by hand. Every diagram carries a key |
 | **Model** | A JSON format and a text syntax, defined precisely in [`docs/model.md`](../docs/model.md) |
-| **Tooling** | Parser, linter, renderer and viewer (JavaScript and Python), icons, editor libraries, and the `document-my-process` skill that lets an agent draw its own run |
+| **Tooling** | Parser, linter, renderer and viewer (JavaScript and Python), icons, editor libraries, the `document-my-process` skill that lets an agent draw its own run, and the `design-with-amn` skill for designing a system with a person |
 
 ## Design principles
 
@@ -487,6 +487,10 @@ The JSON Schema is [`spec/schema/amn-0.2.schema.json`](schema/amn-0.2.schema.jso
 ## Self-documenting skill: document-my-process
 
 The [`document-my-process`](../skills/document-my-process/) skill lets an agent turn what it just did, or how it is set up, into one self-contained HTML page drawn in AMN. It collects the agent's environment, models, tools, MCP servers, skills and stores from its own context; redacts secrets and summarises prompts; writes the model; validates it with the linter; and builds the page. Anything the agent guessed rather than saw is marked `inferred` and drawn faded.
+
+## Design skill: design-with-amn
+
+The [`design-with-amn`](../skills/design-with-amn/) skill lets an agent work with a person on a system other than itself, planned or already running. It drafts the model in AMN text, asks about what is missing, marks every unconfirmed choice `inferred`, and delivers the source, a page and a written description of the process.
 
 ## Related work
 

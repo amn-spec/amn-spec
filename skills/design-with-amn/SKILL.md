@@ -1,0 +1,79 @@
+---
+name: design-with-amn
+description: Use when someone wants to design, plan, map or describe an agent system or AI workflow that is not you, in AMN (Agent Modelling Notation), such as an architect working out a new process or a team documenting one that already runs. To draw your own setup or run, use document-my-process instead.
+---
+
+# design-with-amn
+
+Work with a person to design a process, draw it in AMN (Agent Modelling Notation) and describe it in words. They know the business and make the decisions. You draft, ask, and point out what is missing.
+
+**The subject is their system, never you.** Your own model, tools, files and environment do not belong in the diagram, and neither does this conversation. If the system has an agent like you in it, draw it from what the person says, not from what you know about yourself.
+
+It needs Python 3.9+ and nothing else.
+
+## What you hand over
+
+Three files in the person's folder, named after the process and kept in step with each other:
+
+| File | What it is |
+| --- | --- |
+| `refunds.amn` | The source. Edit this one |
+| `refunds.html` | The interactive page, built from the source. Works offline |
+| `refunds.md` | The written description, laid out as in `references/description-template.md` |
+
+## Workflow
+
+1. **Read what exists.** If they gave you documents, code or an old diagram, read it before asking anything it answers. For a system that already runs, draw what it does today; keep improvements as separate suggestions.
+2. **Draft in your first reply.** People correct a picture faster than they answer a questionnaire. Write the `.amn` from what you were told, using `references/cheatsheet.md` for the syntax and `references/examples/supplier-invoices.amn` for the shape (copy its structure, never its facts). If you cannot yet say what starts the process and what it should produce, ask only that first.
+3. **Mark every assumption in the model.** Any element, limit or path that the person or their material did not state gets `inferred=true` and a `description`. Start it "Assumed:" for your best guess, or "Undecided:" when nobody knows yet, such as an approval nobody answers. It is drawn faded, so the page shows what is settled and what is not. If they stated the element but not a detail of it, leave it solid and name the missing detail in its description. A code comment is not enough, because it is lost on the page.
+4. **Check, build and look**, after every change. `scripts/` is in this skill's folder, so use its full path:
+   ```sh
+   python3 scripts/amn.py validate refunds.amn
+   python3 scripts/amn.py page refunds.amn -o refunds.html --summary "One paragraph on what this process does"
+   ```
+   Open the page, or a screenshot of it, if you can, and fix labels that collide or read badly. Fix every error. A warning in a design is often a missing decision: ask about it instead of inventing an answer to silence it. No warnings does not mean no gaps: the checks do not notice a path nobody has thought of.
+5. **Reply** with the page, the flow in a few plain sentences, everything you assumed, and at most four questions. Ask first about whatever would change the shape of the diagram. `references/questions.md` lists what to cover. Offer your recommendation with each question, so they can just agree.
+6. **Revise.** Put each answer into the source, remove `inferred=true` from what they confirmed, rebuild, and say what changed. "Looks right" confirms the assumptions you listed to them, but not suggestions you made beside the drawing. "Don't know yet" is an answer: mark it "Undecided:" and list it as open.
+7. **Walk it through before calling it done.** Follow one ordinary case from start to end, then the cases under "When it goes wrong" in `references/questions.md`. Tell them where the design has no answer. If they have already asked for the write-up, deliver it with those gaps listed as open instead of holding it back.
+8. **Write the description** once the shape is stable, and give them all three files.
+
+## Rules
+
+- **The person decides.** Say when you think a choice is risky, once, with the alternative. Then draw what they chose.
+- **Simplest design that works.** Start with one agent. Suggest another agent, a loop or a gate only when you can name what it fixes. Where a plain rule would do, suggest code rather than a model.
+- **One level of detail.** Keep a diagram to about 30 elements. Beyond that, split it into one diagram per process.
+- **Speak their language.** Use their names for things in labels, and explain the design without AMN terms such as "invoke" or "inferred" unless they use them.
+- **No secrets.** Leave out keys, tokens and customer data. The page builder refuses anything shaped like a secret.
+
+## A first draft
+
+What "customers email us, an AI looks up the order and refunds it through Stripe" becomes, before any questions are answered:
+
+```amn
+amn "Refund assistant (draft)"
+  models { model main "Model to be chosen" inferred=true description="Assumed: one model does all the work" }
+  start human "Customer emails" via email untrusted=true
+  env self-hosted cloud "Company cloud" inferred=true description="Assumed: runs in your own cloud account" {
+    agent assistant "Refund assistant" on main
+    tool lookup "Look up order" side=read provider=custom inferred=true description="Assumed: your own code reads the orders"
+    gate check "Lead approves refund" inferred=true description="Assumed: a person approves every refund"
+  }
+  env third-party {
+    system stripe "Stripe"
+    tool pay "Pay refund" side=irreversible provider=api system=stripe
+  }
+  start -> assistant
+  assistant ~> lookup
+  assistant -> check
+  check -> pay : approved
+  check -> end escalated "Support takes over" : rejected
+  pay -> end returned "Customer refunded"
+```
+
+Attributes go on elements only: to mark a connector as assumed, mark the element it leads to. The `amn` title line takes no description; pass it with `--summary`.
+
+Label the arrows out of a check with what happened ("over 100 GBP", "approved"), not just "passed" and "failed". Set a `timeout` on a person's approval once it is known, and draw where a `timed out` case goes.
+
+## If you cannot run code
+
+Give the AMN text in a fenced block tagged `amn`. It can be pasted into the playground at https://amn-three.vercel.app/play. Say that it has not been checked.

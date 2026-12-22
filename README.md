@@ -201,9 +201,13 @@ A malformed document is an error (`invalid`). Eleven warnings flag diagrams that
 | `deterministic-no-model` | nothing marked deterministic calls a model |
 | `loop-limit` | every loop has a stop condition, a maximum or a budget |
 
+## Design with an agent
+
+The [`design-with-amn`](skills/design-with-amn/) skill lets an agent work with you on a system that isn't the agent itself: one you are planning, or one that already runs. It drafts the diagram, asks what it needs to know, marks what is still **assumed**, and hands over the AMN source, an interactive page and a written description. Install it the same way as the skill below.
+
 ## Let agents draw themselves
 
-The [`document-my-process`](skills/document-my-process/) skill lets an agent turn its setup, or what it just did, into one self-contained HTML page: a diagram, a clickable list of steps and a JSON download. Anything the agent guessed is marked **inferred**, and secrets are redacted.
+The [`document-my-process`](skills/document-my-process/) skill lets an agent turn its setup, or what it just did, into one self-contained HTML page: a diagram, a clickable list of steps and a JSON download. Anything the agent guessed is marked **assumed**, and secrets are redacted.
 
 It needs only Python 3. Copy the folder into your agent's skills folder, for example `~/.claude/skills/`. This is the page it made of the session that built this repository:
 
@@ -246,7 +250,7 @@ amn page support.json -o support.html
 | [`docs/`](docs/) | The [JSON model](docs/model.md) and [Mermaid mapping](docs/mermaid.md) |
 | [`conformance/`](conformance/) | Fixtures every implementation must match |
 | [`packages/`](packages/) | [JavaScript](packages/js/) (with renderer and viewer) and [Python](packages/python/) (with Open Agent Spec importer) |
-| [`skills/`](skills/document-my-process/) | The `document-my-process` skill |
+| [`skills/`](skills/) | The `design-with-amn` and `document-my-process` skills |
 | [`libraries/`](libraries/), [`icons/`](icons/) | Editor libraries and 44 SVG icons |
 | [`examples/`](examples/) | The diagrams on this page and every rendered fixture |
 | [`site/`](site/) | The website |
