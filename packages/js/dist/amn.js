@@ -1462,7 +1462,328 @@ function occupy(occ, points, group) {
   }
 }
 
-return { DIR_INDEX: DIR_INDEX, simplify: simplify, pathHits: pathHits, astar: astar, occupy: occupy };
+return { DIRS: DIRS, DIR_INDEX: DIR_INDEX, simplify: simplify, pathHits: pathHits, Heap: Heap, astar: astar, occupy: occupy };
+})();
+
+// ---- src/render/tidy.js
+const __m9 = (function () {
+// Line clarity: after every connector has a first route, find the ones that run
+// on top of, too close to, or across another connector, take them up one at a
+// time and route them again around the rest. A new route is kept only when it
+// scores better under the same measure, so the picture never gets worse.
+
+const DIRS = __m8.DIRS; const DIR_INDEX = __m8.DIR_INDEX; const Heap = __m8.Heap; const simplify = __m8.simplify;
+
+/** The space kept between two lines that do not belong together. */
+const LINE_GAP = 12;
+const NEAR = 3; // per pixel run closer than LINE_GAP to another line
+const OVER = 9; // per pixel drawn on top of another line
+const CROSS = 90; // per crossing
+const JOIN = 0.35; // discount per pixel shared with a line of the same fan
+const BEND = 28;
+const SHORT = 30; // for a jog too short to read as a turn
+const HUG = 0.4; // per pixel run right beside a shape
+const HUG_GAP = 9;
+const NO_ROOM = 140; // when the label has no stretch of line to itself
+const MAX_PASSES = 8;
+// Steps of search allowed for one diagram. Counted, not timed, so the drawing is the same on every machine.
+const MAX_STEPS = 1200000;
+const OPPOSITE = { r: 'l', l: 'r', u: 'd', d: 'u' };
+
+/** Two connectors of one fan-out or fan-in: these may share a trunk. */
+function sameFan(a, b) {
+  return a.kind === b.kind && (a.from === b.from || a.to === b.to);
+}
+
+/** The horizontal and vertical pieces of a polyline: {h, c, a, b}, at `c`, from `a` to `b`. */
+function segmentsOf(points) {
+  const out = [];
+  for (let i = 0; i + 1 < points.length; i++) {
+    const [x1, y1] = points[i], [x2, y2] = points[i + 1];
+    const h = Math.abs(y1 - y2) < 0.01;
+    out.push(h ? { h, c: y1, a: Math.min(x1, x2), b: Math.max(x1, x2) } : { h, c: x1, a: Math.min(y1, y2), b: Math.max(y1, y2) });
+  }
+  return out;
+}
+
+/** Cost of running from a to b along `c`, next to the parallel lines and across the others. */
+function stretchCost(c, a, b, parallel, across) {
+  let cost = 0, joined = 0;
+  for (const s of parallel) {
+    const gap = Math.abs(s.c - c);
+    if (gap >= LINE_GAP - 0.01) continue;
+    const ov = Math.min(b, s.b) - Math.max(a, s.a);
+    if (ov <= 0.01) continue;
+    if (s.fan && gap < 0.6) { joined = Math.max(joined, ov); continue; }
+    cost += ov * (gap < 3 ? OVER : NEAR);
+  }
+  // a line may branch off a trunk of its own fan, so only other lines count as crossed
+  for (const s of across) if (!s.fan && s.c >= a && s.c < b && s.a < c - 0.01 && s.b > c + 0.01) cost += s.label ? 2 * CROSS : CROSS;
+  return cost - joined * JOIN;
+}
+
+/** Cost of running just outside the shapes to go around. */
+function hugCost(obstacles, h, c, a, b) {
+  let cost = 0;
+  for (const r of obstacles) {
+    const [lo, hi, p0, p1] = h ? [r.y, r.y + r.h, r.x, r.x + r.w] : [r.x, r.x + r.w, r.y, r.y + r.h];
+    if (c > lo - HUG_GAP && c < hi + HUG_GAP && (c <= lo || c >= hi)) cost += Math.max(0, Math.min(b, p1) - Math.max(a, p0)) * HUG;
+  }
+  return cost;
+}
+
+function borderCost(borders, h, c, a, b) {
+  let cost = 0;
+  for (const r of borders) {
+    const [lo, hi, p0, p1] = h ? [r.y, r.y + r.h, r.x, r.x + r.w] : [r.x, r.x + r.w, r.y, r.y + r.h];
+    if (c > lo && c < hi) for (const p of [p0, p1]) if (p >= a && p < b) cost += r.allowed ? 4 : 600;
+    // a line drawn along the edge of a box reads as part of the box
+    for (const e of [lo, hi]) {
+      const ov = Math.min(b, p1) - Math.max(a, p0);
+      if (ov > 0 && Math.abs(c - e) < LINE_GAP) cost += ov * NEAR;
+    }
+  }
+  return cost;
+}
+
+const isJog = (segs, i) => i > 0 && i < segs.length - 1 && segs[i].b - segs[i].a < 10;
+
+/** Does the path have a stretch of its own, clear of every other line, long enough for its label? */
+function hasRoom(points, label, hs, vs) {
+  if (!label) return true;
+  for (const s of segmentsOf(points)) {
+    const need = s.h ? label.w + 16 : label.h + 14, half = (s.h ? label.h : label.w) / 2;
+    if (s.b - s.a < need) continue;
+    const taken = [[s.b, s.b]];
+    for (const o of s.h ? hs : vs) if (Math.abs(o.c - s.c) < half) taken.push([o.a, o.b]);
+    for (const o of s.h ? vs : hs) if (o.a < s.c + half && o.b > s.c - half) taken.push([o.c, o.c]);
+    taken.sort((p, q) => p[0] - q[0]);
+    let free = s.a;
+    for (const [a, b] of taken) {
+      if (Math.min(a, s.b) - free >= need) return true;
+      free = Math.max(free, b);
+    }
+  }
+  return false;
+}
+
+/** Score of a whole polyline against the other lines. */
+function pathCost(points, hs, vs, borders, obstacles, label) {
+  let cost = Math.max(0, points.length - 2) * BEND + (hasRoom(points, label, hs, vs) ? 0 : NO_ROOM);
+  const segs = segmentsOf(points);
+  segs.forEach((s, i) => {
+    cost += s.b - s.a + borderCost(borders, s.h, s.c, s.a, s.b) + hugCost(obstacles, s.h, s.c, s.a, s.b) + stretchCost(s.c, s.a, s.b, s.h ? hs : vs, s.h ? vs : hs);
+    if (isJog(segs, i)) cost += SHORT;
+  });
+  return cost;
+}
+
+/** The part of a path's score that could be saved by going another way. */
+function clash(points, hs, vs, label) {
+  let cost = hasRoom(points, label, hs, vs) ? 0 : NO_ROOM;
+  segmentsOf(points).forEach((s, i, segs) => {
+    cost += Math.max(0, stretchCost(s.c, s.a, s.b, s.h ? hs : vs, s.h ? vs : hs)) + (isJog(segs, i) ? SHORT : 0);
+  });
+  return cost;
+}
+
+function sortedLines(values, lo, hi) {
+  const s = values.filter((v) => v >= lo && v <= hi).sort((a, b) => a - b);
+  const out = [];
+  for (const v of s) if (!out.length || v - out[out.length - 1] > 1.5) out.push(v);
+  return out;
+}
+
+/**
+ * Cheapest orthogonal route from any start port to any end port.
+ * A port is {x, y, dir, stub, cost, own}: `dir` is the side of the shape it sits
+ * on, `stub` how far to run straight from it, and `own` keeps other lines, even of
+ * the same fan, off that run so a label can sit there.
+ */
+function search({ starts, ends, obstacles, borders, hs, vs, bounds, work }) {
+  const inside = (x, y) => obstacles.some((r) => x > r.x && x < r.x + r.w && y > r.y && y < r.y + r.h);
+  const tipOf = (p) => { const d = DIRS[DIR_INDEX[p.dir]]; return [p.x + d[0] * p.stub, p.y + d[1] * p.stub]; };
+  const S = starts.map((p) => ({ p, tip: tipOf(p) })).filter((q) => !inside(...q.tip));
+  const T = ends.map((p) => ({ p, tip: tipOf(p) })).filter((q) => !inside(...q.tip));
+  if (!S.length || !T.length) return null;
+
+  const must = [[], []];
+  for (const q of [...S, ...T]) { must[0].push(q.tip[0]); must[1].push(q.tip[1]); }
+  const rawX = [bounds.x0 + 14, bounds.x1 - 14], rawY = [bounds.y0 + 14, bounds.y1 - 14];
+  for (const r of obstacles) { for (const d of [2, HUG_GAP + 1]) { rawX.push(r.x - d, r.x + r.w + d); rawY.push(r.y - d, r.y + r.h + d); } }
+  for (const r of borders) {
+    rawX.push(r.x - 14, r.x + 14, r.x + r.w - 14, r.x + r.w + 14);
+    rawY.push(r.y - 14, r.y + 14, r.y + r.h - 14, r.y + r.h + 14);
+  }
+  for (const s of vs) { rawX.push(s.c - LINE_GAP, s.c + LINE_GAP); if (s.fan) must[0].push(s.c); }
+  for (const s of hs) { rawY.push(s.c - LINE_GAP, s.c + LINE_GAP); if (s.fan) must[1].push(s.c); }
+  const grid = (raw, exact, lo, hi) => {
+    const base = sortedLines([...raw, ...exact], lo, hi);
+    const mids = [];
+    for (let i = 0; i + 1 < base.length; i++) if (base[i + 1] - base[i] > 20) mids.push((base[i] + base[i + 1]) / 2);
+    // ports and trunks must be hit exactly; other lines give way to them
+    const keep = [...base, ...mids].filter((v) => !exact.some((e) => e !== v && Math.abs(e - v) <= 3));
+    return [...new Set([...keep, ...exact])].sort((a, b) => a - b);
+  };
+  const xs = grid(rawX, must[0], bounds.x0, bounds.x1), ys = grid(rawY, must[1], bounds.y0, bounds.y1);
+  const nx = xs.length, ny = ys.length;
+  const at = (arr, v) => arr.findIndex((a) => Math.abs(a - v) < 0.01);
+
+  // cost of each step along each grid line, worked out when first needed
+  const stepsH = new Array(ny), stepsV = new Array(nx);
+  const steps = (h, k) => {
+    const store = h ? stepsH : stepsV;
+    if (store[k]) return store[k];
+    const c = h ? ys[k] : xs[k], along = h ? xs : ys;
+    const blocks = obstacles.filter((r) => (h ? c > r.y && c < r.y + r.h : c > r.x && c < r.x + r.w)).map((r) => (h ? [r.x, r.x + r.w] : [r.y, r.y + r.h]));
+    const par = (h ? hs : vs).filter((s) => Math.abs(s.c - c) < LINE_GAP);
+    const acr = (h ? vs : hs).filter((s) => s.a < c && s.b > c);
+    const near = obstacles.filter((r) => (h ? c > r.y - HUG_GAP && c < r.y + r.h + HUG_GAP : c > r.x - HUG_GAP && c < r.x + r.w + HUG_GAP));
+    const out = new Float64Array(along.length);
+    for (let i = 0; i + 1 < along.length; i++) {
+      const a = along[i], b = along[i + 1];
+      out[i] = blocks.some(([p, q]) => b > p && a < q) ? Infinity
+        : b - a + borderCost(borders, h, c, a, b) + hugCost(near, h, c, a, b) + stretchCost(c, a, b, par, acr);
+    }
+    return (store[k] = out);
+  };
+
+  const N = nx * ny * 4;
+  work.steps += N / 8; // setting up the grid counts too
+  const dist = new Float64Array(N).fill(Infinity), prev = new Int32Array(N).fill(-1);
+  const from = new Map(), goals = new Map();
+  const stubCost = (q) => {
+    const h = q.p.dir === 'l' || q.p.dir === 'r';
+    const [a, b] = h ? [q.p.x, q.tip[0]] : [q.p.y, q.tip[1]];
+    const lo = Math.min(a, b), hi = Math.max(a, b), c = h ? q.p.y : q.p.x;
+    const own = (list) => (q.p.own ? list.map((s) => ({ ...s, fan: false })) : list);
+    return q.p.cost + hi - lo + borderCost(borders, h, c, lo, hi) + stretchCost(c, lo, hi, own(h ? hs : vs), own(h ? vs : hs));
+  };
+  for (const q of T) {
+    const cell = at(ys, q.tip[1]) * nx + at(xs, q.tip[0]);
+    if (!goals.has(cell)) goals.set(cell, []);
+    goals.get(cell).push({ q, dir: DIR_INDEX[OPPOSITE[q.p.dir]], cost: stubCost(q) });
+  }
+  // distance to the box around the end ports: never more than the real distance
+  const gx = T.map((q) => q.tip[0]), gy = T.map((q) => q.tip[1]);
+  const [x0, x1, y0, y1] = [Math.min(...gx), Math.max(...gx), Math.min(...gy), Math.max(...gy)];
+  const floor = Math.min(...[...goals.values()].flat().map((g) => g.cost));
+  const guess = (i, j) => (Math.max(0, x0 - xs[i], xs[i] - x1) + Math.max(0, y0 - ys[j], ys[j] - y1)) * (1 - JOIN) + floor;
+  const heap = new Heap();
+  for (const q of S) {
+    const i = at(xs, q.tip[0]), j = at(ys, q.tip[1]);
+    const st = ((j * nx + i) << 2) | DIR_INDEX[q.p.dir], c = stubCost(q);
+    if (c < dist[st]) { dist[st] = c; from.set(st, q); heap.push(c + guess(i, j), st); }
+  }
+  let best = null, bestCost = Infinity;
+  const done = new Uint8Array(N);
+  while (heap.size) {
+    const st = heap.pop();
+    if (done[st]) continue;
+    done[st] = 1;
+    work.steps += 1;
+    const d = st & 3, cell = st >> 2, i = cell % nx, j = (cell / nx) | 0, g = dist[st];
+    if (g + guess(i, j) >= bestCost) break;
+    for (const goal of goals.get(cell) || []) {
+      if (((d + 2) & 3) === goal.dir) continue;
+      const c = g + goal.cost + (d === goal.dir ? 0 : BEND);
+      if (c < bestCost) { bestCost = c; best = { st, q: goal.q }; }
+    }
+    for (let nd = 0; nd < 4; nd++) {
+      if (((d + 2) & 3) === nd) continue;
+      const ni = i + DIRS[nd][0], nj = j + DIRS[nd][1];
+      if (ni < 0 || nj < 0 || ni >= nx || nj >= ny) continue;
+      const h = nd === 0 || nd === 2;
+      const c = steps(h, h ? j : i)[h ? Math.min(i, ni) : Math.min(j, nj)];
+      if (c === Infinity) continue;
+      const ns = ((nj * nx + ni) << 2) | nd;
+      const ng = g + c + (nd === d ? 0 : BEND);
+      if (ng < dist[ns] - 1e-9) { dist[ns] = ng; prev[ns] = st; from.delete(ns); heap.push(ng + guess(ni, nj), ns); }
+    }
+  }
+  if (!best) return null;
+  const pts = [[best.q.p.x, best.q.p.y]];
+  let st = best.st;
+  for (;;) {
+    const cell = st >> 2;
+    pts.push([xs[cell % nx], ys[(cell / nx) | 0]]);
+    if (prev[st] < 0 || from.has(st)) break;
+    st = prev[st];
+  }
+  const q = from.get(st);
+  pts.push([q.p.x, q.p.y]);
+  return { points: simplify(pts.reverse()), start: q.p, end: best.q.p };
+}
+
+/**
+ * Untangle routed connectors in place.
+ * @param {object} o
+ *  lines: [{e, points, starts, ends, borders, label}] one per drawn line, where e has {from, to, kind},
+ *         and starts and ends are functions returning the ports the line may use,
+ *         and label is the size {w, h} of its label, if any
+ *  obstacles: [{x, y, w, h}] shapes to go around, already inflated
+ *  bounds: {x0, y0, x1, y1}
+ */
+function tidy({ lines, obstacles, bounds }) {
+  const pieces = new Map(lines.map((l) => [l, segmentsOf(l.points)]));
+  // The other lines, as l has to treat them. The last stretch of a labelled line is
+  // kept free for its label: a line that starts at the same shape must fork before it.
+  const others = (l) => {
+    const hs = [], vs = [];
+    for (const o of lines) {
+      if (o === l) continue;
+      const fan = sameFan(o.e, l.e), forks = o.e.from === l.e.from;
+      const segs = pieces.get(o);
+      segs.forEach((s, i) => {
+        const list = s.h ? hs : vs;
+        const need = o.label ? (s.h ? o.label.w + 30 : o.label.h + 24) : 0;
+        if (!need || i < segs.length - 1) { list.push({ c: s.c, a: s.a, b: s.b, fan }); return; }
+        // the whole stretch is asked for, even while the line itself is still squeezed
+        const kept = Math.abs(o.points[o.points.length - 1][s.h ? 0 : 1] - s.b) < 0.01 ? [s.b - need, s.b] : [s.a, s.a + need];
+        if (s.a < kept[0]) list.push({ c: s.c, a: s.a, b: kept[0], fan });
+        if (s.b > kept[1]) list.push({ c: s.c, a: kept[1], b: s.b, fan });
+        list.push({ c: s.c, a: kept[0], b: kept[1], fan: fan && !forks, label: true });
+      });
+    }
+    return { hs, vs };
+  };
+  // ports the current path uses count the same as they would for a new path
+  const portCost = (ports, p) => {
+    const hit = ports.find((q) => Math.abs(q.x - p[0]) < 1 && Math.abs(q.y - p[1]) < 3);
+    return hit ? hit.cost : 0;
+  };
+  // a line is tried again only if some other line has moved since
+  let moves = 0;
+  const work = { steps: 0 };
+  const triedAt = new Map();
+  for (let pass = 0; pass < MAX_PASSES; pass++) {
+    const queue = lines.map((l, i) => { const { hs, vs } = others(l); return { l, i, bad: clash(l.points, hs, vs, l.label) }; })
+      .filter((q) => q.bad > 20).sort((a, b) => b.bad - a.bad || a.i - b.i);
+    let changed = false;
+    for (const { l } of queue) {
+      if (work.steps > MAX_STEPS) return;
+      const { hs, vs } = others(l);
+      if (triedAt.get(l) === moves || clash(l.points, hs, vs, l.label) <= 20) continue;
+      const starts = l.starts(), ends = l.ends();
+      // the best route, and the best that keeps a straight run into the shape for the label
+      const found = (l.label ? [false, true] : [false]).map((own) => search({ starts, ends: ends.filter((p) => !!p.own === own), obstacles, borders: l.borders, hs, vs, bounds, work }));
+      const score = (pts) => pathCost(pts, hs, vs, l.borders, obstacles, l.label) + portCost(starts, pts[0]) + portCost(ends, pts[pts.length - 1]);
+      let best = null, least = score(l.points) - 5;
+      for (const f of found) if (f && score(f.points) < least) { least = score(f.points); best = f; }
+      if (best) {
+        l.points = best.points;
+        l.moved = true;
+        pieces.set(l, segmentsOf(best.points));
+        changed = true;
+        moves += 1;
+      }
+      triedAt.set(l, moves);
+    }
+    if (!changed) break; // everything is as clear as it will get
+  }
+}
+
+return { LINE_GAP: LINE_GAP, sameFan: sameFan, segmentsOf: segmentsOf, tidy: tidy };
 })();
 
 // ---- src/render/layout.js
@@ -1476,6 +1797,7 @@ const modelsOf = __m5.modelsOf; const gatewayPlaces = __m5.gatewayPlaces; const 
 const unguardedWrites = __m6.unguardedWrites;
 const textWidth = __m7.textWidth; const wrapText = __m7.wrapText;
 const astar = __m8.astar; const occupy = __m8.occupy; const simplify = __m8.simplify; const pathHits = __m8.pathHits;
+const tidy = __m9.tidy;
 
 // ---------------------------------------------------------------- mode
 
@@ -2236,8 +2558,13 @@ function layout(model, opts = {}) {
         return { xs: xsRow, w: total, h: Math.max(...row.map((id) => stack(id).h)) };
       };
       const A = rowPlace(above), Bw = rowPlace(below);
-      const gapA = above.length ? (containers.has(B) ? 30 : SAT_GAP_Y) : 0;
-      const gapB = below.length ? SAT_GAP_Y : 0;
+      // a hub with many other lines needs room for some of them to pass between it and its satellites
+      const passing = lev.filter((l) => (l.a === B || l.b === B) && !above.includes(l.a) && !above.includes(l.b) && !below.includes(l.a) && !below.includes(l.b)).length;
+      const extra = containers.has(B) ? 0 : 12 * Math.max(0, Math.min(3, passing - 4));
+      const gapA = above.length ? (containers.has(B) ? 30 : SAT_GAP_Y + extra) : 0;
+      // calls share a trunk under the agent, so a labelled one needs room for its label after the fork
+      const labelled = below.length > 1 ? lev.filter((l) => l.e.label && (below.includes(l.a) || below.includes(l.b))) : [];
+      const gapB = below.length ? SAT_GAP_Y + extra + Math.max(0, ...labelled.map((l) => labelBox(l.e.label).h + 4)) : 0;
       const mainY = A.h + gapA;
       const lefts = [-ms.w / 2, ...A.xs, ...Bw.xs];
       const rights = [ms.w / 2, ...A.xs.map((x, i) => x + size.get(above[i]).w), ...Bw.xs.map((x, i) => x + stack(below[i]).w)];
@@ -2503,8 +2830,8 @@ function layout(model, opts = {}) {
     for (const l of links) {
       const r = verts.get(l.u).rank;
       const y1 = Y.get(l.u) + l.ou, y2 = Y.get(l.v) + l.ov;
-      hops[r].push({ l, y1, y2, src: verts.get(l.u).block ? l.ch.be.e.from + '@' + Math.round(y1) : null,
-        tgt: verts.get(l.v).block ? l.ch.be.e.to + '@' + Math.round(y2) : null, last: !verts.get(l.v).dummy });
+      hops[r].push({ l, y1, y2, src: verts.get(l.u).block ? `${l.ch.be.e.from}@${Math.round(y1)}@${l.ch.be.e.kind}` : null,
+        tgt: verts.get(l.v).block ? `${l.ch.be.e.to}@${Math.round(y2)}@${l.ch.be.e.kind}` : null, last: !verts.get(l.v).dummy });
     }
     const gaps = [];
     const trackOf = new Map(); // hop -> track index
@@ -2558,7 +2885,7 @@ function layout(model, opts = {}) {
         if (Math.abs(h.y1 - h.y2) > 1) {
           const t = trackOf.get(h) || 0;
           need = Math.max(need, 22 + t * TRACK + (lab ? lab.w + 30 : 30) + extra);
-        } else if (lab) need = Math.max(need, lab.w + 40 + extra);
+        } else if (lab) need = Math.max(need, trackSpan + lab.w + 40 + extra);
       }
       need = Math.max(need, trackSpan + 30);
       gaps.push(Math.ceil(need));
@@ -2795,17 +3122,40 @@ function layout(model, opts = {}) {
     routed.set(e, { points, how });
   };
 
+  // Calls of one kind that fan out to the same side of a shape share a port and a trunk.
+  const trunkPorts = new Map(); // satellite edge -> fraction along the bottom of its main shape
+  {
+    const byMain = new Map();
+    for (const e of edges) {
+      const info = satInfo.get(e);
+      if (!satEdges.has(e) || info.side !== 'below' || info.of < 2) continue;
+      const M = outNodes[info.main], S = outNodes[info.sat];
+      const dx = S.x + S.w / 2 - (M.x + M.w / 2);
+      const key = `${e.kind}|${Math.abs(dx) < 10 ? 0 : Math.sign(dx)}`;
+      if (!byMain.has(M.id)) byMain.set(M.id, new Map());
+      const groups = byMain.get(M.id);
+      if (!groups.has(key)) groups.set(key, { es: [], xs: [] });
+      groups.get(key).es.push(e); groups.get(key).xs.push(dx);
+    }
+    for (const groups of byMain.values()) {
+      const list = [...groups.values()].sort((p, q) => mean(p.xs) - mean(q.xs));
+      list.forEach((g, i) => { for (const e of g.es) trunkPorts.set(e, list.length === 1 ? (Math.sign(mean(g.xs)) + 2) / 4 : (i + 1) / (list.length + 1)); });
+    }
+  }
+
   // 1. satellite edges (straight or one elbow)
   for (const e of edges) {
     if (!satEdges.has(e)) continue;
     const info = satInfo.get(e);
     const M = outNodes[info.main], S = outNodes[info.sat];
-    const frac = (info.slot + 1) / (info.of + 1);
+    const frac = trunkPorts.has(e) ? trunkPorts.get(e) : (info.slot + 1) / (info.of + 1);
     const fm = info.of === 1 && info.side === 'below' && M.m.loop ? Math.max(0.75, Math.min(0.9, 0.5 + (M.m.loopW / 2 + 6) / M.w)) : frac;
     let pm, ps;
     if (info.side === 'above') { pm = port(M, 'u', fm); ps = port(S, 'd', 0.5); } else { pm = port(M, 'd', fm); ps = port(S, 'u', 0.5); }
     if (info.side === 'above' && S.m.shape === 'doc') ps.y -= 2;
-    useFrac(M.id, info.side === 'above' ? 'u' : 'd', fm);
+    // nearly in line: join the shape where the line runs straight
+    if (M.m.inside && Math.abs(pm.x - ps.x) < 10) pm.x = ps.x;
+    useFrac(M.id, info.side === 'above' ? 'u' : 'd', (pm.x - M.x) / M.w);
     const midY = Math.round((pm.y + ps.y) / 2);
     const fromMain = e.from === M.id;
     const p1 = fromMain ? pm : ps, p2 = fromMain ? ps : pm;
@@ -2919,6 +3269,84 @@ function layout(model, opts = {}) {
     return best.points;
   }
 
+  // 5. take up lines that overlap, crowd or cross others and route them again
+  {
+    const flat = { act: [0, 0], cap: [22, 22], doc: [4, 4], cyl: [8, 8], slab: [20, 20], hook: [14, 4] };
+    /** Every port a line may use on a shape, with sides in order of preference. */
+    const portsOf = (n, sides, towards, label, arrow) => {
+      const out = [];
+      const f = n.fp;
+      sides.forEach((side, rank) => {
+        const across = side === 'l' || side === 'r';
+        const add = (frac) => {
+          const p = port(n, side, frac);
+          if (side === 'd' && n.m.shape === 'doc') p.y -= 2;
+          const ext = side === 'r' ? f.x + f.w - p.x : side === 'l' ? p.x - f.x : side === 'u' ? p.y - f.y : f.y + f.h - p.y;
+          // the middle is the natural place to join a shape
+          const at = { x: p.x, y: p.y, dir: side, stub: Math.max(0, ext) + (arrow ? 20 : 14), cost: rank * 60 + Math.abs(frac - 0.5) * (across ? 80 : 16) };
+          // a labelled line may also ask for a straight run to carry its label
+          if (label) out.push({ ...at, own: true, stub: at.stub + (across ? label.w + 16 : label.h + 10) });
+          out.push(at);
+        };
+        if (tips(n) || !flat[n.m.shape] || (across && ['cap', 'slab', 'hook'].includes(n.m.shape))) { add(0.5); return; }
+        const len = across ? n.h : n.w;
+        let lo = across ? 12 : flat[n.m.shape][0] + 12, hi = len - (across ? 12 : flat[n.m.shape][1] + 12);
+        if (side === 'u') {
+          if (n.m.badge) hi = Math.min(hi, n.w - n.m.badgeW - 2);
+          if (n.m.lock || n.m.untrusted || n.m.det) lo = Math.max(lo, n.m.untrusted && (n.m.lock || n.m.det) ? 44 : 20);
+        }
+        if (across && side === 'r' && n.m.badge) lo = Math.max(lo, 18);
+        const loop = side === 'd' && n.m.loop ? n.m.loopW / 2 + 6 : 0;
+        const spots = [len / 2];
+        for (let d = 14; d <= len / 2; d += 14) spots.push(len / 2 - d, len / 2 + d);
+        // in line with the other end, so the line can run straight
+        for (const v of towards) spots.push(across ? v.y - n.y : v.x - n.x);
+        const seen = [];
+        for (const v of spots) {
+          if (v < lo || v > hi || (loop && Math.abs(v - len / 2) < loop) || seen.some((w) => Math.abs(w - v) < 0.5)) continue;
+          seen.push(v);
+          add(v / len);
+        }
+      });
+      return out;
+    };
+    const centre = (n) => ({ x: n.x + n.w / 2, y: n.y + n.h / 2 });
+    const lines = new Map();
+    for (const e of edges) {
+      const r = routed.get(e);
+      if (!r) continue;
+      const key = `${e.from}|${e.to}|${e.kind}`;
+      if (lines.has(key)) { lines.get(key).all.push(e); continue; }
+      const a = outNodes[e.from], b = outNodes[e.to];
+      const allowed = new Set(crossed(e));
+      let ss, ts;
+      if (r.how === 'runs') { ss = ['d']; ts = ['u']; }
+      else if (r.how === 'sat') { ss = b.y > a.y ? ['d'] : ['u']; ts = b.y > a.y ? ['u'] : ['d']; }
+      else {
+        // leave and arrive in the direction of travel; the far sides come last
+        const dx = b.x >= a.x + a.w ? 1 : a.x >= b.x + b.w ? -1 : 0, dy = b.y >= a.y + a.h ? 1 : a.y >= b.y + b.h ? -1 : 0;
+        const v = dy >= 0 ? ['d', 'u'] : ['u', 'd'];
+        if (dx > 0) { ss = ['r', ...v]; ts = ['l', v[1], v[0]]; }
+        else if (dx < 0) { ss = [...v, 'l']; ts = [v[1], v[0], 'r']; }
+        else { ss = [v[0], 'r', 'l']; ts = [v[1], 'l', 'r']; }
+      }
+      const others = (n) => edges.filter((o) => routed.has(o) && (o.from === n.id || o.to === n.id)).flatMap((o) => {
+        const p = routed.get(o).points; return [o.from === n.id ? p[0] : p[p.length - 1]];
+      }).map(([x, y]) => ({ x, y }));
+      let label = e.label || e.context ? labelBox(e.label, e.context) : null;
+      // order numbers sit on the line too, between the label and the arrowhead
+      const marks = (e.order || []).length * ORDER_STEP;
+      if (marks) label = label ? { w: label.w + marks + 12, h: label.h } : { w: marks, h: 20 };
+      const line = { e, all: [e], points: r.points, label,
+        borders: containerRects.map((c) => ({ x: c.x, y: c.y, w: c.w, h: c.h, allowed: r.how === 'runs' || allowed.has(c.id) })),
+        starts: () => portsOf(a, ss, [centre(b), ...others(b)]), ends: () => portsOf(b, ts, [centre(a), ...others(a)], label, true) };
+      lines.set(key, line);
+    }
+    const obstacles = [...nodeRects, ...tabRects].map((r) => ({ x: r.x - 8, y: r.y - 8, w: r.w + 16, h: r.h + 16 }));
+    tidy({ lines: [...lines.values()], obstacles, bounds: { x0: 0, y0: 0, x1: width, y1: height } });
+    for (const l of lines.values()) if (l.moved) for (const e of l.all) routed.set(e, { points: l.points, how: routed.get(e).how === 'sat' ? 'sat' : 'tidy' });
+  }
+
   // ---------- labels, gates, numbers
   const placedLabels = [];
   const labelObstacles = Object.values(outNodes).map((n) => n.fp);
@@ -2982,18 +3410,17 @@ function layout(model, opts = {}) {
         segs.push({ i, x: (x1 + x2) / 2, y: (y1 + y2) / 2, score, horiz, x1, x2, y1, y2 });
       }
       segs.sort((p, q) => q.score - p.score || p.i - q.i);
+      // on the best piece of line first: its middle, then nearer the ends, then anywhere along it
       const cands = [];
       for (const s of segs) {
-        cands.push([s.x, s.y]);
-        if (s.horiz) { const L2 = Math.abs(s.x2 - s.x1); cands.push([Math.min(s.x1, s.x2) + L2 * 0.3, s.y], [Math.min(s.x1, s.x2) + L2 * 0.7, s.y]); } else {
-          const L2 = Math.abs(s.y2 - s.y1); cands.push([s.x, Math.min(s.y1, s.y2) + L2 * 0.3], [s.x, Math.min(s.y1, s.y2) + L2 * 0.7]);
-        }
+        const L2 = Math.abs(s.x2 - s.x1) + Math.abs(s.y2 - s.y1);
+        const along = [0.5, 0.3, 0.7];
+        for (let d = 10; d < L2; d += 8) along.push(d / L2);
+        for (const t of along) cands.push([s.x1 + (s.x2 - s.x1) * t, s.y1 + (s.y2 - s.y1) * t]);
       }
-      // crowded: slide along every segment before accepting an overlap
-      for (const s of segs) {
-        for (const t of [0.4, 0.6, 0.2, 0.8, 0.1, 0.9]) cands.push([s.x1 + (s.x2 - s.x1) * t, s.y1 + (s.y2 - s.y1) * t]);
-      }
-      // how much of the label at c would cover something else
+      const otherLines = edges.filter((o) => routed.has(o) && !(o.from === e.from && o.to === e.to && o.kind === e.kind)).map((o) => routed.get(o).points);
+      // how much of the label at c would cover something else; on another line, or on a
+      // trunk several lines share, nobody could tell whose label it is
       const overlap = (c) => {
         const x = c[0] - lb.w / 2, y = c[1] - lb.h / 2;
         let sum = 0;
@@ -3001,6 +3428,9 @@ function layout(model, opts = {}) {
           const w = Math.min(x + lb.w, q.x + q.w) - Math.max(x, q.x), h = Math.min(y + lb.h, q.y + q.h) - Math.max(y, q.y);
           if (w > 0 && h > 0) sum += w * h;
         }
+        // a bend hidden behind the label makes the line look broken
+        for (let i = 1; i + 1 < pts.length; i++) if (Math.abs(pts[i][0] - c[0]) < lb.w / 2 + 6 && Math.abs(pts[i][1] - c[1]) < lb.h / 2 + 6) sum += 150;
+        for (const p of otherLines) if (pathHits(p, [{ x: x + 2, y: y + 2, w: lb.w - 4, h: lb.h - 4 }])) sum += 600;
         return sum;
       };
       let least = Infinity;
@@ -3065,7 +3495,7 @@ return { normView: normView, viewFilter: viewFilter, SIDE_WORD: SIDE_WORD, PROVI
 })();
 
 // ---- src/render/legend.js
-const __m10 = (function () {
+const __m11 = (function () {
 // Automatic legend (key) for a rendered AMN diagram.
 //
 // AMN is a new notation, so every rendered diagram carries a key that shows
@@ -3326,13 +3756,13 @@ return { legendItems: legendItems, MAX_KEY_ROWS: MAX_KEY_ROWS, legendWidth: lege
 })();
 
 // ---- src/render/svg.js
-const __m9 = (function () {
+const __m10 = (function () {
 // Draw a laid-out AMN model as a standalone SVG string.
 
 const AMN_NAME = __m5.AMN_NAME; const GATE_GLYPHS = __m5.GATE_GLYPHS; const SITE_URL = __m5.SITE_URL; const TYPE_GLYPHS = __m5.TYPE_GLYPHS; const gateBy = __m5.gateBy;
 const f = __m7.f; const glyph = __m7.glyph; const rrect = __m7.rrect; const hexa = __m7.hexa; const doc = __m7.doc; const cyl = __m7.cyl; const diamond = __m7.diamond; const octa = __m7.octa; const slab = __m7.slab; const circleEvent = __m7.circleEvent; const esc = __m7.esc; const textWidth = __m7.textWidth; const hookBox = __m7.hookBox; const detMark = __m7.detMark; const warnMark = __m7.warnMark; const KIND_GLYPH = __m7.KIND_GLYPH; const START_GLYPH = __m7.START_GLYPH; const END_GLYPH = __m7.END_GLYPH; const ENV_GLYPH = __m7.ENV_GLYPH; const FAMILY_CLASS = __m7.FAMILY_CLASS; const orderMark = __m7.orderMark;
 const ORDER_STEP = __m3.ORDER_STEP;
-const drawLegend = __m10.drawLegend; const legendWidth = __m10.legendWidth;
+const drawLegend = __m11.drawLegend; const legendWidth = __m11.legendWidth;
 
 /** Glyph for a store or tool, picked by its `type` when it has one. */
 function typedGlyph(kind, el, fallback) {
@@ -3702,7 +4132,7 @@ return { css: css, pathD: pathD, toSVG: toSVG };
 const __m2 = (function () {
 // AMN renderer: automatic layout and SVG output.
 const layout = __m3.layout; const viewFilter = __m3.viewFilter;
-const toSVG = __m9.toSVG;
+const toSVG = __m10.toSVG;
 
 /**
  * Render a model to a standalone SVG string.
@@ -3722,7 +4152,7 @@ return { layout: layout, viewFilter: viewFilter, render: render };
 })();
 
 // ---- src/parse.js
-const __m11 = (function () {
+const __m12 = (function () {
 // @ts-check
 /**
  * AMN text syntax → JSON model, following docs/model.md section 5.
@@ -4615,7 +5045,7 @@ return { AmnSyntaxError: AmnSyntaxError, tokenize: tokenize, parse: parse };
 })();
 
 // ---- src/print.js
-const __m12 = (function () {
+const __m13 = (function () {
 // @ts-check
 /**
  * JSON model → canonical AMN text (docs/model.md, "Printing JSON back to text").
@@ -5183,8 +5613,8 @@ const __m1 = (function () {
 // DOM, own styles, no network requests except an explicit `src` URL).
 
 const render = __m2.render; const viewFilter = __m2.viewFilter;
-const parse = __m11.parse;
-const print = __m12.print;
+const parse = __m12.parse;
+const print = __m13.print;
 const coreKind = __m4.coreKind; const FAMILY = __m4.FAMILY;
 const displayLabel = __m3.displayLabel;
 
@@ -5818,7 +6248,7 @@ return { availableViews: availableViews, defaultView: defaultView, isLowValueSte
 })();
 
 // ---- src/mermaid.js
-const __m13 = (function () {
+const __m14 = (function () {
 // @ts-check
 /**
  * AMN → Mermaid flowchart export.
@@ -6215,9 +6645,9 @@ const __m0 = (function () {
 // Browser entry point: registers <amn-viewer> and exposes window.AMN.
 
 const AmnViewer = __m1.AmnViewer; const defineViewer = __m1.defineViewer;
-const parse = __m11.parse;
-const print = __m12.print;
-const toMermaid = __m13.toMermaid;
+const parse = __m12.parse;
+const print = __m13.print;
+const toMermaid = __m14.toMermaid;
 const lint = __m6.lint;
 const render = __m2.render; const layout = __m2.layout; const viewFilter = __m2.viewFilter;
 

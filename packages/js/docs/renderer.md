@@ -59,6 +59,15 @@ inside are dropped.
    the best free segment with a white halo, and labels of parallel connectors
    between the same two elements are merged with ` · `. A gate mark is drawn
    only on the calls the `unguarded-write` lint rule flags.
+9. **Clearing up.** `src/render/tidy.js` then scores every line: pixels run on
+   top of or within 12 px of another line, crossings, bends, short jogs, running
+   along a box or a shape, and whether its label has a stretch of line to
+   itself. Lines that score badly are taken up, worst first, and routed again
+   around the rest, with a choice of ports along each side; a new route is kept
+   only if it scores better. Only lines of one fan (same kind, and the same
+   source or the same target) may share a trunk, and a fan forks early enough
+   to leave room for the labels on its branches. The work is capped by a count
+   of search steps, not by time, so the drawing never depends on the machine.
 
 The output is deterministic: no randomness, stable sorts, and model order as
 the tie-breaker.
@@ -110,8 +119,9 @@ resources are fetched.
 ## Known limits
 
 Dense diagrams (more than about 25 elements) can get busy around the
-channels where many connectors meet, and labels can crowd each other on the
-right-hand side of wide diagrams. Elements placed outside a
+channels where many connectors meet. Some crossings cannot be avoided, and past
+the search cap (roughly 60 connected elements) the remaining lines keep their
+first route, which may overlap. Elements placed outside a
 container that sit between elements inside it in the flow (a decision written
 at the top level of an otherwise enclosed flow) produce long connectors in
 and out of the container.
