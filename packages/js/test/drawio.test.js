@@ -111,3 +111,27 @@ test('amn drawio writes a file and checks --icons', async () => {
   assert.equal(await main(['drawio', src, '--icons=png'], io), 2);
   assert.match(err, /unknown icons 'png'/);
 });
+
+test('markup in any field of a JSON model stays text', () => {
+  const bad = '"><script>x</script>';
+  const src = JSON.parse(fs.readFileSync(path.join(dir, '08-code-review.json'), 'utf8'));
+  let tried = 0;
+  const visit = (o) => {
+    for (const k of Object.keys(o)) {
+      const was = o[k];
+      if (was && typeof was === 'object') { visit(was); continue; }
+      o[k] = bad;
+      let xml = null;
+      try { xml = toDrawio(src); } catch { /* a model this broken is refused */ }
+      if (xml) {
+        wellFormed(xml);
+        // draw.io reads these three as HTML, so text in them is escaped twice
+        assert.doesNotMatch(xml, /\s(?:label|value|tooltip)="[^"]*&lt;script/);
+        tried++;
+      }
+      o[k] = was;
+    }
+  };
+  visit({ elements: src.elements.slice(0, 40), connectors: src.connectors });
+  assert.ok(tried > 50, `${tried} fields`);
+});

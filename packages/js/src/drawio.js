@@ -283,7 +283,7 @@ function drawNode(C, n, id, parent, ox, oy, tinted) {
     style += 'whiteSpace=nowrap;verticalLabelPosition=bottom;labelPosition=center;align=center;verticalAlign=top;spacingTop=2;';
   }
   C.vertex(style, bx - ox, by - oy, o.w, o.h, { id, parent, value: labelHtml(m.lines, m.sub),
-    props: { amn: libraryName(kind, el, n.delegated), amnId: n.id, tooltip: el.description || el.note } });
+    props: { amn: libraryName(kind, el, n.delegated), amnId: n.id, tooltip: esc(el.description || '') } });
 
   // everything below sits on the shape: positions from svg.js, made relative to it
   const x = n.x - bx, y = n.y - by, cx = x + n.w / 2, cy = y + n.h / 2;
