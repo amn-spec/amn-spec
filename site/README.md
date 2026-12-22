@@ -30,7 +30,7 @@ node --test site/test/build.test.mjs
 
 1. In Vercel, **Add New → Project** and import `amn-spec/amn-spec`.
 2. Leave every setting as detected (framework "Other", root directory `./`). Vercel reads `vercel.json`.
-3. Deploy. Each push to `main` redeploys, and each pull request gets a preview URL.
+3. Deploy. Each push to `main` redeploys. Other branches and pull requests are not deployed (`git.deploymentEnabled` in `vercel.json`); use `node site/serve.mjs` to look at a change.
 
 The site is fully static, so it stays well within the Hobby plan's limits.
 
@@ -50,5 +50,5 @@ The site is fully static, so it stays well within the Hobby plan's limits.
 | `src/pages/*.mjs` | One module per page; each exports `pages(ctx)` |
 | `src/lessons/*.amn` | The first small diagrams on the Learn page, in teaching order |
 | `src/assets/` | `site.css`, `site.js`, and `play.js` for the playground |
-| `serve.mjs` | Local preview server |
+| `serve.mjs` | Local preview server, reachable from this machine only |
 | `test/` | Build, link and example checks |

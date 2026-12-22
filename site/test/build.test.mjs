@@ -136,7 +136,7 @@ test('pages fit the Content-Security-Policy: no inline code, only allowed hosts'
     const src = fs.readFileSync(f, 'utf8');
     const rel = path.relative(out, f);
     for (const [, attrs] of src.matchAll(/<script\b([^>]*)>/g)) {
-      assert.ok(/\ssrc="\/[^/]/.test(attrs) || /type="(text\/amn|application\/json)"/.test(attrs), `${rel}: inline or remote script`);
+      assert.ok(/\ssrc="\/[^/]/.test(attrs) || /type="(text\/amn|application\/(ld\+)?json)"/.test(attrs), `${rel}: inline or remote script`);
     }
     assert.doesNotMatch(src.replace(/<script[\s\S]*?<\/script>/g, ''), /<[^>]+\son[a-z]+\s*=/i, `${rel}: inline event handler`);
     for (const [, host] of src.matchAll(/<(?:img|link rel="stylesheet")[^>]+(?:src|href)="(https?:\/\/[^/"]+)/g)) assert.ok(csp.includes(host), `${rel}: ${host}`);
