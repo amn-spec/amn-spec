@@ -35,4 +35,4 @@ amn
 
 ## Why not an existing kind?
 
-v0.2 keeps the catalogue small on purpose. Explain why an existing kind with an attribute, or plain boxes and arrows, cannot say this.
+AMN keeps its catalogue small on purpose. Explain why an existing kind with an attribute, or plain boxes and arrows, cannot say this.

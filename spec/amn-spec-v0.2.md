@@ -13,8 +13,6 @@ The six facts are the things a reviewer needs and an ordinary flowchart leaves o
 5. **What each tool does and who provides it**: read, write or irreversible; built into the harness, an MCP server, an outside API or your own code.
 6. **Where something must say yes, and what is plain code**: gates (a person, a check or a model approves) and hooks (code the harness runs).
 
-> **What changed from v0.1.** An adversarial review found v0.1 too heavy. v0.2 keeps the six facts and cuts everything else: 36 element kinds became 17 (18 since the gateway was added), nine connectors became four, five views became one diagram (plus a run mode), and fourteen numbered rules became one error and eleven named warnings. The [model reference](../docs/model.md#removed-kinds) lists every removed kind and what to write instead; the parsers say the same in their error messages.
-
 ## Why AMN
 
 Agent systems are built faster than anyone can describe them, and every team draws them differently. Process charts show steps and architecture diagrams show software structure; neither has a way to say "this agent runs on that model, inside this sandbox, and can issue refunds through a third-party MCP server without asking anyone". That is exactly what a design review or security review needs to see.

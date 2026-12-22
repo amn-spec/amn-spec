@@ -96,7 +96,7 @@ Hook `effect` values: `block`, `modify`, `inject`, `allow`, `log`.
 
 **Containers.** Only `environment` is a container. An element sits in one by naming it in `in`, and environments nest the same way.
 
-**Removed kinds.** These v0.1 kinds are not valid in 0.2: `orchestrator`, `subagent` (use `agent`; delegation says who leads), `code-execution` (a `tool`), `retrieval` (a `tool` or `store`), `system-prompt` (now `prompt`), `few-shot` (a `prompt`), `memory` and `knowledge-source` (a `store`), `context-window`, `parallel` (delegate to several agents), `guardrail` and `approval` (a `gate`), `evaluator` (a `model-call` then a `decision`), `trust-boundary` (an environment's `trust`), `group`, `intermediate`, `error` and `model-router` (a list in `model`).
+**Names from other vocabularies.** Only the kinds above are valid. For a concept that has no kind of its own, use: an orchestrator or subagent, `agent` (delegation says who leads); code execution, `tool`; retrieval, `tool` or `store`; a system prompt or few-shot examples, `prompt`; memory or a knowledge source, `store`; parallel work, a delegate to several agents; a guardrail or approval, `gate`; an evaluator, a `model-call` then a `decision`; a trust boundary, an environment's `trust`; model routing, a list in `model`.
 
 ## 3. Connectors
 
@@ -147,11 +147,11 @@ Each step names its acting element (`from`) and, optionally, its target (`to`) a
 
 ### Header
 
-`amn ["Title"]` sets `meta.title`. `amn run ["Title"]` also sets `mode: "run"`. A v0.1 view name after `amn` (`amn flow`) is an error that says AMN 0.2 has one diagram.
+`amn ["Title"]` sets `meta.title`. `amn run ["Title"]` also sets `mode: "run"`. A view name after `amn` (`amn flow`) is an error: there is one diagram.
 
 ### Declarations
 
-`<keyword> <id> ["Label"] <clauses…>` declares one element. Several elements of the same keyword can share a line: `agent sec "Security", cor "Correctness" on fast` declares both and the trailing clauses apply to **each**. The ids on such a line are declared first, in order; then the clauses are applied to each element in turn. Declaring the same id twice is an error. A removed v0.1 keyword (`orchestrator`, `guardrail`, `memory`, …) is an error whose message says what to write instead.
+`<keyword> <id> ["Label"] <clauses…>` declares one element. Several elements of the same keyword can share a line: `agent sec "Security", cor "Correctness" on fast` declares both and the trailing clauses apply to **each**. The ids on such a line are declared first, in order; then the clauses are applied to each element in turn. Declaring the same id twice is an error. An unknown keyword is an error; for common ones (`orchestrator`, `guardrail`, `memory`, …) the message says what to write instead.
 
 Clauses:
 
@@ -195,7 +195,7 @@ A **ref** `k:id` names an element. If no element with that id exists by the end 
 - `=>>` makes a delegate with `returns: false`.
 - Options in brackets after a delegate arrow set fields on every connector that arrow makes: `=>[3]` sets `count: 3`, `=>[*]` sets `count: "*"`, `=>[async]` sets `async: true` and `=>[context=brief]` sets `context: "brief"`. `order=1` sets `order: 1`, and is the only option that also goes on `->` and `~>`. Write them in that order when there are several: `=>[*, async, context=brief, order=1]`.
 - `..>` makes a `read` connector when the left node is a context element, and a `write` connector otherwise (decided once the whole document is read).
-- `-->` and `<=` were removed; using them is an error that says what to write instead.
+- `-->` and `<=` are not AMN arrows; using them is an error that says what to write instead.
 - An inline declaration's own clause connectors come before the connectors of the arrow that leads into it.
 - An arrow into `server.tool` points at the tool element.
 
