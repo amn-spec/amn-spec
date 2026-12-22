@@ -1,5 +1,5 @@
 export function pages() {
-  return [{ file: '404.html', urlPath: '/404', title: 'Not found', body: `
+  return [{ file: '404.html', urlPath: '/404', title: 'Not found', noindex: true, body: `
 <section class="wrap hero">
   <span class="eyebrow">404</span>
   <h1>This page ended silently.</h1>

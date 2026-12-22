@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { build, iconFor, stats } from '../build.mjs';
+import { build, iconFor, stats, ORIGIN } from '../build.mjs';
 import { markdown, slugify } from '../lib/markdown.mjs';
 import { markNew, orderSections } from '../src/pages/learn.mjs';
 import * as catalogue from '../../packages/js/src/catalogue.js';
@@ -85,6 +85,41 @@ test('the lessons have no lint findings, and Learn runs basic, realistic, comple
   const page = fs.readFileSync(path.join(out, 'learn.html'), 'utf8');
   const at = ['id="basic"', 'id="realistic"', 'id="complex"', 'id="next"'].map((s) => page.indexOf(s));
   assert.ok(at.every((n, i) => n > (i ? at[i - 1] : 0)), String(at));
+});
+
+test('every page has its own canonical link, title and description, and is in the sitemap', () => {
+  const locs = [...fs.readFileSync(path.join(out, 'sitemap.xml'), 'utf8').matchAll(/<loc>([^<]+)<\/loc>/g)].map((m) => m[1]);
+  assert.equal(locs.length, html.length - 1, 'all but the 404 page');
+  const seen = { title: new Set(), description: new Set() };
+  const canonicals = [];
+  for (const f of html) {
+    const page = fs.readFileSync(f, 'utf8');
+    const canonical = page.match(/<link rel="canonical" href="([^"]+)">/);
+    if (path.basename(f) === '404.html') { assert.ok(!canonical && page.includes('content="noindex"')); continue; }
+    canonicals.push(canonical[1]);
+    assert.ok(resolves(canonical[1].slice(ORIGIN.length)), canonical[1]);
+    for (const [k, re] of [['title', /<title>([^<]+)/], ['description', /<meta name="description" content="([^"]+)"/]]) {
+      const v = page.match(re)[1];
+      assert.ok(!seen[k].has(v), `duplicate ${k}: ${v}`);
+      seen[k].add(v);
+    }
+  }
+  assert.deepEqual(canonicals.sort(), locs.sort());
+});
+
+test('robots.txt, llms.txt and the Markdown copies point at things that exist', () => {
+  const text = (f) => fs.readFileSync(path.join(out, f), 'utf8');
+  assert.ok(text('robots.txt').includes(`Sitemap: ${ORIGIN}/sitemap.xml`));
+  assert.ok(fs.existsSync(path.join(out, 'assets/og.png')));
+  const repo = 'https://github.com/amn-spec/amn-spec/';
+  for (const f of ['llms.txt', 'spec.md', 'reference.md', 'cheatsheet.md']) {
+    const prose = text(f).replace(/^```[\s\S]*?^```/gm, '');
+    for (const [, href] of prose.matchAll(/\]\(([^)\s]+)\)/g)) {
+      if (href.startsWith(ORIGIN)) assert.ok(resolves(href.slice(ORIGIN.length)), `${f} -> ${href}`);
+      else if (href.startsWith(repo + 'blob/main/') || href.startsWith(repo + 'tree/main/')) assert.ok(fs.existsSync(new URL('../../' + href.slice((repo + 'blob/main/').length).split('#')[0], import.meta.url)), `${f} -> ${href}`);
+      else assert.match(href, /^(https:|#)/, `${f} -> ${href}`);
+    }
+  }
 });
 
 test('markNew highlights only added lines', () => {

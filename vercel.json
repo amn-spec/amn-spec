@@ -18,6 +18,18 @@
       "headers": [{ "key": "Access-Control-Allow-Origin", "value": "*" }]
     },
     {
+      "source": "/spec.md",
+      "headers": [{ "key": "Link", "value": "<https://www.amn-spec.org/spec>; rel=\"canonical\"" }]
+    },
+    {
+      "source": "/reference.md",
+      "headers": [{ "key": "Link", "value": "<https://www.amn-spec.org/reference>; rel=\"canonical\"" }]
+    },
+    {
+      "source": "/cheatsheet.md",
+      "headers": [{ "key": "Link", "value": "<https://www.amn-spec.org/learn/cheatsheet>; rel=\"canonical\"" }]
+    },
+    {
       "source": "/(.*)",
       "headers": [
         { "key": "X-Content-Type-Options", "value": "nosniff" },
