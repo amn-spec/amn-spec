@@ -106,7 +106,7 @@ export function legendItems(L) {
   if (hasLoop) add('mark:loop', { group: 10, rank: 3, mark: hasLimits ? 'limits' : 'loop', label: hasLimits ? 'Repeats, up to a limit' : 'Repeats in a loop' });
   if (hasLock) add('mark:lock', { group: 10, rank: 4, mark: 'lock', label: 'Needs credentials' });
   if (hasDet) add('mark:det', { group: 10, rank: 6, mark: 'det', label: 'Deterministic: code, not a model' });
-  if (hasInferred) add('mark:inferred', { group: 10, rank: 5, mark: 'inferred', label: 'Inferred, not observed' });
+  if (hasInferred) add('mark:inferred', { group: 10, rank: 5, mark: 'inferred', label: 'Assumed, not confirmed' });
   return [...items.values()].sort((a, b) => a.group - b.group || a.rank - b.rank);
 }
 

@@ -179,7 +179,7 @@ test('the examples in the README, spec, lessons and skill have no warnings', () 
   for (const dir of ['examples/simple/', 'site/src/lessons/']) {
     for (const f of fs.readdirSync(new URL(dir, root))) if (f.endsWith('.amn')) texts.push([dir + f, read(dir + f)]);
   }
-  for (const f of ['README.md', 'spec/amn-spec-v0.2.md', 'skills/document-my-process/SKILL.md', 'skills/document-my-process/references/cheatsheet.md']) {
+  for (const f of ['README.md', 'spec/amn-spec-v0.2.md', 'skills/document-my-process/SKILL.md', 'skills/document-my-process/references/cheatsheet.md', 'skills/design-with-amn/SKILL.md']) {
     for (const [, body] of read(f).matchAll(/```(?:amn|text)\n(amn[ \n][\s\S]*?)```/g)) texts.push([f, body]);
   }
   assert.ok(texts.length >= 20, `found only ${texts.length} examples`);

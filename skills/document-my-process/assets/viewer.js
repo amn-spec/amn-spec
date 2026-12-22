@@ -3171,7 +3171,7 @@ function legendItems(L) {
   if (hasLoop) add('mark:loop', { group: 10, rank: 3, mark: hasLimits ? 'limits' : 'loop', label: hasLimits ? 'Repeats, up to a limit' : 'Repeats in a loop' });
   if (hasLock) add('mark:lock', { group: 10, rank: 4, mark: 'lock', label: 'Needs credentials' });
   if (hasDet) add('mark:det', { group: 10, rank: 6, mark: 'det', label: 'Deterministic: code, not a model' });
-  if (hasInferred) add('mark:inferred', { group: 10, rank: 5, mark: 'inferred', label: 'Inferred, not observed' });
+  if (hasInferred) add('mark:inferred', { group: 10, rank: 5, mark: 'inferred', label: 'Assumed, not confirmed' });
   return [...items.values()].sort((a, b) => a.group - b.group || a.rank - b.rank);
 }
 
@@ -5559,7 +5559,7 @@ class AmnViewer extends Base {
   _elementHtml(d) {
     const conList = (list) => list.length ? `<ul>${list.map((c) => `<li><button type="button" data-conn="${c.index}">${escHtml(c.kind)}: ${escHtml(c.text)}${c.label ? ` <span class="kind">(${escHtml(c.label)})</span>` : ''}</button></li>`).join('')}</ul>` : '<div class="kind">none</div>';
     return `<button type="button" class="close" data-act="close" aria-label="Close details">×</button>
-<h2>${escHtml(d.label)}${d.inferred ? '<span class="tag">inferred</span>' : '<span class="tag">observed</span>'}</h2>
+<h2>${escHtml(d.label)}${d.inferred ? '<span class="tag">assumed</span>' : ''}</h2>
 <div class="kind">${escHtml(d.kind)} · ${escHtml(d.family)}${d.container ? ` · in ${escHtml(d.container)}` : ''}</div>
 ${d.description ? `<p class="desc">${escHtml(d.description)}</p>` : ''}
 <h3>Attributes</h3><dl><dt>id</dt><dd>${escHtml(d.id)}</dd>${d.attrs.map(([k, v]) => `<dt>${escHtml(k)}</dt><dd>${escHtml(v)}</dd>`).join('')}</dl>
@@ -5570,7 +5570,7 @@ ${d.description ? `<p class="desc">${escHtml(d.description)}</p>` : ''}
   _connHtml(d) {
     const el = (id) => `<button type="button" data-el="${escHtml(id)}" style="padding:0 4px">${escHtml(id)}</button>`;
     return `<button type="button" class="close" data-act="close" aria-label="Close details">×</button>
-<h2>${escHtml(d.kind)} connector${d.inferred ? '<span class="tag">inferred</span>' : ''}</h2>
+<h2>${escHtml(d.kind)} connector${d.inferred ? '<span class="tag">assumed</span>' : ''}</h2>
 <div class="kind">${escHtml(d.text)}</div>
 <h3>Fields</h3><dl><dt>from</dt><dd>${el(d.from)}</dd><dt>to</dt><dd>${el(d.to)}</dd>${d.label ? `<dt>label</dt><dd>${escHtml(d.label)}</dd>` : ''}${d.attrs.map(([k, v]) => `<dt>${escHtml(k)}</dt><dd>${escHtml(v)}</dd>`).join('')}${d.steps.length ? `<dt>run steps</dt><dd>${d.steps.join(', ')}</dd>` : ''}</dl>`;
   }

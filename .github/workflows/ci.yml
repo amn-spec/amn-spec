@@ -57,7 +57,9 @@ jobs:
       - name: Unit and conformance tests
         run: python -m unittest discover -s packages/python/tests -t packages/python
       - name: Skill tests
-        run: python -m unittest discover -s skills/document-my-process/tests
+        run: |
+          python -m unittest discover -s skills/document-my-process/tests
+          python -m unittest discover -s skills/design-with-amn/tests
 
   generated:
     name: Generated files are up to date

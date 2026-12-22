@@ -1,12 +1,15 @@
 #!/usr/bin/env python3
-"""Copy the shared AMN assets into the document-my-process skill.
+"""Copy the shared AMN assets into the skills.
 
-The skill must work when its folder is copied on its own, so it carries its own
-copies of:
+Each skill must work when its folder is copied on its own, so each carries its
+own copies of:
 
-  packages/python/amn/*.py          -> skills/document-my-process/scripts/amn_lib/amn/
-  packages/js/dist/amn.js           -> skills/document-my-process/assets/viewer.js
+  packages/python/amn/*.py          -> skills/*/scripts/amn_lib/amn/
+  packages/js/dist/amn.js           -> skills/*/assets/viewer.js
   spec/schema/amn-0.2.schema.json   -> skills/document-my-process/references/schema.json
+
+design-with-amn also takes scripts/amn.py and references/cheatsheet.md from
+document-my-process, where they are edited.
 
 Usage (from anywhere; paths are relative to the repository root):
 
@@ -24,24 +27,31 @@ from pathlib import Path
 from typing import List, Tuple
 
 ROOT = Path(__file__).resolve().parent.parent
-SKILL = ROOT / "skills" / "document-my-process"
-LIB = SKILL / "scripts" / "amn_lib" / "amn"
+DOCUMENT = ROOT / "skills" / "document-my-process"
+DESIGN = ROOT / "skills" / "design-with-amn"
+SKILLS = (DOCUMENT, DESIGN)
+
+
+def lib(skill: Path) -> Path:
+    return skill / "scripts" / "amn_lib" / "amn"
 
 
 def pairs() -> List[Tuple[Path, Path]]:
     """Return (source, destination) for every synced file."""
-    out = [(p, LIB / p.name) for p in sorted((ROOT / "packages" / "python" / "amn").glob("*.py"))]
-    out.append((ROOT / "packages" / "js" / "dist" / "amn.js", SKILL / "assets" / "viewer.js"))
-    out.append((ROOT / "spec" / "schema" / "amn-0.2.schema.json", SKILL / "references" / "schema.json"))
+    out: List[Tuple[Path, Path]] = []
+    for skill in SKILLS:
+        out += [(p, lib(skill) / p.name) for p in sorted((ROOT / "packages" / "python" / "amn").glob("*.py"))]
+        out.append((ROOT / "packages" / "js" / "dist" / "amn.js", skill / "assets" / "viewer.js"))
+    out.append((ROOT / "spec" / "schema" / "amn-0.2.schema.json", DOCUMENT / "references" / "schema.json"))
+    for shared in ("scripts/amn.py", "references/cheatsheet.md"):
+        out.append((DOCUMENT / shared, DESIGN / shared))
     return out
 
 
 def stale_vendored() -> List[Path]:
     """Vendored .py files whose source no longer exists."""
-    if not LIB.is_dir():
-        return []
     names = {p.name for p in (ROOT / "packages" / "python" / "amn").glob("*.py")}
-    return [p for p in sorted(LIB.glob("*.py")) if p.name not in names]
+    return [p for skill in SKILLS for p in sorted(lib(skill).glob("*.py")) if p.name not in names]
 
 
 def main(argv: List[str] = None) -> int:
