@@ -92,3 +92,14 @@ test('order numbers show in labels and the key', () => {
   assert.match(out, /\|"step 2"\|/);
   assert.match(out, /intended order; same number, same time/);
 });
+
+test('markup in labels and a hostile title stay text', () => {
+  const out = toMermaid({
+    amn: '0.2', meta: { title: 'x\rconfig:\r  securityLevel: loose' }, connectors: [],
+    elements: [{ id: 'a', kind: 'agent', label: '<img src=x onerror=alert(1)>' }],
+  });
+  assert.doesNotMatch(out, /<img/);
+  assert.match(out, /#lt;img src=x/);
+  assert.match(out, /^---\ntitle: "x config: {3}securityLevel: loose"\n---\n/);
+  assert.match(toMermaid({ amn: '0.2', meta: { title: 'Refunds: v2' }, elements: [], connectors: [] }), /^---\ntitle: "Refunds: v2"\n---\n/);
+});

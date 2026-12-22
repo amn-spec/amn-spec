@@ -1,0 +1,10 @@
+# The workflow pins actions to exact commits; this proposes updates to them.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: monthly
+    groups:
+      actions:
+        patterns: ["*"]

@@ -16,12 +16,14 @@ const { chromium } = require('playwright');
 const ROOT = path.resolve(__dirname, '..', '..');
 const LIB = path.join(ROOT, 'libraries', 'drawio', 'amn.drawio.xml');
 const OUT = path.join(ROOT, 'libraries', 'preview', 'drawio.png');
-const VIEWER_URL = 'https://raw.githubusercontent.com/jgraph/drawio/dev/src/main/webapp/js/viewer-static.min.js';
+// Pinned to a commit (v33.0.7), because this script runs what it downloads.
+const DRAWIO_COMMIT = '1c1cfd357f2c81d99dd441adeea50528736f7525';
+const VIEWER_URL = `https://raw.githubusercontent.com/jgraph/drawio/${DRAWIO_COMMIT}/src/main/webapp/js/viewer-static.min.js`;
 
 async function viewerPath() {
   const i = process.argv.indexOf('--viewer');
   if (i > 0) return path.resolve(process.argv[i + 1]);
-  const p = path.join(os.tmpdir(), 'amn-drawio-viewer', 'viewer-static.min.js');
+  const p = path.join(os.tmpdir(), `amn-drawio-viewer-${DRAWIO_COMMIT.slice(0, 12)}`, 'viewer-static.min.js');
   if (!fs.existsSync(p)) {
     fs.mkdirSync(path.dirname(p), { recursive: true });
     const r = await fetch(VIEWER_URL);

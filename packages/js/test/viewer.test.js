@@ -122,3 +122,24 @@ test('a broken model shows an error instead of throwing', () => {
   el._update(true);
   assert.match(el.shadowRoot.querySelector('.canvas').innerHTML, /bad input/);
 });
+
+test('no field of a model can put markup into the diagram or the panels', () => {
+  const evil = '"><img src=x>';
+  const paths = (o, p = []) => (o && typeof o === 'object' ? Object.entries(o).flatMap(([k, v]) => [[...p, k], ...paths(v, [...p, k])]) : []);
+  const leaked = new Set();
+  const src = JSON.stringify(fixture('11'));
+  for (const p of paths(JSON.parse(src))) {
+    const m = JSON.parse(src);
+    p.slice(0, -1).reduce((o, k) => o[k], m)[p.at(-1)] = evil;
+    if (!Array.isArray(m.elements) || !Array.isArray(m.connectors)) continue;
+    const el = new viewer.AmnViewer();
+    el.connectedCallback();
+    el.model = m;
+    const sr = el.shadowRoot;
+    const check = () => { if (['.canvas', '.side', '.tabs'].some((s) => sr.querySelector(s).innerHTML.includes('<img'))) leaked.add(p.join('.')); };
+    check();
+    m.elements.forEach((e) => { el._select({ type: 'el', id: e.id }); check(); });
+    m.connectors.forEach((c, index) => { el._select({ type: 'conn', index }); check(); });
+  }
+  assert.deepEqual([...leaked], []);
+});
