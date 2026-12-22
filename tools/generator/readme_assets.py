@@ -56,10 +56,7 @@ def save(name, svg):
 
 
 # ---------------------------------------------------------------- banner
-def arrow(x1, y, x2, color, kind="seq"):
-    if kind == "invoke":
-        return (f'<line x1="{x1}" y1="{y}" x2="{x2 - 7}" y2="{y}" stroke="{color}" stroke-width="1.4"/>'
-                f'<path d="M{x2 - 8} {y - 3.5}L{x2} {y}L{x2 - 8} {y + 3.5}Z" fill="{color}"/>')
+def arrow(x1, y, x2, color):
     return (f'<line x1="{x1}" y1="{y}" x2="{x2 - 9}" y2="{y}" stroke="{color}" stroke-width="2"/>'
             f'<path d="M{x2 - 11} {y - 5}L{x2} {y}L{x2 - 11} {y + 5}Z" fill="{color}"/>')
 
@@ -96,23 +93,29 @@ def banner(theme):
     s = 56
     row = 150
     nodes = [("start-human", 706, row, "Person asks"),
-             ("agent", 828, row, "Agent"),
              ("gate", 974, row, "Approve"),
              ("end-artifact", 1120, row, "Pull request")]
     for name, x, y, label in nodes:
         b.append(icon(name, x, y, s, fg, f"bn{theme}{name}"))
         b.append(f'<text x="{x + s / 2}" y="{y + s + 18}" text-anchor="middle" font-family="{FONT}" '
                  f'font-size="13" fill="{fg}">{esc(label)}</text>')
-    b.append(arrow(706 + s - 2, row + s / 2, 828 + 3, fg))
-    b.append(arrow(828 + s - 2, row + s / 2, 974 + 4, fg))
+    # the agent as diagrams draw it, a box with its glyph and name inside, so lines can leave its lower edge
+    ax, ay, aw, ah = 812, row + s / 2 - 22, 120, 44
+    b.append(f'<rect x="{ax}" y="{ay}" width="{aw}" height="{ah}" rx="10" fill="{t["bg"]}" stroke="{fg}" stroke-width="2"/>')
+    b.append(icon("agent", ax + 20, ay + 11, 22, fg, f"bn{theme}agent").replace('viewBox="0 0 48 48"', 'viewBox="14 14 20 20"'))
+    b.append(f'<text x="{ax + 52}" y="{ay + 27}" font-family="{FONT}" font-size="14" font-weight="600" fill="{fg}">Agent</text>')
+    b.append(arrow(706 + s - 2, row + s / 2, ax - 1, fg))
+    b.append(arrow(ax + aw + 1, row + s / 2, 974 + 4, fg))
     b.append(arrow(974 + s - 4, row + s / 2, 1120 + 6, fg))
-    # capabilities the agent invokes, below and to the right, inside the sandbox
-    for name, x, label in [("mcp-server", 900, "MCP server"), ("skill", 990, "Skill")]:
+    # what the agent calls and reads, straight below it, inside the sandbox
+    for name, x, label in [("mcp-server", 818, "MCP server"), ("skill", 888, "Skill")]:
         b.append(icon(name, x, 252, 40, fg, f"bn{theme}{name}"))
         b.append(f'<text x="{x + 20}" y="{252 + 56}" text-anchor="middle" font-family="{FONT}" '
                  f'font-size="12" fill="{mu}">{esc(label)}</text>')
-    b.append(f'<path d="M874 194L912 254" stroke="{fg}" stroke-width="1.3" fill="none"/>')
-    b.append(f'<path d="M880 190L1000 256" stroke="{fg}" stroke-width="1.3" fill="none"/>')
+    below = ay + ah + 1
+    b.append(f'<path d="M838 {below}V253M833.5 246.5L838 253.5L842.5 246.5" stroke="{fg}" stroke-width="1.3" stroke-linejoin="round" fill="none"/>')
+    b.append(f'<path d="M908 256V{below + 1}" stroke="{fg}" stroke-width="1.8" stroke-dasharray="0.1 4" stroke-linecap="round" fill="none"/>'
+             f'<path d="M903 {below + 9}L908 {below}L913 {below + 9}" stroke="{fg}" stroke-width="1.6" stroke-linejoin="round" fill="none"/>')
     # model band
     b.append(f'<text x="{cx + 20}" y="{cy + 34}" font-family="{MONO}" font-size="12" fill="{mu}">amn</text>')
     b.append(f'<text x="{cx + cw - 20}" y="{cy + 34}" text-anchor="end" font-family="{FONT}" font-size="12" fill="{mu}">'
@@ -168,7 +171,7 @@ CONNECTORS = [
     ("Sequence", "->", "then this happens"),
     ("Delegate", "=>", "hand a task down, wait for it"),
     ("Delegate, no return", "=>>", "give control away for good"),
-    ("Invoke", "~>", "call a tool, server or skill"),
+    ("Invoke", "~>", "call a tool, MCP tool or model"),
     ("Read / write", "..>", "tool's data, or context given"),
 ]
 
@@ -191,7 +194,8 @@ def connector(kind, x1, x2, y, c):
     elif kind == "Return":
         line("6 4", end=x2 - 1); open_()
     elif kind == "Invoke":
-        line(sw=1.3, end=x2 - 7); filled(8)
+        line(sw=1.3, end=x2 - 1)
+        L.append(f'<path d="M{x2 - 7} {y - 3.5}L{x2} {y}L{x2 - 7} {y + 3.5}" fill="none" stroke="{c}" stroke-width="1.4" stroke-linejoin="round"/>')
     elif kind == "Read / write":
         line("1.5 4", end=x2 - 2); L[-1] = L[-1].replace('/>', ' stroke-linecap="round"/>'); open_()
     elif kind == "Message":

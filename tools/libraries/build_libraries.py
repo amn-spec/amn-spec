@@ -76,7 +76,7 @@ CONNECTORS = [
     ("delegate-no-return", "Delegate, no return", "Hands the task over for good; the caller does not get it back",
      "endArrow=doubleBlock;endFill=0;strokeWidth=1.7;", ("solid", 2, None, "triangle_outline")),
     ("invoke", "Invoke", "Calls a tool, MCP server, skill or model",
-     "endArrow=block;endFill=1;endSize=4;strokeWidth=1.2;", ("solid", 1, None, "triangle")),
+     "endArrow=open;endFill=0;endSize=5;strokeWidth=1.2;", ("solid", 1, None, "arrow")),
     ("read-write", "Read / write", "Loads context or persists state; the arrow points the way data moves",
      "endArrow=open;endFill=0;dashed=1;dashPattern=1 3;strokeWidth=1.7;", ("dotted", 2, None, "arrow")),
 ]
@@ -419,9 +419,20 @@ class DrawioEntry:
                 + "".join(self.cells) + "</root></mxGraphModel>")
 
 
+def shape_label(it):
+    """The starting label. "Store: knowledge base" is too long for a store, and the outline already says it is one."""
+    name = it["name"]
+    if name == "Store: agent memory":
+        return "Memory"
+    for prefix in ("Store: ", "Tool: "):
+        if name.startswith(prefix):
+            name = name[len(prefix):].capitalize()
+    return name
+
+
 def drawio_symbol(it):
     e = DrawioEntry()
-    fam, iid, g, label = it["fam"], it["id"], it["glyph"], it["name"]
+    fam, iid, g, label = it["fam"], it["id"], it["glyph"], shape_label(it)
     amn = iid
     if fam == "actor":
         w, h = SZ["actor"]
@@ -716,7 +727,7 @@ def wrap2(label, limit):
 
 def ex_symbol(it):
     g = ExGroup(it["id"])
-    fam, iid, gl, label = it["fam"], it["id"], it["glyph"], it["name"]
+    fam, iid, gl, label = it["fam"], it["id"], it["glyph"], shape_label(it)
     if fam in ("actor", "capability", "context"):
         label = wrap2(label, 11)
     if fam == "actor":
