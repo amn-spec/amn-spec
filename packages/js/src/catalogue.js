@@ -268,6 +268,31 @@ export function modelsOf(element) {
 }
 
 /**
+ * Where each gateway is drawn: in the model layer, or, when every model behind
+ * it runs inside one environment, with those models in that environment.
+ * `home` is that environment's id (null: the model layer). `runsIn` is the
+ * environment the gateway is declared in, when it is drawn somewhere else.
+ * @param {any[]} elements
+ * @returns {Map<string, { home: string|null, runsIn: any }>}
+ */
+export function gatewayPlaces(elements) {
+  const byId = new Map(elements.map((e) => [e.id, e]));
+  const envOf = (/** @type {any} */ e) => {
+    const p = e.in != null ? byId.get(e.in) : null;
+    return p && isContainerKind(effectiveKind(p)) ? p.id : null;
+  };
+  const out = new Map();
+  for (const g of elements) {
+    if (effectiveKind(g) !== 'gateway') continue;
+    const homes = new Set(elements.filter((m) => effectiveKind(m) === 'model' && m.gateway === g.id).map(envOf));
+    const home = homes.size === 1 ? [...homes][0] : null;
+    const env = envOf(g);
+    out.set(g.id, { home, runsIn: env != null && env !== home ? byId.get(env) : null });
+  }
+  return out;
+}
+
+/**
  * True for elements that are plain code, not a model: hooks, gates decided by
  * code, and anything marked `deterministic: true`.
  * @param {{ kind?: unknown, by?: unknown, deterministic?: unknown } | undefined | null} element

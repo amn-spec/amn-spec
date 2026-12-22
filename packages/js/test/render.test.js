@@ -286,11 +286,23 @@ test('a gateway sits between the users of a model and the model', () => {
   const L = layout(parse(text(' gateway=g')));
   const links = L.edges.filter((e) => e.kind === 'runs-on').map((e) => `${e.from}>${e.to}`).sort();
   assert.deepEqual(links, ['a>g', 'g>m'], 'only the model behind the gateway gets lines');
-  assert.ok(L.nodes.g.y > L.nodes.a.y && L.nodes.m.y > L.nodes.g.y);
+  assert.ok(L.nodes.g.y >= L.band.y && L.containers.org.y + L.containers.org.h < L.band.y, 'the gateway is in the model layer');
+  for (const id of ['m', 'n']) assert.ok(L.nodes[id].y >= L.nodes.g.y + L.nodes.g.h, 'above every model');
+  assert.match(render(parse(text(' gateway=g'))), /runs in Org/);
   assert.equal(L.nodes.a.m.badge, 'GPT', 'the agent still shows its model');
   const svg = render(parse(text(' gateway=g')));
   assert.match(svg, /Gateway in front of a model/);
   assert.equal(layout(parse(text(''))).edges.some((e) => e.kind === 'runs-on'), false);
+});
+
+test('a gateway stays with models that run inside an environment, and leaves no empty box behind', () => {
+  const local = layout(parse('amn\n  env self-hosted h "Host" {\n    models { model m "Llama" gateway=g }\n    agent a "A" on m\n    gateway g "Proxy"\n  }\n  start human "Ask"\n  start -> a -> end returned\n'));
+  assert.equal(local.band, null);
+  assert.equal(local.nodes.g.parent, 'h');
+  assert.ok(local.nodes.a.y < local.nodes.g.y && local.nodes.g.y + local.nodes.g.h <= local.nodes.m.y);
+  const alone = layout(parse('amn\n  models { model m "GPT" gateway=g }\n  agent a "A" on m\n  env vendor-hosted p "Proxy vendor" {\n    gateway g "Proxy"\n  }\n  start human "Ask"\n  start -> a -> end returned\n'));
+  assert.equal(alone.containers.p, undefined);
+  assert.ok(alone.nodes.g.y >= alone.band.y);
 });
 
 test('a box marked deterministic carries the square and its own key line', () => {
