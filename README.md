@@ -14,8 +14,8 @@
 </p>
 
 <p align="center">
-  <a href="https://amn-three.vercel.app"><b>Website</b></a> ·
-  <a href="https://amn-three.vercel.app/play">Playground</a> ·
+  <a href="https://amn-spec.org"><b>Website</b></a> ·
+  <a href="https://amn-spec.org/play">Playground</a> ·
   <a href="#examples">Examples</a> ·
   <a href="#the-symbols">Symbols</a> ·
   <a href="#getting-started">Getting started</a> ·
@@ -138,7 +138,7 @@ Three hooks protect `.env` files, format edits and stop it finishing while tests
   <img alt="Claude Code on a developer laptop, drawn in AMN: a slash command starts it, it reads CLAUDE.md, a skill and its memory, delegates to an Explore subagent and a code reviewer subagent, has three hooks, and needs the developer's approval for its plan and for opening a pull request through the GitHub MCP server" src="examples/rendered/15-claude-code.svg" width="100%">
 </p>
 
-More full-size systems: [six Claude SDK agents run in order by a Python script](examples/rendered/16-sdk-pipeline.svg), [code review agent](examples/rendered/08-code-review.svg), [insurance claims agent](examples/rendered/09-insurance-claims.svg), [Agentforce missing-order agent](examples/rendered/17-agentforce-support.svg), and the [full gallery](https://amn-three.vercel.app/examples/).
+More full-size systems: [six Claude SDK agents run in order by a Python script](examples/rendered/16-sdk-pipeline.svg), [code review agent](examples/rendered/08-code-review.svg), [insurance claims agent](examples/rendered/09-insurance-claims.svg), [Agentforce missing-order agent](examples/rendered/17-agentforce-support.svg), and the [full gallery](https://amn-spec.org/examples/).
 
 ## The symbols
 
@@ -217,7 +217,7 @@ It needs only Python 3. Copy the folder into your agent's skills folder, for exa
 
 ## Getting started
 
-**In the browser:** open the [playground](https://amn-three.vercel.app/play). It draws and lints as you type, and exports SVG, JSON and Mermaid.
+**In the browser:** open the [playground](https://amn-spec.org/play). It draws and lints as you type, and exports SVG, JSON and Mermaid.
 
 **In your editor:** import the [draw.io, Excalidraw](libraries/) or [Lucid](libraries/lucid/) library, or copy any SVG from [`icons/`](icons/).
 

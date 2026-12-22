@@ -48,7 +48,7 @@ The support agent from [`conformance/valid/01-support-agent.amn`](../conformance
 title: Support agent
 ---
 flowchart LR
-  %% Made with AMN (Agent Modelling Notation): https://amn-three.vercel.app
+  %% Made with AMN (Agent Modelling Notation): https://amn-spec.org
   start(("⚠ Customer writes<br/>person"))
   subgraph host["Support platform · vendor-hosted"]
     support("Support agent<br/>on General")

@@ -83,4 +83,4 @@ Label the arrows out of a check with what happened ("over 100 GBP", "approved"),
 
 ## If you cannot run code
 
-Give the AMN text in a fenced block tagged `amn`. It can be pasted into the playground at https://amn-three.vercel.app/play. Say that it has not been checked.
+Give the AMN text in a fenced block tagged `amn`. It can be pasted into the playground at https://amn-spec.org/play. Say that it has not been checked.
