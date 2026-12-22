@@ -1,8 +1,10 @@
 amn "A support agent"
   models { model main "General model" }
   start human "Customer writes" via chat
-  agent support "Support agent" on main
-  tool lookup "Look up order" side=read provider=custom
+  env vendor-hosted host "Support platform" {
+    agent support "Support agent" on main
+    tool lookup "Look up order" side=read provider=custom
+  }
   start -> support
   support ~> lookup
   support -> end returned

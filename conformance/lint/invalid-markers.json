@@ -3,9 +3,10 @@
   "meta": { "title": "Markers in the wrong place or of the wrong type" },
   "elements": [
     { "id": "m", "kind": "model", "label": "Model" },
+    { "id": "box", "kind": "environment", "env": "sandbox" },
     { "id": "start", "kind": "start", "trigger": "api", "untrusted": "yes" },
-    { "id": "a", "kind": "agent", "label": "Lead", "model": "m", "untrusted": true, "loop": { "budget": 5 } },
-    { "id": "b", "kind": "agent", "label": "Helper", "model": "m" },
+    { "id": "a", "kind": "agent", "label": "Lead", "model": "m", "in": "box", "untrusted": true, "loop": { "budget": 5 } },
+    { "id": "b", "kind": "agent", "label": "Helper", "model": "m", "in": "box" },
     { "id": "end-returned", "kind": "end", "outcome": "returned" }
   ],
   "connectors": [

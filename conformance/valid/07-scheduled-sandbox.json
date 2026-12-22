@@ -40,14 +40,22 @@
       "provider": "builtin"
     },
     {
+      "id": "third-party",
+      "kind": "environment",
+      "trust": "third-party"
+    },
+    {
       "id": "repo",
       "kind": "mcp-server",
-      "label": "Git host"
+      "label": "Git host",
+      "in": "third-party",
+      "transport": "http"
     },
     {
       "id": "repo.open_pr",
       "kind": "tool",
       "label": "open_pr",
+      "in": "third-party",
       "side": "write",
       "server": "repo"
     },

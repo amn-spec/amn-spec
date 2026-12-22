@@ -1,10 +1,12 @@
 amn "Tool warnings"
   models { model m "Model" }
   start human "Ask" via chat
-  agent a "Agent" on m
-  tool t "Unknown tool" side=read
-  tool u "Missing system" side=write provider=api
-  tool v "No side" provider=custom
+  env sandbox box "Sandbox" {
+    agent a "Agent" on m
+    tool t "Unknown tool" side=read
+    tool u "Missing system" side=write provider=api
+    tool v "No side" provider=custom
+  }
   mcp s "Server" tools ok(read)
   start -> a -> end returned
   a ~> t

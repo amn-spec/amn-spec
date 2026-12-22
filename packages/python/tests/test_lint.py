@@ -1,4 +1,4 @@
-"""Linter tests: the structural rule ``invalid`` and the nine named warnings."""
+"""Linter tests: the structural rule ``invalid`` and the ten named warnings."""
 
 import unittest
 
@@ -12,8 +12,9 @@ M = 'models { model m "M" }'
 
 
 def rules(text, keep_provider=False):
-    """Rule names found for AMN text. tool-provider is tested on its own."""
-    return [f["rule"] for f in lint(parse(text)) if keep_provider or f["rule"] != "tool-provider"]
+    """Rule names found for AMN text. tool-provider and environment-stated are tested on their own."""
+    return [f["rule"] for f in lint(parse(text))
+            if f["rule"] != "environment-stated" and (keep_provider or f["rule"] != "tool-provider")]
 
 
 class Lint(unittest.TestCase):
@@ -50,9 +51,9 @@ class Lint(unittest.TestCase):
         self.assertEqual(lint({"amn": "0.1", "elements": [], "connectors": []})[0]["rule"], "invalid")
 
     def test_store_and_tool_types(self):
-        ok = parse('amn\nmodels { model m "M" }\nstart api\nagent a "A" on m reads store:n, store:k\n'
+        ok = parse('amn\nmodels { model m "M" }\nstart api\nenv sandbox box {\nagent a "A" on m reads store:n, store:k\n'
                    'store n "N" type=memory\nstore k "K" type=knowledge\n'
-                   'tool c "C" type=code side=write provider=builtin\ntool w "W" type=computer side=write provider=builtin\n'
+                   'tool c "C" type=code side=write provider=builtin\ntool w "W" type=computer side=write provider=builtin\n}\n'
                    'start -> a -> end returned\na ~> c\na ~> w')
         self.assertEqual(lint(ok), [])
         bad = lint({"amn": "0.2", "elements": [{"id": "s", "kind": "store", "type": "vector"},
@@ -136,6 +137,17 @@ class Lint(unittest.TestCase):
                          ["deterministic-no-model"])
         self.assertEqual(rules(f'amn\n{M}\nstart api\nagent a "A" on m\nhook h "H" at a event=pre-tool effect=block\n'
                                "start -> a -> end returned"), [])
+
+    def test_environment_stated(self):
+        def where(decl):
+            f = lint(parse(f"amn\n{M}\nstart api\n{decl}\nstart -> a -> end returned"))
+            return [x["element"] for x in f if x["rule"] == "environment-stated"]
+        self.assertEqual(where('agent a "A" on m'), ["a"])
+        self.assertEqual(where('env box "Box" { agent a "A" on m }'), ["a"])
+        self.assertEqual(where('env sandbox box { agent a "A" on m }'), [])
+        self.assertEqual(where('env sandbox box { env inner "Inner" { agent a "A" on m } }'), [])
+        self.assertEqual(where('env third-party { agent a "A" on m }'), [])
+        self.assertEqual(where('modelcall a "A" on m'), [])
 
     def test_loop_limit(self):
         self.assertEqual(rules(f'amn\n{M}\nstart api\nagent a "A" on m loop\nstart -> a -> end returned'), ["loop-limit"])

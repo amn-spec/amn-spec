@@ -180,7 +180,7 @@ ICONS = [
     ("gate-code", "control", "Gate: a code check", "shield", "A deterministic check (schema, PII, injection) that lets the flow through or stops it", "by=code"),
     ("gate-model", "control", "Gate: a model check", "spark", "A model judges whether the flow goes on", "by=model, model (on)"),
     ("hook", "control", "Hook", "hook", "Deterministic code that runs at a fixed point in an agent's lifecycle (session start, before or after a tool call, before a reply) and can block, change or add context", "attached to, event, matcher, effect (block, modify, inject, allow, log)"),
-    ("deterministic", "control", "Deterministic mark", "none", "Solid square on an element's top-left corner: it is plain code, not a model, so it gives the same result every time", "deterministic=true (always on for hooks and code gates)"),
+    ("deterministic", "control", "Deterministic mark", "none", "Solid square on an element's top-left corner: code decides what happens, not a model", "deterministic=true (always on for hooks and code gates)"),
     ("loop", "control", "Loop", "loop", "Badge on an actor: repeat until a condition or limit. The badge shows the limits", "until, max, budget"),
     ("untrusted", "control", "Untrusted input mark", "bang", "Warning triangle on a start, tool, MCP server, store or external system: text written by outsiders gets in here", "untrusted=true"),
     # environments

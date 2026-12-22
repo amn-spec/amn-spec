@@ -5,7 +5,9 @@ amn "Scheduled agent in a sandbox"
     agent fixer "Dependency updater" on main
     tool tests "Test runner" side=read provider=builtin
   }
-  mcp repo "Git host" tools open_pr(write)
+  env third-party {
+    mcp repo "Git host" transport=http tools open_pr(write)
+  }
   start -> fixer
   fixer ~> tests
   fixer ~> repo.open_pr

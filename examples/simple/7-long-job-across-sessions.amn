@@ -1,10 +1,12 @@
 amn "A long job, one session at a time"
   models { model main "Coding model" }
   start human "Project brief" via cli
-  agent setup "Setup session" on main
-  agent work "Work session" on main loop until="every task done" max=20 budget=$50
-  store notes "Plan and progress" type=files scope=project
-  tool files "Read, Write" side=write provider=builtin readwrites notes
+  env developer-machine laptop "Developer laptop" {
+    agent setup "Setup session" on main
+    agent work "Work session" on main loop until="every task done" max=20 budget=$50
+    store notes "Plan and progress" type=files scope=project
+    tool files "Read, Write" side=write provider=builtin readwrites notes
+  }
   start -> setup
   setup =>>[context=brief] work
   setup, work ~> files

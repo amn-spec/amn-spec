@@ -30,7 +30,7 @@
 1. How a run starts
 2. How it ends
 3. Which model each step uses
-4. Where it runs
+4. Where each agent runs
 5. What each tool does, and who provides it
 6. Where something must say yes
 
@@ -54,9 +54,11 @@ You can sketch AMN on a whiteboard, write it as text, or have an agent draw its 
 amn "An agent with two tools"
   models { model main "General model" }
   start human "User asks" via chat
-  agent helper "Helper agent" on main
-  tool search "Web search" side=read provider=builtin untrusted=true
-  mcp mail "Email server" transport=stdio tools send(write)
+  env self-hosted server "Your server" {
+    agent helper "Helper agent" on main
+    tool search "Web search" side=read provider=builtin untrusted=true
+    mcp mail "Email server" transport=stdio tools send(write)
+  }
   start -> helper
   helper ~> search
   helper ~> mail.send
@@ -71,8 +73,10 @@ amn "An agent with two tools"
 amn "A lead agent with two helpers"
   models { model big "Large model"; model fast "Fast model" }
   start human "User asks" via chat
-  agent lead "Research lead" on big
-  agent web "Web researcher", docs "Docs researcher" on fast
+  env self-hosted server "Your server" {
+    agent lead "Research lead" on big
+    agent web "Web researcher", docs "Docs researcher" on fast
+  }
   start -> lead
   lead =>[context=brief, order=1] web, docs
   lead ->[order=2] end artifact "Report"
@@ -86,7 +90,9 @@ amn "A lead agent with two helpers"
 amn "Ask a person before an irreversible action"
   models { model main "General model" }
   start human "Customer asks for a refund" via chat untrusted=true
-  agent support "Support agent" on main
+  env self-hosted server "Your server" {
+    agent support "Support agent" on main
+  }
   gate ok "Team lead approves"
   env third-party {
     system pay "Payments provider"
@@ -179,7 +185,7 @@ The text maps one-to-one onto a **JSON model**, the source of truth. Layout is o
 
 ## The linter
 
-A malformed document is an error (`invalid`). Nine warnings flag diagrams that are valid but likely to mislead ([exact checks](docs/model.md#6-linter-rules-precisely)):
+A malformed document is an error (`invalid`). Ten warnings flag diagrams that are valid but likely to mislead ([exact checks](docs/model.md#6-linter-rules-precisely)):
 
 | Rule | Checks that |
 | --- | --- |
@@ -190,6 +196,7 @@ A malformed document is an error (`invalid`). Nine warnings flag diagrams that a
 | `tool-side-effect` | every tool says whether it reads, writes or is irreversible |
 | `tool-provider` | every tool says what provides it: the harness, an MCP server, an API or your own code |
 | `model-stated` | everything that uses a model says which one |
+| `environment-stated` | every agent is in a box that says where it runs |
 | `deterministic-no-model` | nothing marked deterministic calls a model |
 | `loop-limit` | every loop has a stop condition, a maximum or a budget |
 

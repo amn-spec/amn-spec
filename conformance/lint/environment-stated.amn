@@ -1,0 +1,19 @@
+amn "Where agents run"
+  models { model m "Model" }
+  start human "Ask" via chat
+  agent nowhere "In no box" on m
+  env unnamed "A box that does not say what it is" {
+    agent vague "In a vague box" on m
+  }
+  env sandbox box "Sandbox" {
+    agent placed "In a sandbox" on m
+    env inner "Part of the sandbox" {
+      agent nested "In a box inside the sandbox" on m
+    }
+  }
+  env third-party {
+    agent partner "On someone else's system" on m
+  }
+  tool calc "Calculator" side=read provider=builtin
+  start -> nowhere -> vague -> placed -> nested -> partner -> end returned
+  placed ~> calc

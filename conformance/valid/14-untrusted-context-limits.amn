@@ -1,16 +1,18 @@
 amn "Inbox assistant with untrusted input, passed context and loop limits"
   models { model main "General model"; model small "Small model" }
   start event mail "Email arrives" source=inbox untrusted=true
-  store uploads "Customer uploads" type=files untrusted=true
+  env self-hosted server "Your server" {
+    store uploads "Customer uploads" type=files untrusted=true
+    tool search "Web search" side=read provider=builtin untrusted=true
+    tool posts "Read forum posts" side=read provider=api system=forum
+    agent lead "Inbox lead" on main loop until="inbox empty" max=20 budget=$5
+      reads uploads
+    agent sorter "Sorter" on small loop budget="200k tokens"
+    agent reader "Reader" on small
+    agent critic "Critic" on main
+    agent writer "Reply writer" on main
+  }
   system forum "Public forum" untrusted=true
-  tool search "Web search" side=read provider=builtin untrusted=true
-  tool posts "Read forum posts" side=read provider=api system=forum
-  agent lead "Inbox lead" on main loop until="inbox empty" max=20 budget=$5
-    reads uploads
-  agent sorter "Sorter" on small loop budget="200k tokens"
-  agent reader "Reader" on small
-  agent critic "Critic" on main
-  agent writer "Reply writer" on main
   start human ask "Ask by hand" via chat
   mail, ask -> lead
   lead =>[context=brief, order=1] sorter

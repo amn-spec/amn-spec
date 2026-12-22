@@ -1,7 +1,9 @@
 amn
   models { model m "M" }
   start api "Call"
-  agent a "Agent" on m
+  env sandbox box "Sandbox" {
+    agent a "Agent" on m
+  }
   gate ok "Lead approves" timeout=24h
   gate filter "Policy filter" by=code
   start -> a -> ok

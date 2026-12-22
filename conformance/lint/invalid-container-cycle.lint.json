@@ -17,5 +17,10 @@
   {
     "rule": "flow-complete",
     "severity": "warning"
+  },
+  {
+    "rule": "environment-stated",
+    "severity": "warning",
+    "element": "a"
   }
 ]

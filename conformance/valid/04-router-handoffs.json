@@ -23,21 +23,30 @@
       "untrusted": true
     },
     {
+      "id": "server",
+      "kind": "environment",
+      "label": "Your server",
+      "env": "self-hosted"
+    },
+    {
       "id": "triage",
       "kind": "agent",
       "label": "Triage",
+      "in": "server",
       "model": "small"
     },
     {
       "id": "billing",
       "kind": "agent",
       "label": "Billing agent",
+      "in": "server",
       "model": "main"
     },
     {
       "id": "tech",
       "kind": "agent",
       "label": "Tech support agent",
+      "in": "server",
       "model": "main"
     },
     {

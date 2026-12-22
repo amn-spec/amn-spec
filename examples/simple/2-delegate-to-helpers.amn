@@ -1,8 +1,10 @@
 amn "A lead agent with two helpers"
   models { model big "Large model"; model fast "Fast model" }
   start human "User asks" via chat
-  agent lead "Research lead" on big
-  agent web "Web researcher", docs "Docs researcher" on fast
+  env self-hosted server "Your server" {
+    agent lead "Research lead" on big
+    agent web "Web researcher", docs "Docs researcher" on fast
+  }
   start -> lead
   lead =>[context=brief, order=1] web, docs
   lead ->[order=2] end artifact "Report"

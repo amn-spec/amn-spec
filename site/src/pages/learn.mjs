@@ -5,6 +5,7 @@
 // Stage 1: what each line of the first diagram does.
 const FIRST_LINES = [
   ['start human "Customer writes" via chat', 'The <strong>start</strong> circle says who sets the agent off: a person, in a chat.'],
+  ['env vendor-hosted host "Support platform" {', 'The <strong>environment</strong>, a box around everything that runs in one place. <code>vendor-hosted</code> says what kind of place: here, a company\'s support platform.'],
   ['agent support "Support agent" on main', 'The <strong>agent</strong>, a rounded box. <code>support</code> is its name in this file, the quoted words appear in the picture, and <code>on main</code> is its model.'],
   ['tool lookup "Look up order" side=read provider=custom', 'A <strong>tool</strong>, a hexagon. <code>side=read</code> means it changes nothing. <code>provider=custom</code> means it is your own code.'],
   ['start -> support', '<code>-&gt;</code> means "then".'],
@@ -30,9 +31,9 @@ const REALISTIC = [
     ],
   },
   {
-    slug: 'support-agent', h: 'Show where it runs and what you don\'t control',
+    slug: 'support-agent', h: 'Show what you don\'t control',
     p: [
-      '<code>env</code> draws a box around everything that runs in one place, here a vendor\'s support platform. The order system belongs to someone else, so it sits in <code>env third-party</code>, with a dashed edge and a lock.',
+      'The order system belongs to someone else, so it sits in a second box, <code>env third-party</code>, with a dashed edge and a lock.',
       'Both order tools now come from one <strong>MCP server</strong> (<code>mcp</code>), a standard way to offer tools to an agent. Its tools are called by name, as in <code>orders.lookup_order</code>.',
       'The warning triangle (<code>untrusted=true</code>) marks where text written by outsiders gets in. A second ending shows that the agent can also pass the customer to a person.',
     ],
@@ -49,7 +50,7 @@ const TOUR = [
     ['agent claude "Claude Code" on opus loop until="issue fixed, tests pass"', 'reads prompt:claudemd, skill:fixissue, store:memory type=memory scope=project']],
   ['Follow the work it hands out', '<code>=&gt;</code> means <strong>delegates</strong>: it gives a task to another agent and waits for the result. Those agents have dashed borders. <code>context=brief</code> means they see only their task, not the whole conversation.',
     ['claude =>[context=brief] explore : find the cause', 'claude =>[context=brief] reviewer : review the diff']],
-  ['Spot the automatic checks', 'A <strong>hook</strong> is a script that always runs at a set moment, such as just before a file is edited. The black square means plain code, not a model, so it does the same thing every time.',
+  ['Spot the automatic checks', 'A <strong>hook</strong> is a script that always runs at a set moment, such as just before a file is edited. The black square means code decides what happens, not a model.',
     ['hook protect "Protect .env files" at claude event=pre-tool matcher="Edit|Write" effect=block']],
   ['Find where a person says yes', 'The developer approves the plan before any code changes, and the pull request before it is opened.',
     ['gate plan "Developer approves plan"', 'gate allow "Developer allows PR"']],

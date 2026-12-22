@@ -40,7 +40,7 @@ test('lint exits 1 on errors and 0 on warnings only', async () => {
   assert.match(warn.out, /^unguarded-write warning {2}connector 7 \(a ~> pay\): /);
   const err = await run(['lint', fixture('lint', 'invalid-container-cycle.json'), '--json']);
   assert.equal(err.code, 1);
-  assert.deepEqual([...new Set(JSON.parse(err.out).map((x) => x.rule))], ['invalid', 'flow-complete']);
+  assert.deepEqual([...new Set(JSON.parse(err.out).map((x) => x.rule))], ['invalid', 'flow-complete', 'environment-stated']);
   assert.match((await run(['lint', fixture('valid', '02-single-agent-tools.amn')])).out, /no findings/);
 });
 

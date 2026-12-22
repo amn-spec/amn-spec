@@ -1,6 +1,6 @@
 // @ts-check
 /**
- * The AMN linter: one structural rule, `invalid` (an error), and nine named
+ * The AMN linter: one structural rule, `invalid` (an error), and ten named
  * warnings, exactly as docs/model.md section 5 defines them.
  *
  * @module lint
@@ -15,7 +15,7 @@ import {
 
 /**
  * @typedef {object} Finding
- * @property {string} rule  `invalid` or one of the nine warning names
+ * @property {string} rule  `invalid` or one of the ten warning names
  * @property {'error'|'warning'} severity
  * @property {string} message
  * @property {string} [element]  id of the element the finding is about
@@ -376,7 +376,19 @@ export function lint(model) {
     report('tool-provider', `tool "${id}" does not say what provides it: built into the harness (provider=builtin), an MCP server, an API (provider=api system=<id>) or your own code (provider=custom)`, at);
   }
 
-  // -- model-stated, deterministic-no-model, loop-limit ----------------------------------
+  // -- model-stated, environment-stated, deterministic-no-model, loop-limit ----------------
+  /** Whether a box around an element says what it is: a kind, or someone else's place. @param {string} id */
+  const placed = (id) => {
+    const seen = new Set([id]);
+    let cur = /** @type {Record<string, any>} */ (byId.get(id)).in;
+    while (cur !== undefined && byId.has(cur) && !seen.has(cur)) {
+      seen.add(cur);
+      const box = /** @type {Record<string, any>} */ (byId.get(cur));
+      if (kind(cur) === 'environment' && (box.env !== undefined || (box.trust !== undefined && box.trust !== 'internal'))) return true;
+      cur = box.in;
+    }
+    return false;
+  };
   for (const id of ids) {
     const el = /** @type {Record<string, any>} */ (byId.get(id));
     const at = { element: /** @type {number} */ (indexOf.get(id)) };
@@ -384,6 +396,9 @@ export function lint(model) {
     const needsModel = kindIn(id, REASONING_KINDS) || (kind(id) === 'gate' && gateBy(el) === 'model');
     if (needsModel && !det && !modelsOf(el).length && el.badge === undefined) {
       report('model-stated', `${label(id)} uses a model but does not say which one (write: on <model>)`, at);
+    }
+    if (kind(id) === 'agent' && !placed(id)) {
+      report('environment-stated', `${label(id)} does not say where it runs: put it in a box that does (env sandbox, developer-machine, vendor-hosted, self-hosted, client-device or third-party)`, at);
     }
     if (det && modelsOf(el).length) {
       report('deterministic-no-model', `${label(id)} is plain code (a hook, a code gate or deterministic=true) but names a model`, at);

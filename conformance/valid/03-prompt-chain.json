@@ -16,21 +16,30 @@
       "trigger": "api"
     },
     {
+      "id": "server",
+      "kind": "environment",
+      "label": "Your server",
+      "env": "self-hosted"
+    },
+    {
       "id": "outline",
       "kind": "model-call",
       "label": "Outline",
+      "in": "server",
       "model": "fast"
     },
     {
       "id": "draft",
       "kind": "model-call",
       "label": "Draft",
+      "in": "server",
       "model": "fast"
     },
     {
       "id": "style",
       "kind": "gate",
       "label": "Style check",
+      "in": "server",
       "by": "model",
       "model": "fast"
     },

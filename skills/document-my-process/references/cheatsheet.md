@@ -14,7 +14,7 @@ There is one diagram. Add `"mode": "run"` (text: `amn run`) and `run.steps` for 
 
 ## Elements
 
-Every element: `id` (unique; letters, digits, `-`, `_`), `kind`, optional `label`, `description`, `in` (id of its environment), `model` (a model id, or a list: main one first), `inferred: true`, `badge`, `loop: { until, max, budget }` (`budget` is text such as `"$5"`), `maxTurns` and `budget` (caps, only on an agent or, for everything inside it, an environment), `deterministic: true` (plain code, not a model; on an environment, a script runs the steps inside in arrow order), `untrusted: true` (only on a start, tool, MCP server, store or external system: text written by outsiders gets in here).
+Every element: `id` (unique; letters, digits, `-`, `_`), `kind`, optional `label`, `description`, `in` (id of its environment), `model` (a model id, or a list: main one first), `inferred: true`, `badge`, `loop: { until, max, budget }` (`budget` is text such as `"$5"`), `maxTurns` and `budget` (caps, only on an agent or, for everything inside it, an environment), `deterministic: true` (code decides, not a model; on an environment, a script runs the steps inside in arrow order), `untrusted: true` (only on a start, tool, MCP server, store or external system: text written by outsiders gets in here).
 
 | Family | kind (text keyword) | Useful fields |
 | --- | --- | --- |
@@ -71,5 +71,5 @@ amn "Title"
 ## Lint rules
 
 Error: **invalid**: the document is malformed (unknown kind, missing reference, a connector between the wrong kinds).
-Warnings: **flow-complete** a start, an end, everything reachable · **gate-reject-path** a person's gate draws its rejected branch · **unguarded-write** a write or irreversible call into another environment has a gate or a blocking hook before it · **direct-store-write** an agent writes a store only through a tool · **tool-side-effect** every tool states its side · **tool-provider** every tool says what provides it · **model-stated** everything that uses a model names it · **deterministic-no-model** hooks and code do not name a model · **loop-limit** loops have a stop condition or a limit.
+Warnings: **flow-complete** a start, an end, everything reachable · **gate-reject-path** a person's gate draws its rejected branch · **unguarded-write** a write or irreversible call into another environment has a gate or a blocking hook before it · **direct-store-write** an agent writes a store only through a tool · **tool-side-effect** every tool states its side · **tool-provider** every tool says what provides it · **model-stated** everything that uses a model names it · **environment-stated** every agent is in an environment with an `env` kind or `trust: third-party` · **deterministic-no-model** hooks and code do not name a model · **loop-limit** loops have a stop condition or a limit.
 Skill checks: **secret** secret-like strings (error) · **page-title** missing title · **inferred-irreversible** an inferred element makes an irreversible call · **run-size** over 200 steps · **step-summary** steps without a summary.
