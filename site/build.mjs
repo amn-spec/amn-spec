@@ -17,6 +17,7 @@ import { parse } from '../packages/js/src/parse.js';
 import { lint } from '../packages/js/src/lint.js';
 import { render } from '../packages/js/src/render/index.js';
 import * as catalogue from '../packages/js/src/catalogue.js';
+import { llmsTxt, robotsTxt, sitemapXml, absoluteMarkdown, websiteJsonLd } from './lib/discovery.mjs';
 import { markdown, parseBlocks, renderBlocks, inline, escapeHtml as esc, slugify } from './lib/markdown.mjs';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
@@ -24,6 +25,8 @@ export const ROOT = path.resolve(here, '..');
 const SRC = path.join(here, 'src');
 const REPO_URL = 'https://github.com/amn-spec/amn-spec';
 const BRANCH = 'main';
+/** The address the site is served from. amn-spec.org redirects here, so canonical links and the sitemap use it. */
+export const ORIGIN = 'https://www.amn-spec.org';
 
 const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8');
 const exists = (p) => fs.existsSync(path.join(ROOT, p));
@@ -116,6 +119,7 @@ export function loadLessons() {
 
 // ------------------------------------------------------------------ links in Markdown
 
+const CHEATSHEET = 'skills/document-my-process/references/cheatsheet.md';
 const PAGE_FOR = { 'docs/model.md': '/reference' };
 
 /** Build a link rewriter for a Markdown file at repo path `from`. */
@@ -248,7 +252,7 @@ const NAV = [
 
 const MARK = `<svg viewBox="0 0 32 32" aria-hidden="true"><rect x="1" y="1" width="30" height="30" rx="8" fill="#111214"/><path d="M16 6.5l8.2 4.75v9.5L16 25.5l-8.2-4.75v-9.5z" fill="none" stroke="#b8f5d0" stroke-width="2.4" stroke-linejoin="round"/><circle cx="16" cy="16" r="3" fill="#b8f5d0"/></svg>`;
 
-export function shell({ urlPath, title, description, body, bodyClass = '', scripts = [], head = '' }) {
+export function shell({ urlPath, title, description, body, bodyClass = '', scripts = [], head = '', noindex = false }) {
   const fullTitle = title ? `${title} · ${catalogue.AMN_NAME}` : `${catalogue.AMN_NAME}: draw AI agent systems`;
   const current = (href) => (urlPath === href || (href !== '/' && urlPath.startsWith(href.replace(/\/$/, '') + '/')) || urlPath === href.replace(/\/$/, '') ? ' aria-current="page"' : '');
   return `<!DOCTYPE html>
@@ -262,6 +266,12 @@ export function shell({ urlPath, title, description, body, bodyClass = '', scrip
 <meta property="og:description" content="${esc(description || 'AMN (Agent Modelling Notation) is an open visual notation for agentic AI systems.')}">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="${esc(catalogue.AMN_NAME)}">
+<meta property="og:image" content="${ORIGIN}/assets/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="${esc(catalogue.AMN_NAME)}, with a small diagram of an agent and its tools">
+<meta name="twitter:card" content="summary_large_image">
+${noindex ? '<meta name="robots" content="noindex">' : `<link rel="canonical" href="${ORIGIN}${urlPath}">\n<meta property="og:url" content="${ORIGIN}${urlPath}">`}
 <meta name="theme-color" content="#111214">
 <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -372,12 +382,17 @@ export async function build(outDir = path.join(here, 'dist')) {
 
   // 4. pages
   const pages = [];
-  const addPage = (rel, urlPath, page) => { write(rel, shell({ urlPath, ...page })); pages.push(urlPath); };
+  const listed = []; // pages search engines should know about
+  const addPage = (rel, urlPath, page) => {
+    write(rel, shell({ urlPath, ...page }));
+    pages.push(urlPath);
+    if (!page.noindex) listed.push({ urlPath, title: page.title, description: page.description });
+  };
 
   // Markdown documents
   const spec = specFile();
   const specBlocks = parseBlocks(read(spec));
-  const docPage = (file, blocks, title, description) => {
+  const docPage = (file, blocks, title, description, mdUrl) => {
     const opts = { link: linker(file, copyAsset) };
     const h1 = blocks.find((b) => b.type === 'h' && b.level === 1);
     const toc = blocks.filter((b) => b.type === 'h' && (b.level === 2 || b.level === 3));
@@ -390,10 +405,10 @@ ${toc.map((h) => `<a class="l${h.level}" href="#${h.id}">${inline(h.text)}</a>`)
 ${renderBlocks(blocks.filter((b) => b !== h1), opts).replace(/^/, `<h1>${inline(h1 ? h1.text : title)}</h1>\n`)}
 </article>
 </div>`;
-    return { title, description, body };
+    return { title, description, body, head: `<link rel="alternate" type="text/markdown" href="${mdUrl}">` };
   };
-  addPage('spec.html', '/spec', docPage(spec, specBlocks, 'Specification', 'The AMN (Agent Modelling Notation) language specification: the six facts, symbols, connectors, the linter, grammar, conformance and the document-my-process skill.'));
-  if (exists('docs/model.md')) addPage('reference.html', '/reference', docPage('docs/model.md', parseBlocks(read('docs/model.md')), 'Model reference', 'The normative AMN (Agent Modelling Notation) JSON model, its text syntax mapping and the exact linter rules.'));
+  addPage('spec.html', '/spec', docPage(spec, specBlocks, 'Specification', 'The AMN (Agent Modelling Notation) language specification: the six facts, symbols, connectors, the linter, grammar, conformance and the document-my-process skill.', '/spec.md'));
+  if (exists('docs/model.md')) addPage('reference.html', '/reference', docPage('docs/model.md', parseBlocks(read('docs/model.md')), 'Model reference', 'The normative AMN (Agent Modelling Notation) JSON model, its text syntax mapping and the exact linter rules.', '/reference.md'));
 
   // Symbols, built from the spec's own tables
   const secs = sections(specBlocks);
@@ -407,9 +422,18 @@ ${renderBlocks(blocks.filter((b) => b !== h1), opts).replace(/^/, `<h1>${inline(
   const pagesDir = path.join(SRC, 'pages');
   for (const name of fs.readdirSync(pagesDir).filter((f) => f.endsWith('.mjs')).sort()) {
     const mod = await import(pathToFileURL(path.join(pagesDir, name)).href);
-    for (const p of mod.pages(ctxSym)) addPage(p.file, p.urlPath, p);
+    for (const p of mod.pages(ctxSym)) addPage(p.file, p.urlPath, p.urlPath === '/' ? { ...p, head: websiteJsonLd(ORIGIN, catalogue.AMN_NAME, REPO_URL) } : p);
   }
-  return { OUT, pages, examples, lessons };
+
+  // 5. what search engines and AI tools read: plain Markdown copies, robots.txt, sitemap.xml, llms.txt
+  const md = (file) => absoluteMarkdown(read(file), linker(file, copyAsset), ORIGIN);
+  write('spec.md', md(spec));
+  write('reference.md', md('docs/model.md'));
+  write('cheatsheet.md', md(CHEATSHEET));
+  write('robots.txt', robotsTxt(ORIGIN));
+  write('sitemap.xml', sitemapXml(ORIGIN, listed));
+  write('llms.txt', llmsTxt({ origin: ORIGIN, repo: REPO_URL, branch: BRANCH, name: catalogue.AMN_NAME, version: catalogue.AMN_VERSION, examples }));
+  return { OUT, pages, listed, examples, lessons };
 }
 
 async function main() {
