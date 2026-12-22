@@ -64,11 +64,21 @@ function struck(L) {
   return out;
 }
 
+/** Labels that cover the arrowhead of their own line. */
+function hidden(L) {
+  return L.edges.filter((e) => {
+    if (!e.labelPos) return false;
+    const [x, y] = e.points.at(-1);
+    return Math.abs(x - e.labelPos[0]) < e.labelBox.w / 2 + 8 && Math.abs(y - e.labelPos[1]) < e.labelBox.h / 2 + 8;
+  }).map(name);
+}
+
 for (const f of FILES) {
   test(`${f}: lines keep apart and labels stay clear`, () => {
     const L = layout(parse(fs.readFileSync(path.join(root, f), 'utf8')));
     assert.deepEqual(crowded(L), []);
     assert.deepEqual(struck(L), []);
+    assert.deepEqual(hidden(L), []);
   });
 }
 
@@ -95,4 +105,10 @@ test('a very dense model still renders, the same way every time', () => {
   for (let i = 0; i < 84; i++) connectors.push({ from: `n${(i * 7) % 60}`, to: `n${(i * 13 + 5) % 60}`, kind: ['sequence', 'invoke', 'delegate'][i % 3], label: `l${i}` });
   const points = () => layout({ amn: '0.2', elements, connectors }).edges.map((e) => e.points);
   assert.deepEqual(points(), points());
+});
+
+test('an arrow into an MCP server stops at its back plate, so the head shows', () => {
+  const L = layout(parse('amn\n  agent a "A"\n  mcp s "Server" transport=http tools find(read)\n  a ~> s.find\n'));
+  const line = L.edges.find((e) => e.kind === 'invoke');
+  assert.equal(line.points.at(-1)[1], L.nodes.s.y - 5);
 });

@@ -2031,6 +2031,8 @@ const INSIDE = {
   hook: { h: 46, tx: 40, min: 150 },
 };
 
+const PLATE = 5; // how far an MCP server's second plate sits up and to the right (drawn in svg.js)
+
 function shapeOf(kind) {
   const fam = FAMILY[kind];
   if (fam === 'actor') return 'act';
@@ -2091,7 +2093,7 @@ function metrics(el, kind, extra) {
   if (extra.lock) { m.lock = true; m.fp.l = Math.max(m.fp.l, 8); m.fp.t = Math.max(m.fp.t, 8); }
   if (extra.untrusted) { m.untrusted = true; m.fp.l = Math.max(m.fp.l, 8); m.fp.t = Math.max(m.fp.t, 8); }
   if (extra.det) { m.det = true; m.fp.l = Math.max(m.fp.l, 5); m.fp.t = Math.max(m.fp.t, 5); }
-  if (kind === 'mcp-server') { m.stacked = true; m.fp.t = Math.max(m.fp.t, 5); m.fp.r = Math.max(m.fp.r, 5); }
+  if (kind === 'mcp-server') { m.stacked = true; m.fp.t = Math.max(m.fp.t, PLATE); m.fp.r = Math.max(m.fp.r, PLATE); }
   return m;
 }
 
@@ -2562,9 +2564,11 @@ function layout(model, opts = {}) {
       const passing = lev.filter((l) => (l.a === B || l.b === B) && !above.includes(l.a) && !above.includes(l.b) && !below.includes(l.a) && !below.includes(l.b)).length;
       const extra = containers.has(B) ? 0 : 12 * Math.max(0, Math.min(3, passing - 4));
       const gapA = above.length ? (containers.has(B) ? 30 : SAT_GAP_Y + extra) : 0;
-      // calls share a trunk under the agent, so a labelled one needs room for its label after the fork
-      const labelled = below.length > 1 ? lev.filter((l) => l.e.label && (below.includes(l.a) || below.includes(l.b))) : [];
-      const gapB = below.length ? SAT_GAP_Y + extra + Math.max(0, ...labelled.map((l) => labelBox(l.e.label).h + 4)) : 0;
+      // calls share a trunk under the agent, so a labelled one needs room for its label and arrowhead after the fork;
+      // so does a lone one that also carries a run step number
+      const labelled = lev.filter((l) => l.e.label && (below.includes(l.a) || below.includes(l.b))
+        && (below.length > 1 || (vf.connectorSteps[l.e.idx] || []).length));
+      const gapB = below.length ? SAT_GAP_Y + extra + Math.max(0, ...labelled.map((l) => labelBox(l.e.label).h + 18)) : 0;
       const mainY = A.h + gapA;
       const lefts = [-ms.w / 2, ...A.xs, ...Bw.xs];
       const rights = [ms.w / 2, ...A.xs.map((x, i) => x + size.get(above[i]).w), ...Bw.xs.map((x, i) => x + stack(below[i]).w)];
@@ -3347,6 +3351,22 @@ function layout(model, opts = {}) {
     for (const l of lines.values()) if (l.moved) for (const e of l.all) routed.set(e, { points: l.points, how: routed.get(e).how === 'sat' ? 'sat' : 'tidy' });
   }
 
+  // An MCP server is drawn with a second plate behind it, up and to the right. Stop lines
+  // at that plate: it is drawn over them, and would hide the arrowhead.
+  for (const e of edges) {
+    const r = routed.get(e);
+    if (!r) continue;
+    const pts = r.points.map((p) => [...p]);
+    for (const [id, i, j] of [[e.from, 0, 1], [e.to, pts.length - 1, pts.length - 2]]) {
+      const n = outNodes[id];
+      if (!n || !n.m.stacked) continue;
+      const p = pts[i], q = pts[j];
+      if (p[0] === q[0] && Math.abs(p[1] - n.y) < 0.5 && q[1] < p[1] - PLATE) p[1] = n.y - PLATE;
+      else if (p[1] === q[1] && Math.abs(p[0] - n.x - n.w) < 0.5 && q[0] > p[0] + PLATE) p[0] = n.x + n.w + 2;
+    }
+    routed.set(e, { ...r, points: pts });
+  }
+
   // ---------- labels, gates, numbers
   const placedLabels = [];
   const labelObstacles = Object.values(outNodes).map((n) => n.fp);
@@ -3430,6 +3450,9 @@ function layout(model, opts = {}) {
         }
         // a bend hidden behind the label makes the line look broken
         for (let i = 1; i + 1 < pts.length; i++) if (Math.abs(pts[i][0] - c[0]) < lb.w / 2 + 6 && Math.abs(pts[i][1] - c[1]) < lb.h / 2 + 6) sum += 150;
+        // a covered arrowhead hides which way the line goes
+        const tip = pts[pts.length - 1];
+        if (Math.abs(tip[0] - c[0]) < lb.w / 2 + 10 && Math.abs(tip[1] - c[1]) < lb.h / 2 + 10) sum += 300;
         for (const p of otherLines) if (pathHits(p, [{ x: x + 2, y: y + 2, w: lb.w - 4, h: lb.h - 4 }])) sum += 600;
         return sum;
       };

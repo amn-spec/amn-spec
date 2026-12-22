@@ -68,6 +68,8 @@ inside are dropped.
    source or the same target) may share a trunk, and a fan forks early enough
    to leave room for the labels on its branches. The work is capped by a count
    of search steps, not by time, so the drawing never depends on the machine.
+   Last, lines into the top of an MCP server stop at its back plate, and labels
+   are placed clear of arrowheads, so every line shows which way it goes.
 
 The output is deterministic: no randomness, stable sorts, and model order as
 the tie-breaker.

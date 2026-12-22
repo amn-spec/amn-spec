@@ -102,7 +102,7 @@ class Diagram:
                                              f'markerHeight="10" markerUnits="userSpaceOnUse" orient="auto-start-reverse">{body}</marker>')
         return ("<defs>"
                 + m("fill", 11, 10, '<path d="M0 1L11 5L0 9Z" fill="currentColor"/>')
-                + m("small", 8, 7.5, '<path d="M0 2L8 5L0 8Z" fill="currentColor"/>')
+                + m("vee", 9, 8.5, '<path d="M1 2L8 5L1 8" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/>')
                 + m("open", 11, 10, '<path d="M1 1L10 5L1 9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>')
                 + m("dopen", 15, 14, '<path d="M1 1L9 5L1 9M6 1L14 5L6 9" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"/>')
                 + m("dot", 10, 5, '<circle cx="5" cy="5" r="3.4" class="paper" stroke="currentColor" stroke-width="1.6"/>')
@@ -111,7 +111,7 @@ class Diagram:
 
     STY = {"seq": ("1.7", None, "fill", None), "delegate": ("1.7", None, "open", "dot"),
            "handoff": ("1.7", None, "dopen", None), "return": ("1.5", "6 4", "open", None),
-           "invoke": ("1.2", None, "small", None), "rw": ("1.7", "0.1 4", "open", None),
+           "invoke": ("1.2", None, "vee", None), "rw": ("1.7", "0.1 4", "open", None),
            "message": ("1.5", "7 4", "open", None), "produces": ("1.7", "0.1 4", "fill", None),
            "runs": ("1.4", "12 6", "bar", None)}
 
