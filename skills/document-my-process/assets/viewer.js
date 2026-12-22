@@ -154,7 +154,27 @@ const HOOK_EVENTS = ['session-start', 'user-prompt', 'pre-tool', 'post-tool', 'p
 const HOOK_EFFECTS = ['block', 'modify', 'inject', 'allow', 'log'];
 /** Strength of a side effect, for "strongest side" comparisons. */
 const SIDE_RANK = { read: 1, write: 2, irreversible: 3 };
+/** What can be reached on the internet from inside an environment. */
 const EGRESS = ['open', 'allowlist', 'none'];
+
+/** How many approved sites are written on a box before the rest become "+2 more". */
+const SITES_SHOWN = 3;
+
+/**
+ * An environment's internet access in plain words, for example "no internet"
+ * or "internet: only github.com, npm". Empty when `egress` is not stated.
+ * @param {Record<string, any>} el
+ */
+function internetText(el) {
+  if (el.egress === 'none') return 'no internet';
+  if (el.egress === 'open') return 'open internet';
+  if (el.egress !== 'allowlist') return '';
+  const sites = typeof el.sites === 'string' ? el.sites.split(',').map((s) => s.trim()).filter(Boolean) : [];
+  if (!sites.length) return 'internet: approved sites only';
+  const more = sites.length - SITES_SHOWN;
+  return `internet: only ${sites.slice(0, SITES_SHOWN).join(', ')}${more > 0 ? ` +${more} more` : ''}`;
+}
+
 const STORE_SCOPES = ['turn', 'session', 'user', 'project', 'shared'];
 /** What a store holds. `memory` and `knowledge` get their own glyph; the rest are a plain cylinder. */
 const STORE_TYPES = ['memory', 'knowledge', 'database', 'files'];
@@ -194,7 +214,7 @@ const STEP_STATUSES = ['ok', 'error', 'retried', 'skipped'];
 /** The lint rules, in report order. `invalid` is the only error. */
 const RULES = [
   'invalid', 'flow-complete', 'gate-reject-path', 'unguarded-write', 'direct-store-write',
-  'tool-side-effect', 'tool-provider', 'model-stated', 'environment-stated', 'deterministic-no-model', 'loop-limit',
+  'tool-side-effect', 'tool-provider', 'model-stated', 'environment-stated', 'no-internet', 'deterministic-no-model', 'loop-limit',
 ];
 
 // ---------------------------------------------------------------------------
@@ -356,7 +376,7 @@ function glyphFor(element) {
   return glyph === undefined ? null : glyph;
 }
 
-return { AMN_VERSION: AMN_VERSION, AMN_NAME: AMN_NAME, SITE_URL: SITE_URL, ELEMENT_KINDS: ELEMENT_KINDS, CORE_KINDS: CORE_KINDS, KEYWORD_TO_KIND: KEYWORD_TO_KIND, KIND_TO_KEYWORD: KIND_TO_KEYWORD, SIMPLE_KEYWORDS: SIMPLE_KEYWORDS, ACTOR_KINDS: ACTOR_KINDS, REASONING_KINDS: REASONING_KINDS, CAPABILITY_KINDS: CAPABILITY_KINDS, CONTEXT_KINDS: CONTEXT_KINDS, CONTAINER_KINDS: CONTAINER_KINDS, CONTROL_KINDS: CONTROL_KINDS, EVENT_KINDS: EVENT_KINDS, MODEL_KINDS: MODEL_KINDS, FLOW_KINDS: FLOW_KINDS, CONNECTOR_KINDS: CONNECTOR_KINDS, FLOW_CONNECTORS: FLOW_CONNECTORS, ARROWS: ARROWS, KIND_TO_ARROW: KIND_TO_ARROW, REF_CLAUSES: REF_CLAUSES, CLAUSE_KEYWORDS: CLAUSE_KEYWORDS, START_TRIGGERS: START_TRIGGERS, TRIGGER_ALIASES: TRIGGER_ALIASES, END_OUTCOMES: END_OUTCOMES, OUTCOME_ALIASES: OUTCOME_ALIASES, ENV_KINDS: ENV_KINDS, ENV_ALIASES: ENV_ALIASES, TRUST_LEVELS: TRUST_LEVELS, SIDES: SIDES, TOOL_PROVIDERS: TOOL_PROVIDERS, GATE_BY: GATE_BY, HOOK_EVENTS: HOOK_EVENTS, HOOK_EFFECTS: HOOK_EFFECTS, SIDE_RANK: SIDE_RANK, EGRESS: EGRESS, STORE_SCOPES: STORE_SCOPES, STORE_TYPES: STORE_TYPES, TOOL_TYPES: TOOL_TYPES, TYPE_GLYPHS: TYPE_GLYPHS, UNTRUSTED_KINDS: UNTRUSTED_KINDS, CAP_KINDS: CAP_KINDS, capText: capText, CONTEXT_MODES: CONTEXT_MODES, ORDER_KINDS: ORDER_KINDS, MODEL_HOSTING: MODEL_HOSTING, STEP_STATUSES: STEP_STATUSES, RULES: RULES, coreKind: coreKind, effectiveKind: effectiveKind, familyOf: familyOf, isContainerKind: isContainerKind, modelsOf: modelsOf, isDeterministic: isDeterministic, gateBy: gateBy, GATE_GLYPHS: GATE_GLYPHS, TRIGGER_GLYPHS: TRIGGER_GLYPHS, OUTCOME_GLYPHS: OUTCOME_GLYPHS, ENV_GLYPHS: ENV_GLYPHS, glyphFor: glyphFor };
+return { AMN_VERSION: AMN_VERSION, AMN_NAME: AMN_NAME, SITE_URL: SITE_URL, ELEMENT_KINDS: ELEMENT_KINDS, CORE_KINDS: CORE_KINDS, KEYWORD_TO_KIND: KEYWORD_TO_KIND, KIND_TO_KEYWORD: KIND_TO_KEYWORD, SIMPLE_KEYWORDS: SIMPLE_KEYWORDS, ACTOR_KINDS: ACTOR_KINDS, REASONING_KINDS: REASONING_KINDS, CAPABILITY_KINDS: CAPABILITY_KINDS, CONTEXT_KINDS: CONTEXT_KINDS, CONTAINER_KINDS: CONTAINER_KINDS, CONTROL_KINDS: CONTROL_KINDS, EVENT_KINDS: EVENT_KINDS, MODEL_KINDS: MODEL_KINDS, FLOW_KINDS: FLOW_KINDS, CONNECTOR_KINDS: CONNECTOR_KINDS, FLOW_CONNECTORS: FLOW_CONNECTORS, ARROWS: ARROWS, KIND_TO_ARROW: KIND_TO_ARROW, REF_CLAUSES: REF_CLAUSES, CLAUSE_KEYWORDS: CLAUSE_KEYWORDS, START_TRIGGERS: START_TRIGGERS, TRIGGER_ALIASES: TRIGGER_ALIASES, END_OUTCOMES: END_OUTCOMES, OUTCOME_ALIASES: OUTCOME_ALIASES, ENV_KINDS: ENV_KINDS, ENV_ALIASES: ENV_ALIASES, TRUST_LEVELS: TRUST_LEVELS, SIDES: SIDES, TOOL_PROVIDERS: TOOL_PROVIDERS, GATE_BY: GATE_BY, HOOK_EVENTS: HOOK_EVENTS, HOOK_EFFECTS: HOOK_EFFECTS, SIDE_RANK: SIDE_RANK, EGRESS: EGRESS, internetText: internetText, STORE_SCOPES: STORE_SCOPES, STORE_TYPES: STORE_TYPES, TOOL_TYPES: TOOL_TYPES, TYPE_GLYPHS: TYPE_GLYPHS, UNTRUSTED_KINDS: UNTRUSTED_KINDS, CAP_KINDS: CAP_KINDS, capText: capText, CONTEXT_MODES: CONTEXT_MODES, ORDER_KINDS: ORDER_KINDS, MODEL_HOSTING: MODEL_HOSTING, STEP_STATUSES: STEP_STATUSES, RULES: RULES, coreKind: coreKind, effectiveKind: effectiveKind, familyOf: familyOf, isContainerKind: isContainerKind, modelsOf: modelsOf, isDeterministic: isDeterministic, gateBy: gateBy, GATE_GLYPHS: GATE_GLYPHS, TRIGGER_GLYPHS: TRIGGER_GLYPHS, OUTCOME_GLYPHS: OUTCOME_GLYPHS, ENV_GLYPHS: ENV_GLYPHS, glyphFor: glyphFor };
 })();
 
 // ---- src/render/kinds.js
@@ -396,7 +416,7 @@ return { FAMILY: FAMILY, CONTAINER_KINDS: CONTAINER_KINDS, ACTOR_KINDS: ACTOR_KI
 const __m6 = (function () {
 // @ts-check
 /**
- * The AMN linter: one structural rule, `invalid` (an error), and ten named
+ * The AMN linter: one structural rule, `invalid` (an error), and eleven named
  * warnings, exactly as docs/model.md section 5 defines them.
  *
  * @module lint
@@ -406,7 +426,7 @@ const TOOL_PROVIDERS = __m5.TOOL_PROVIDERS; const AMN_VERSION = __m5.AMN_VERSION
 
 /**
  * @typedef {object} Finding
- * @property {string} rule  `invalid` or one of the ten warning names
+ * @property {string} rule  `invalid` or one of the eleven warning names
  * @property {'error'|'warning'} severity
  * @property {string} message
  * @property {string} [element]  id of the element the finding is about
@@ -546,6 +566,11 @@ function lint(model) {
         if (el.maxTurns !== undefined && !(Number.isInteger(el.maxTurns) && el.maxTurns >= 1)) bad('"maxTurns" must be a whole number from 1', { element: i });
         if (el.budget !== undefined && typeof el.budget !== 'string') bad('"budget" must be text with its unit, such as "$5" or "200k tokens"', { element: i });
       }
+    }
+    if (el.sites !== undefined) {
+      if (CORE_KINDS.includes(el.kind) && el.kind !== 'environment') bad('"sites" belongs on an environment', { element: i });
+      else if (typeof el.sites !== 'string') bad('"sites" must be text, such as "github.com, npm"', { element: i });
+      else if (el.egress !== 'allowlist') bad('"sites" lists the approved sites, so it needs egress=allowlist', { element: i });
     }
     if (el.side !== undefined) checkEnum(el, i, 'side', SIDES);
     switch (el.kind) {
@@ -767,19 +792,53 @@ function lint(model) {
     report('tool-provider', `tool "${id}" does not say what provides it: built into the harness (provider=builtin), an MCP server, an API (provider=api system=<id>) or your own code (provider=custom)`, at);
   }
 
-  // -- model-stated, environment-stated, deterministic-no-model, loop-limit ----------------
-  /** Whether a box around an element says what it is: a kind, or someone else's place. @param {string} id */
-  const placed = (id) => {
+  // -- model-stated, environment-stated, no-internet, deterministic-no-model, loop-limit ------
+  /** The boxes around an element, innermost first. @param {string} id */
+  const boxesOf = (id) => {
+    const res = [];
     const seen = new Set([id]);
     let cur = /** @type {Record<string, any>} */ (byId.get(id)).in;
     while (cur !== undefined && byId.has(cur) && !seen.has(cur)) {
       seen.add(cur);
       const box = /** @type {Record<string, any>} */ (byId.get(cur));
-      if (kind(cur) === 'environment' && (box.env !== undefined || (box.trust !== undefined && box.trust !== 'internal'))) return true;
+      if (kind(cur) === 'environment') res.push(box);
       cur = box.in;
     }
-    return false;
+    return res;
   };
+  /** @param {Record<string, any>} box */
+  const someoneElses = (box) => box.trust !== undefined && box.trust !== 'internal';
+  /** Whether a box around an element says what it is: a kind, or someone else's place. @param {string} id */
+  const placed = (id) => boxesOf(id).some((box) => box.env !== undefined || someoneElses(box));
+  /**
+   * The no-internet box that a call from one element to another would have to
+   * leave to reach an outside service, if any. An outside service sits in
+   * someone else's or a vendor's box that is not also around the caller, or is
+   * an external system in no box that says where it is.
+   * @param {string} from @param {string} to
+   */
+  const sealedBox = (from, to) => {
+    const around = boxesOf(from);
+    const target = boxesOf(to);
+    const sealed = around.find((box) => box.egress === 'none' && !target.includes(box));
+    if (!sealed) return undefined;
+    const outside = target.some((box) => !around.includes(box) && (someoneElses(box) || box.env === 'vendor-hosted'))
+      || (kind(to) === 'external-system' && !placed(to));
+    return outside ? sealed : undefined;
+  };
+  /** @param {string} from @param {string} to @param {Record<string, any>} box */
+  const callsOut = (from, to, box) => `${label(from)} calls ${label(to)}, an outside service, but its box "${box.id}" says no internet (egress=none): `
+    + 'call it from outside the box, or write egress=allowlist';
+  for (const { c, index } of conns) {
+    // the end that does the reaching: a tool fetches what it reads, an agent is given it
+    let [from, to] = [c.from, c.to];
+    if (c.kind === 'read') {
+      if (!isTool(to)) continue;
+      [from, to] = [to, from];
+    } else if (c.kind === 'sequence' && !isTool(to)) continue;
+    const box = sealedBox(from, to);
+    if (box) report('no-internet', callsOut(from, to, box), { connector: index });
+  }
   for (const id of ids) {
     const el = /** @type {Record<string, any>} */ (byId.get(id));
     const at = { element: /** @type {number} */ (indexOf.get(id)) };
@@ -790,6 +849,10 @@ function lint(model) {
     }
     if (kind(id) === 'agent' && !placed(id)) {
       report('environment-stated', `${label(id)} does not say where it runs: put it in a box that does (env sandbox, developer-machine, vendor-hosted, self-hosted, client-device or third-party)`, at);
+    }
+    if (isTool(id) && typeof el.system === 'string' && byId.has(el.system)) {
+      const box = sealedBox(id, el.system);
+      if (box) report('no-internet', callsOut(id, el.system, box), at);
     }
     if (det && modelsOf(el).length) {
       report('deterministic-no-model', `${label(id)} is plain code (a hook, a code gate or deterministic=true) but names a model`, at);
@@ -1384,7 +1447,7 @@ const __m3 = (function () {
 // and orthogonal connector routing. Pure and deterministic.
 
 const FAMILY = __m4.FAMILY; const CONTAINER_KINDS = __m4.CONTAINER_KINDS; const CONTEXT_KINDS = __m4.CONTEXT_KINDS; const CAPABILITY_KINDS = __m4.CAPABILITY_KINDS; const FLOW_CONNECTORS = __m4.FLOW_CONNECTORS; const coreKind = __m4.coreKind;
-const modelsOf = __m5.modelsOf; const gateBy = __m5.gateBy; const capText = __m5.capText; const ORDER_KINDS = __m5.ORDER_KINDS;
+const modelsOf = __m5.modelsOf; const gateBy = __m5.gateBy; const capText = __m5.capText; const internetText = __m5.internetText; const ORDER_KINDS = __m5.ORDER_KINDS;
 const unguardedWrites = __m6.unguardedWrites;
 const textWidth = __m7.textWidth; const wrapText = __m7.wrapText;
 const astar = __m8.astar; const occupy = __m8.occupy; const simplify = __m8.simplify; const pathHits = __m8.pathHits;
@@ -1581,9 +1644,10 @@ function containerSub(el, kind) {
   if (kind === 'environment') {
     const parts = [];
     if (isOutside(el) && (el.label != null || el.id !== el.trust)) parts.push(String(el.trust).replace(/-/g, ' '));
+    const internet = internetText(el);
+    if (internet) parts.push(internet);
     if (el.isolation) parts.push(String(el.isolation));
     if (el.lifetime) parts.push(String(el.lifetime));
-    if (el.egress) parts.push(`egress ${el.egress}`);
     if (el.persistence) parts.push(String(el.persistence));
     if (el.vendor) parts.push(String(el.vendor));
     if (el.region) parts.push(`region ${el.region}`);
@@ -5732,7 +5796,7 @@ const __m13 = (function () {
  * dotted, and invoke is thin.
  */
 
-const AMN_NAME = __m5.AMN_NAME; const SITE_URL = __m5.SITE_URL; const effectiveKind = __m5.effectiveKind; const familyOf = __m5.familyOf; const CONTAINER_KINDS = __m5.CONTAINER_KINDS; const modelsOf = __m5.modelsOf; const isDeterministic = __m5.isDeterministic; const gateBy = __m5.gateBy; const capText = __m5.capText;
+const AMN_NAME = __m5.AMN_NAME; const SITE_URL = __m5.SITE_URL; const effectiveKind = __m5.effectiveKind; const familyOf = __m5.familyOf; const CONTAINER_KINDS = __m5.CONTAINER_KINDS; const modelsOf = __m5.modelsOf; const isDeterministic = __m5.isDeterministic; const gateBy = __m5.gateBy; const capText = __m5.capText; const internetText = __m5.internetText;
 
 /** @typedef {{ direction?: 'LR'|'TB', modelLayer?: boolean, legend?: boolean }} MermaidOptions */
 
@@ -5888,8 +5952,9 @@ const outside = (el) => el.trust === 'third-party' || el.trust === 'untrusted';
 function containerTitle(el) {
   const name = el.label ?? el.id;
   const kind = el.env ?? (outside(el) ? '' : 'environment');
+  const internet = internetText(el);
   const cap = capText(el);
-  return `${isDeterministic(el) ? '■ ' : ''}${outside(el) ? '🔒 ' : ''}${name}${kind && kind !== name ? ` · ${kind}` : ''}${cap ? ` · ${cap}` : ''}`;
+  return `${isDeterministic(el) ? '■ ' : ''}${outside(el) ? '🔒 ' : ''}${name}${kind && kind !== name ? ` · ${kind}` : ''}${internet ? ` · ${internet}` : ''}${cap ? ` · ${cap}` : ''}`;
 }
 
 const KEY_NAME = {

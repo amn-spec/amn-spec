@@ -110,7 +110,7 @@ amn "Ask a person before an irreversible action"
 <details>
 <summary><b>Four more small examples</b>: where it runs, hooks, a shared task list, a long job</summary>
 
-**4. Show where it runs.** A nightly job in a throwaway sandbox with limited network access. The loop badge shows when the agent must stop: after 30 rounds or $5, whichever comes first. ([text](examples/simple/4-where-it-runs.amn))
+**4. Show where it runs.** A nightly job in a throwaway sandbox that can reach only two approved sites (`egress=allowlist`). The loop badge shows when the agent must stop: after 30 rounds or $5, whichever comes first. ([text](examples/simple/4-where-it-runs.amn))
 
 <p align="center"><img alt="A scheduled coding agent inside a sandbox environment, drawn in AMN, with its key" src="examples/simple/4-where-it-runs.svg" width="70%"></p>
 
@@ -185,7 +185,7 @@ The text maps one-to-one onto a **JSON model**, the source of truth. Layout is o
 
 ## The linter
 
-A malformed document is an error (`invalid`). Ten warnings flag diagrams that are valid but likely to mislead ([exact checks](docs/model.md#6-linter-rules-precisely)):
+A malformed document is an error (`invalid`). Eleven warnings flag diagrams that are valid but likely to mislead ([exact checks](docs/model.md#6-linter-rules-precisely)):
 
 | Rule | Checks that |
 | --- | --- |
@@ -197,6 +197,7 @@ A malformed document is an error (`invalid`). Ten warnings flag diagrams that ar
 | `tool-provider` | every tool says what provides it: the harness, an MCP server, an API or your own code |
 | `model-stated` | everything that uses a model says which one |
 | `environment-stated` | every agent is in a box that says where it runs |
+| `no-internet` | nothing in a box marked "no internet" calls an outside service |
 | `deterministic-no-model` | nothing marked deterministic calls a model |
 | `loop-limit` | every loop has a stop condition, a maximum or a budget |
 

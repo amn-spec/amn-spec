@@ -126,6 +126,37 @@ describe('lint', () => {
     assert.deepEqual(where('modelcall a "A" on m'), [], 'only agents need a box');
   });
 
+  test('sites: a list of approved sites belongs on a box with egress=allowlist', () => {
+    const f = (attrs) => lint(parse(`amn\n${M}\nstart api\nenv sandbox box ${attrs} { agent a "A" on m }\nstart -> a -> end returned`)).map((x) => [x.rule, x.element]);
+    assert.deepEqual(f('egress=allowlist sites="github.com, npm"'), []);
+    assert.deepEqual(f('egress=none sites="github.com"'), [['invalid', 'box']]);
+    assert.deepEqual(f('sites="github.com"'), [['invalid', 'box']], 'say egress=allowlist too');
+    const el = (extra) => lint({ amn: '0.2', elements: [{ id: 'x', ...extra }], connectors: [] }).filter((x) => x.rule === 'invalid').length;
+    assert.equal(el({ kind: 'environment', egress: 'allowlist', sites: ['github.com'] }), 1, 'text, not a list');
+    assert.equal(el({ kind: 'tool', sites: 'github.com' }), 1, 'only on an environment');
+  });
+
+  test('no-internet: nothing in a box with egress=none calls an outside service', () => {
+    const at = (inside, rest, egress = 'none') => lint(parse(`amn\n${M}\nstart api\nenv sandbox box egress=${egress} {\nagent a "A" on m\n${inside}\n}\nstart -> a -> end returned\n${rest}`))
+      .filter((f) => f.rule === 'no-internet').map((f) => f.element ?? f.connector);
+    const host = 'env third-party { mcp x "X" transport=http tools look(read) }';
+    assert.deepEqual(at('', `${host}\na ~> x.look`), [2], 'a call into someone else\'s place');
+    assert.deepEqual(at('', `${host}\na ~> x.look`, 'allowlist'), []);
+    assert.deepEqual(at('', `${host}\na ~> x.look`, 'open'), []);
+    assert.deepEqual(at('', 'env vendor-hosted v { agent b "B" on m }\na => b'), [2], 'delegating counts too');
+    assert.deepEqual(at('gate g "G"', `${host}\na -> g -> x.look`), [3], 'an arrow into a tool is a call');
+    assert.deepEqual(at('env inner "Inner" { agent b "B" on m }\na => b', `${host}\nb ~> x.look`), [3], 'the outer box holds everything in it');
+    assert.deepEqual(at('tool t "T" side=read provider=api system=s\na ~> t', 'system s "S"'), ['t'], 'a tool that reaches an outside system');
+    assert.deepEqual(at('tool t "T" side=read provider=api system=s\na ~> t', 'env self-hosted h { system s "S" }'), [], 'a system on your own server');
+    assert.deepEqual(at('tool t "T" side=write provider=builtin\na ~> t', 'env third-party { store s "S" }\nt ..> s'), [3]);
+    assert.deepEqual(at('tool t "T" side=read provider=builtin\na ~> t', 'env third-party { store s "S" }\ns ..> t'), [3], 'the tool fetches it');
+    assert.deepEqual(at('', 'env third-party { store s "S" }\ns ..> a'), [], 'context the agent was given');
+    assert.deepEqual(at('', 'env self-hosted h { tool t "Proxy" side=read provider=custom }\na ~> t'), [], 'your own server is not the internet');
+    assert.deepEqual(at('', 'env third-party { agent b "B" on m }\nb => a'), [], 'a call into the box');
+    const shared = `amn\n${M}\nstart api\nenv vendor-hosted v { env sandbox box egress=none { agent a "A" on m }\ntool t "T" side=read provider=builtin }\nstart -> a -> end returned\na ~> t`;
+    assert.deepEqual(lint(parse(shared)), [], 'both ends sit on the same platform');
+  });
+
   test('loop-limit', () => {
     assert.deepEqual(rules(`amn\n${M}\nstart api\nagent a "A" on m loop\nstart -> a -> end returned`), ['loop-limit']);
     assert.deepEqual(rules(`amn\n${M}\nstart api\nagent a "A" on m loop max=5\nstart -> a -> end returned`), []);
@@ -139,7 +170,7 @@ describe('lint', () => {
   });
 });
 
-const RULE_ORDER = ['invalid', 'flow-complete', 'gate-reject-path', 'unguarded-write', 'direct-store-write', 'tool-side-effect', 'tool-provider', 'model-stated', 'environment-stated', 'deterministic-no-model', 'loop-limit'];
+const RULE_ORDER = ['invalid', 'flow-complete', 'gate-reject-path', 'unguarded-write', 'direct-store-write', 'tool-side-effect', 'tool-provider', 'model-stated', 'environment-stated', 'no-internet', 'deterministic-no-model', 'loop-limit'];
 
 test('the examples in the README, spec, lessons and skill have no warnings', () => {
   const root = new URL('../../../', import.meta.url);

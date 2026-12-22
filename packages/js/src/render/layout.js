@@ -6,7 +6,7 @@ import {
   FAMILY, CONTAINER_KINDS, CONTEXT_KINDS, CAPABILITY_KINDS,
   FLOW_CONNECTORS, coreKind,
 } from './kinds.js';
-import { modelsOf, gateBy, capText, ORDER_KINDS } from '../catalogue.js';
+import { modelsOf, gateBy, capText, internetText, ORDER_KINDS } from '../catalogue.js';
 import { unguardedWrites } from '../lint.js';
 import { textWidth, wrapText } from './glyphs.js';
 import { astar, occupy, simplify, pathHits } from './route.js';
@@ -203,9 +203,10 @@ export function containerSub(el, kind) {
   if (kind === 'environment') {
     const parts = [];
     if (isOutside(el) && (el.label != null || el.id !== el.trust)) parts.push(String(el.trust).replace(/-/g, ' '));
+    const internet = internetText(el);
+    if (internet) parts.push(internet);
     if (el.isolation) parts.push(String(el.isolation));
     if (el.lifetime) parts.push(String(el.lifetime));
-    if (el.egress) parts.push(`egress ${el.egress}`);
     if (el.persistence) parts.push(String(el.persistence));
     if (el.vendor) parts.push(String(el.vendor));
     if (el.region) parts.push(`region ${el.region}`);

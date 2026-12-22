@@ -5,6 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parse } from '../src/parse.js';
 import { render, layout, viewFilter } from '../src/render/index.js';
+import { toMermaid } from '../src/mermaid.js';
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const dir = path.resolve(here, '../../../conformance/valid');
@@ -310,6 +311,27 @@ test('turn and spend caps are written on any agent, loop or not', () => {
   const both = render(parse('amn\n  agent a "A" max-turns=20 loop max=3 budget=$2\n'));
   assert.match(both, />max 20 turns</);
   assert.match(both, />max 3 · \$2</);
+});
+
+test('a box says in plain words what it can reach on the internet', () => {
+  const sub = (attrs) => {
+    const m = parse(`amn\nmodels { model m "M" }\nenv sandbox box "Box" ${attrs} { agent a "A" on m }`);
+    return { sub: layout(m).containers.box.sub, svg: render(m), mermaid: toMermaid(m) };
+  };
+  for (const [attrs, want] of [
+    ['egress=none', 'no internet'],
+    ['egress=open', 'open internet'],
+    ['egress=allowlist', 'internet: approved sites only'],
+    ['egress=allowlist sites="github.com, npm"', 'internet: only github.com, npm'],
+    ['egress=allowlist sites="a.com, b.com, c.com, d.com, e.com"', 'internet: only a.com, b.com, c.com +2 more'],
+  ]) {
+    const got = sub(attrs);
+    assert.equal(got.sub, want);
+    assert.ok(got.svg.includes(want), `drawn: ${want}`);
+    assert.ok(got.mermaid.includes(want), `in Mermaid: ${want}`);
+  }
+  assert.equal(sub('isolation=microVM egress=none lifetime=ephemeral').sub, 'no internet · microVM · ephemeral', 'internet access comes first');
+  assert.equal(sub('').sub, '', 'nothing is claimed when it is not stated');
 });
 
 test('a cap on a box covers everything that runs inside it', () => {

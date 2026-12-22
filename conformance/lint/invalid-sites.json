@@ -1,0 +1,18 @@
+{
+  "amn": "0.2",
+  "meta": { "title": "Approved sites of the wrong type or in the wrong place" },
+  "elements": [
+    { "id": "m", "kind": "model", "label": "Model" },
+    { "id": "start", "kind": "start", "trigger": "api" },
+    { "id": "good", "kind": "environment", "env": "sandbox", "egress": "allowlist", "sites": "github.com, npm" },
+    { "id": "list", "kind": "environment", "env": "sandbox", "egress": "allowlist", "sites": ["github.com"] },
+    { "id": "none", "kind": "environment", "env": "sandbox", "egress": "none", "sites": "github.com" },
+    { "id": "unsaid", "kind": "environment", "env": "sandbox", "sites": "github.com" },
+    { "id": "a", "kind": "agent", "label": "Agent", "model": "m", "in": "good", "sites": "github.com" },
+    { "id": "end-returned", "kind": "end", "outcome": "returned" }
+  ],
+  "connectors": [
+    { "from": "start", "to": "a", "kind": "sequence" },
+    { "from": "a", "to": "end-returned", "kind": "sequence" }
+  ]
+}

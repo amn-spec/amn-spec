@@ -1,6 +1,6 @@
 // @ts-check
 /**
- * The AMN linter: one structural rule, `invalid` (an error), and ten named
+ * The AMN linter: one structural rule, `invalid` (an error), and eleven named
  * warnings, exactly as docs/model.md section 5 defines them.
  *
  * @module lint
@@ -15,7 +15,7 @@ import {
 
 /**
  * @typedef {object} Finding
- * @property {string} rule  `invalid` or one of the ten warning names
+ * @property {string} rule  `invalid` or one of the eleven warning names
  * @property {'error'|'warning'} severity
  * @property {string} message
  * @property {string} [element]  id of the element the finding is about
@@ -155,6 +155,11 @@ export function lint(model) {
         if (el.maxTurns !== undefined && !(Number.isInteger(el.maxTurns) && el.maxTurns >= 1)) bad('"maxTurns" must be a whole number from 1', { element: i });
         if (el.budget !== undefined && typeof el.budget !== 'string') bad('"budget" must be text with its unit, such as "$5" or "200k tokens"', { element: i });
       }
+    }
+    if (el.sites !== undefined) {
+      if (CORE_KINDS.includes(el.kind) && el.kind !== 'environment') bad('"sites" belongs on an environment', { element: i });
+      else if (typeof el.sites !== 'string') bad('"sites" must be text, such as "github.com, npm"', { element: i });
+      else if (el.egress !== 'allowlist') bad('"sites" lists the approved sites, so it needs egress=allowlist', { element: i });
     }
     if (el.side !== undefined) checkEnum(el, i, 'side', SIDES);
     switch (el.kind) {
@@ -376,19 +381,53 @@ export function lint(model) {
     report('tool-provider', `tool "${id}" does not say what provides it: built into the harness (provider=builtin), an MCP server, an API (provider=api system=<id>) or your own code (provider=custom)`, at);
   }
 
-  // -- model-stated, environment-stated, deterministic-no-model, loop-limit ----------------
-  /** Whether a box around an element says what it is: a kind, or someone else's place. @param {string} id */
-  const placed = (id) => {
+  // -- model-stated, environment-stated, no-internet, deterministic-no-model, loop-limit ------
+  /** The boxes around an element, innermost first. @param {string} id */
+  const boxesOf = (id) => {
+    const res = [];
     const seen = new Set([id]);
     let cur = /** @type {Record<string, any>} */ (byId.get(id)).in;
     while (cur !== undefined && byId.has(cur) && !seen.has(cur)) {
       seen.add(cur);
       const box = /** @type {Record<string, any>} */ (byId.get(cur));
-      if (kind(cur) === 'environment' && (box.env !== undefined || (box.trust !== undefined && box.trust !== 'internal'))) return true;
+      if (kind(cur) === 'environment') res.push(box);
       cur = box.in;
     }
-    return false;
+    return res;
   };
+  /** @param {Record<string, any>} box */
+  const someoneElses = (box) => box.trust !== undefined && box.trust !== 'internal';
+  /** Whether a box around an element says what it is: a kind, or someone else's place. @param {string} id */
+  const placed = (id) => boxesOf(id).some((box) => box.env !== undefined || someoneElses(box));
+  /**
+   * The no-internet box that a call from one element to another would have to
+   * leave to reach an outside service, if any. An outside service sits in
+   * someone else's or a vendor's box that is not also around the caller, or is
+   * an external system in no box that says where it is.
+   * @param {string} from @param {string} to
+   */
+  const sealedBox = (from, to) => {
+    const around = boxesOf(from);
+    const target = boxesOf(to);
+    const sealed = around.find((box) => box.egress === 'none' && !target.includes(box));
+    if (!sealed) return undefined;
+    const outside = target.some((box) => !around.includes(box) && (someoneElses(box) || box.env === 'vendor-hosted'))
+      || (kind(to) === 'external-system' && !placed(to));
+    return outside ? sealed : undefined;
+  };
+  /** @param {string} from @param {string} to @param {Record<string, any>} box */
+  const callsOut = (from, to, box) => `${label(from)} calls ${label(to)}, an outside service, but its box "${box.id}" says no internet (egress=none): `
+    + 'call it from outside the box, or write egress=allowlist';
+  for (const { c, index } of conns) {
+    // the end that does the reaching: a tool fetches what it reads, an agent is given it
+    let [from, to] = [c.from, c.to];
+    if (c.kind === 'read') {
+      if (!isTool(to)) continue;
+      [from, to] = [to, from];
+    } else if (c.kind === 'sequence' && !isTool(to)) continue;
+    const box = sealedBox(from, to);
+    if (box) report('no-internet', callsOut(from, to, box), { connector: index });
+  }
   for (const id of ids) {
     const el = /** @type {Record<string, any>} */ (byId.get(id));
     const at = { element: /** @type {number} */ (indexOf.get(id)) };
@@ -399,6 +438,10 @@ export function lint(model) {
     }
     if (kind(id) === 'agent' && !placed(id)) {
       report('environment-stated', `${label(id)} does not say where it runs: put it in a box that does (env sandbox, developer-machine, vendor-hosted, self-hosted, client-device or third-party)`, at);
+    }
+    if (isTool(id) && typeof el.system === 'string' && byId.has(el.system)) {
+      const box = sealedBox(id, el.system);
+      if (box) report('no-internet', callsOut(id, el.system, box), at);
     }
     if (det && modelsOf(el).length) {
       report('deterministic-no-model', `${label(id)} is plain code (a hook, a code gate or deterministic=true) but names a model`, at);

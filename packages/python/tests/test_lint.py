@@ -1,4 +1,4 @@
-"""Linter tests: the structural rule ``invalid`` and the ten named warnings."""
+"""Linter tests: the structural rule ``invalid`` and the eleven named warnings."""
 
 import unittest
 
@@ -148,6 +148,23 @@ class Lint(unittest.TestCase):
         self.assertEqual(where('env sandbox box { env inner "Inner" { agent a "A" on m } }'), [])
         self.assertEqual(where('env third-party { agent a "A" on m }'), [])
         self.assertEqual(where('modelcall a "A" on m'), [])
+
+    def test_no_internet(self):
+        def at(inside, rest, egress="none"):
+            f = lint(parse(f'amn\n{M}\nstart api\nenv sandbox box egress={egress} {{\nagent a "A" on m\n{inside}\n}}\n'
+                           f"start -> a -> end returned\n{rest}"))
+            return [x.get("element", x.get("connector")) for x in f if x["rule"] == "no-internet"]
+        host = 'env third-party { mcp x "X" transport=http tools look(read) }\n'
+        store = 'env third-party { store s "S" }\n'
+        self.assertEqual(at("", host + "a ~> x.look"), [2])
+        self.assertEqual(at("", host + "a ~> x.look", "allowlist"), [])
+        self.assertEqual(at("", 'env vendor-hosted v { agent b "B" on m }\na => b'), [2])
+        self.assertEqual(at('gate g "G"', host + "a -> g -> x.look"), [3])
+        self.assertEqual(at('env inner "Inner" { agent b "B" on m }\na => b', host + "b ~> x.look"), [3])
+        self.assertEqual(at('tool t "T" side=read provider=api system=s\na ~> t', 'system s "S"'), ["t"])
+        self.assertEqual(at('tool t "T" side=read provider=builtin\na ~> t', store + "s ..> t"), [3])
+        self.assertEqual(at("", store + "s ..> a"), [])
+        self.assertEqual(at("", 'env self-hosted h { tool t "T" side=read provider=custom }\na ~> t'), [])
 
     def test_loop_limit(self):
         self.assertEqual(rules(f'amn\n{M}\nstart api\nagent a "A" on m loop\nstart -> a -> end returned'), ["loop-limit"])

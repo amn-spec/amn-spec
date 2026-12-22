@@ -13,7 +13,7 @@ The six facts are the things a reviewer needs and an ordinary flowchart leaves o
 5. **What each tool does and who provides it**: read, write or irreversible; built into the harness, an MCP server, an outside API or your own code.
 6. **Where something must say yes, and what is plain code**: gates (a person, a check or a model approves) and hooks (code the harness runs).
 
-> **What changed from v0.1.** An adversarial review found v0.1 too heavy. v0.2 keeps the six facts and cuts everything else: 36 element kinds became 17 (18 since the gateway was added), nine connectors became four, five views became one diagram (plus a run mode), and fourteen numbered rules became one error and ten named warnings. The [model reference](../docs/model.md#removed-kinds) lists every removed kind and what to write instead; the parsers say the same in their error messages.
+> **What changed from v0.1.** An adversarial review found v0.1 too heavy. v0.2 keeps the six facts and cuts everything else: 36 element kinds became 17 (18 since the gateway was added), nine connectors became four, five views became one diagram (plus a run mode), and fourteen numbered rules became one error and eleven named warnings. The [model reference](../docs/model.md#removed-kinds) lists every removed kind and what to write instead; the parsers say the same in their error messages.
 
 ## Why AMN
 
@@ -145,6 +145,17 @@ Four kinds of store and tool matter enough in agent systems to get their own gly
 
 An environment is where something runs. Kinds: `developer-machine`, `sandbox`, `vendor-hosted`, `self-hosted`, `client-device`. A place you do not run and cannot see into, such as a third-party MCP server or a payment provider, is `env third-party { … }`, drawn dashed with a lock. Environments nest. `third-party` says who owns the place; the [untrusted marker](#symbols) says where outsiders' text gets in. A payments provider is usually the first and not the second.
 
+**Internet access.** `egress` says what the agents and tools in a box can reach on the internet, and is written in plain words along the top of the box:
+
+| Write | Drawn as |
+| --- | --- |
+| `egress=none` | no internet |
+| `egress=allowlist` | internet: approved sites only |
+| `egress=allowlist sites="github.com, npm"` | internet: only github.com, npm |
+| `egress=open` | open internet |
+
+It decides whether an agent that has been tricked can send data out, so state it on every sandbox. Write only what something enforces, such as a firewall or a proxy; a box that says nothing makes no claim. An agent's calls to its own model are not counted: a box with no internet can still use a hosted model. Other sandbox details, such as `isolation` and `lifetime`, follow in the same line.
+
 When a script, not an agent, decides what runs next, draw the script as the box and write `deterministic=true` on it. The square on its tab means **plain code runs the steps inside, in the order of the arrows**. An arrow's label says what the script passes on, and an `if` in the script is a `decision` or a `gate … by=code`. Without the square, the arrows only say what happens next, not what is in charge.
 
 ```amn
@@ -230,7 +241,7 @@ A number is drawn in an open circle on the line, near the arrowhead.
 
 ## The linter
 
-One error and ten warnings, each with a name you can search for. The exact checks are in [`docs/model.md`](../docs/model.md#6-linter-rules-precisely).
+One error and eleven warnings, each with a name you can search for. The exact checks are in [`docs/model.md`](../docs/model.md#6-linter-rules-precisely).
 
 | Rule | Says |
 | --- | --- |
@@ -243,6 +254,7 @@ One error and ten warnings, each with a name you can search for. The exact check
 | `tool-provider` | A tool does not say what provides it |
 | `model-stated` | An agent, model call or model gate does not name its model |
 | `environment-stated` | An agent is not in a box that says where it runs |
+| `no-internet` | Something in a box with `egress=none` calls an outside service |
 | `deterministic-no-model` | Something marked as plain code names a model |
 | `loop-limit` | A loop has no `until`, no `max` and no `budget` |
 
