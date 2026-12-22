@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/joebaldwin95/AMN/spec/schema/amn-0.2.schema.json",
+  "$id": "https://github.com/amn-spec/amn-spec/spec/schema/amn-0.2.schema.json",
   "title": "AMN document (Agent Modelling Notation) v0.2",
   "description": "Structural schema for an AMN JSON model. The linter checks references, connector endpoints and the eleven warnings; this schema checks shape only. See docs/model.md.",
   "type": "object",

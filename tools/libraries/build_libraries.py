@@ -30,7 +30,7 @@ sys.path.insert(0, os.path.join(ROOT, "tools", "generator"))
 import prims  # noqa: E402  (geometry source of truth)
 
 OUT = os.path.join(ROOT, "libraries")
-SOURCE_URL = "https://github.com/joebaldwin95/AMN"
+SOURCE_URL = "https://github.com/amn-spec/amn-spec"
 CREATED = 1767225600000  # 2026-01-01T00:00:00Z, fixed for deterministic output
 INK = "#1A1A1A"          # draw.io ink
 EX_INK = "#1e1e1e"       # Excalidraw default ink

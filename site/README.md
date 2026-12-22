@@ -28,7 +28,7 @@ node --test site/test/build.test.mjs
 
 `vercel.json` at the repository root holds all the settings (build command, output folder, clean URLs, CORS on `/amn.js` so other sites can embed the viewer).
 
-1. In Vercel, **Add New → Project** and import `joebaldwin95/AMN`.
+1. In Vercel, **Add New → Project** and import `amn-spec/amn-spec`.
 2. Leave every setting as detected (framework "Other", root directory `./`). Vercel reads `vercel.json`.
 3. Deploy. Each push to `main` redeploys, and each pull request gets a preview URL.
 
