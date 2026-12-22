@@ -39,16 +39,18 @@ class SkillTest(unittest.TestCase):
                 r = run("validate", str(out))
                 self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
 
-    def test_page_refuses_secrets(self):
+    def test_page_and_drawio_refuse_secrets(self):
         model = json.loads((SKILL / "references" / "examples" / "amn-build-session.json").read_text())
         model["elements"][0]["description"] = "key AKIA" + "ABCDEFGHIJKLMNOP"
         with tempfile.TemporaryDirectory() as tmp:
             src = Path(tmp) / "m.json"
             src.write_text(json.dumps(model))
             out = Path(tmp) / "m.html"
-            r = run("page", str(src), "-o", str(out))
-            self.assertNotEqual(r.returncode, 0)
-            self.assertFalse(out.exists())
+            for command in ("page", "drawio"):
+                r = run(command, str(src), "-o", str(out))
+                self.assertNotEqual(r.returncode, 0)
+                self.assertIn("secret", r.stderr)
+                self.assertFalse(out.exists())
 
     def test_text_round_trip(self):
         ex = SKILL / "references" / "examples" / "amn-build-session.amn"

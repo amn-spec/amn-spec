@@ -4,6 +4,7 @@ import { AmnViewer, defineViewer } from './viewer.js';
 import { parse } from './parse.js';
 import { print } from './print.js';
 import { toMermaid } from './mermaid.js';
+import { toDrawio } from './drawio.js';
 import { lint } from './lint.js';
 import { render, layout, viewFilter } from './render/index.js';
 
@@ -14,6 +15,6 @@ export function load(textOrJson) {
   return textOrJson.trimStart().startsWith('{') ? JSON.parse(textOrJson) : parse(textOrJson);
 }
 
-export const AMN = { parse, print, toMermaid, lint, render, layout, viewFilter, load, AmnViewer, defineViewer };
+export const AMN = { parse, print, toMermaid, toDrawio, lint, render, layout, viewFilter, load, AmnViewer, defineViewer };
 
 if (typeof window !== 'undefined') window.AMN = AMN;

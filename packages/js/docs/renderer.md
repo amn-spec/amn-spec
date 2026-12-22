@@ -100,7 +100,7 @@ the subtle family fills; `theme: 'dark'` swaps the palette.
   clicking a step highlights its elements and connector; a play button and
   scrubber step through the run; a filter hides low-value steps (retried,
   skipped, reads);
-- downloads of the model as JSON, as AMN text, and the diagram as SVG.
+- downloads of the model as JSON, as AMN text, and the diagram as SVG or as an editable draw.io file (see `docs/drawio.md` at the repository root).
 
 Everything lives in shadow DOM with its own styles; no fonts or other
 resources are fetched.

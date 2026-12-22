@@ -1,10 +1,11 @@
-// Extra CLI commands: `amn render` (SVG) and `amn page` (self-contained HTML
+// Extra CLI commands: `amn render` (SVG), `amn drawio` (editable diagram) and `amn page` (self-contained HTML
 // viewer page). cli.js merges `commands` from this module.
 
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { AMN_NAME, SITE_URL } from './catalogue.js';
 import { parse } from './parse.js';
+import { toDrawio } from './drawio.js';
 import { render } from './render/index.js';
 
 class UsageError extends Error {}
@@ -162,6 +163,16 @@ function guarded(name, usage, fn) {
 }
 
 export const commands = {
+  drawio: {
+    usage: 'amn drawio <file> [-o out.drawio] [--run] [--icons image] [--no-tint] [--no-credit]',
+    summary: 'Export an editable diagram for draw.io (Lucid can import it)',
+    run: guarded('drawio', 'amn drawio <file> [-o out.drawio] [--run] [--icons image] [--no-tint] [--no-credit]', async (args, io) => {
+      const { positional, opts } = parseArgs(args, ['icons']);
+      if (opts.icons != null && opts.icons !== 'shape' && opts.icons !== 'image') throw new UsageError(`unknown icons '${opts.icons}' (use shape or image)`);
+      write(toDrawio(readModel(positional[0]), { view: opts.run ? 'run' : undefined, icons: opts.icons, tint: opts.tint !== false, credit: opts.credit !== false }), opts, io);
+      return 0;
+    }),
+  },
   render: {
     usage: 'amn render <file> [-o out.svg] [--run] [--theme dark] [--no-tint] [--no-credit]',
     summary: 'Draw a model as an SVG diagram (auto layout)',

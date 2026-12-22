@@ -217,7 +217,7 @@ It needs only Python 3. Copy the folder into your agent's skills folder, for exa
 
 ## Getting started
 
-**In the browser:** open the [playground](https://amn-spec.org/play). It draws and lints as you type, and exports SVG, JSON and Mermaid.
+**In the browser:** open the [playground](https://amn-spec.org/play). It draws and lints as you type, and exports SVG, draw.io, JSON and Mermaid.
 
 **In your editor:** import the [draw.io, Excalidraw](libraries/) or [Lucid](libraries/lucid/) library, or copy any SVG from [`icons/`](icons/).
 
@@ -232,6 +232,7 @@ node packages/js/src/cli.js lint conformance/valid/08-code-review.amn
 node packages/js/src/cli.js render conformance/valid/08-code-review.amn -o review.svg
 node packages/js/src/cli.js page conformance/valid/08-code-review.amn -o review.html   # interactive, offline
 node packages/js/src/cli.js mermaid conformance/valid/08-code-review.amn               # renders on GitHub
+node packages/js/src/cli.js drawio conformance/valid/08-code-review.amn -o review.drawio  # edit in draw.io or Lucid
 
 # Python (3.9+)
 pip install -e packages/python
@@ -240,21 +241,21 @@ amn lint support.json
 amn page support.json -o support.html
 ```
 
-**In your own page:** [`amn.js`](packages/js/dist/amn.js) is one script that defines `<amn-viewer>` and `window.AMN` (`parse`, `print`, `lint`, `render`, `toMermaid`).
+**In your own page:** [`amn.js`](packages/js/dist/amn.js) is one script that defines `<amn-viewer>` and `window.AMN` (`parse`, `print`, `lint`, `render`, `toMermaid`, `toDrawio`).
 
 ## Repository layout
 
 | Path | Contents |
 | --- | --- |
 | [`spec/`](spec/) | The specification and JSON Schema |
-| [`docs/`](docs/) | The [JSON model](docs/model.md) and [Mermaid mapping](docs/mermaid.md) |
+| [`docs/`](docs/) | The [JSON model](docs/model.md), the [Mermaid mapping](docs/mermaid.md), and the [draw.io and Lucid export](docs/drawio.md) |
 | [`conformance/`](conformance/) | Fixtures every implementation must match |
 | [`packages/`](packages/) | [JavaScript](packages/js/) (with renderer and viewer) and [Python](packages/python/) (with Open Agent Spec importer) |
 | [`skills/`](skills/) | The `design-with-amn` and `document-my-process` skills |
 | [`libraries/`](libraries/), [`icons/`](icons/) | Editor libraries and 44 SVG icons |
 | [`examples/`](examples/) | The diagrams on this page and every rendered fixture |
 | [`site/`](site/) | The website |
-| [`tools/`](tools/) | Generators: `generator/build.py` for icons, `generator/readme_assets.py` for the images here, `libraries/` for the editor libraries |
+| [`tools/`](tools/) | Generators: `generator/build.py` for icons, `generator/readme_assets.py` for the images here, `libraries/` for the editor libraries, `brand/` for the GitHub pictures |
 
 ## Roadmap
 
