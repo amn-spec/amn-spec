@@ -157,6 +157,8 @@ UNTRUSTED_KINDS: FrozenSet[str] = frozenset({"start", "tool", "mcp-server", "sto
 CAP_KINDS: FrozenSet[str] = frozenset({"agent", "environment"})
 # How much of its own context a caller passes to the agent it delegates to.
 CONTEXT_MODES: Tuple[str, ...] = ("full", "brief")
+#: Connector kinds that can carry ``order``, the caller's intended order (a sequence only beside numbered calls).
+ORDER_KINDS: FrozenSet[str] = frozenset({"sequence", "delegate", "invoke"})
 MODEL_HOSTING: Tuple[str, ...] = ("vendor-api", "cloud-marketplace", "local")
 STEP_STATUSES: Tuple[str, ...] = ("ok", "error", "retried", "skipped")
 

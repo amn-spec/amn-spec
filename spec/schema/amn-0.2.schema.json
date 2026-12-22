@@ -531,6 +531,11 @@
           ],
           "description": "On a delegate: how much of its own context the caller passes on"
         },
+        "order": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "On a delegate or invoke, or a sequence leaving the same caller: the caller's intended order. Equal numbers run at the same time"
+        },
         "inferred": {
           "type": "boolean"
         }

@@ -3,8 +3,9 @@
 import { AMN_NAME, GATE_GLYPHS, SITE_URL, TYPE_GLYPHS, gateBy } from '../catalogue.js';
 import {
   f, glyph, rrect, hexa, doc, cyl, diamond, octa, slab, circleEvent, esc, textWidth, hookBox, detMark, warnMark,
-  KIND_GLYPH, START_GLYPH, END_GLYPH, ENV_GLYPH, FAMILY_CLASS,
+  KIND_GLYPH, START_GLYPH, END_GLYPH, ENV_GLYPH, FAMILY_CLASS, orderMark,
 } from './glyphs.js';
+import { ORDER_STEP } from './layout.js';
 import { drawLegend, legendWidth } from './legend.js';
 
 /** Glyph for a store or tool, picked by its `type` when it has one. */
@@ -141,6 +142,10 @@ function drawEdgeText(e) {
     const tx = hor ? first[0] + 8 * Math.sign(next[0] - first[0] || 1) : first[0] + 8;
     const ty = hor ? first[1] - 7 : first[1] + 18 * Math.sign(next[1] - first[1] || 1);
     s += `<text x="${f(tx)}" y="${f(ty)}" text-anchor="${hor && next[0] < first[0] ? 'end' : 'start'}" class="card">${esc(e.card === '*' ? '× each' : '×' + e.card)}</text>`;
+  }
+  if (e.orderPos) {
+    const [x, y] = e.orderPos;
+    e.order.forEach((n, i) => { s += orderMark(x + (i - (e.order.length - 1) / 2) * ORDER_STEP, y, n); });
   }
   if (e.steps && e.steps.length) {
     const [x, y] = e.stepPos || pointAlong(e.points, 0.32);

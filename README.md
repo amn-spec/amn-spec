@@ -65,7 +65,7 @@ amn "An agent with two tools"
 
 <p align="center"><img alt="An agent with two tools, drawn in AMN, with its key" src="examples/simple/1-agent-with-tools.svg" width="80%"></p>
 
-**2. A lead agent with two helpers.** `=>` delegates a task and expects a result. `async` means the lead does not wait, and `context=brief` means each helper sees only its task. Dashed borders mark agents run by another agent.
+**2. A lead agent with two helpers.** `=>` delegates a task and expects a result. The numbers show the intended order: both helpers work at the same time (1), then the lead writes the report itself (2). `context=brief` means each helper sees only its task. Dashed borders mark agents run by another agent.
 
 ```text
 amn "A lead agent with two helpers"
@@ -74,8 +74,8 @@ amn "A lead agent with two helpers"
   agent lead "Research lead" on big
   agent web "Web researcher", docs "Docs researcher" on fast
   start -> lead
-  lead =>[async, context=brief] web, docs
-  lead -> end artifact "Report"
+  lead =>[context=brief, order=1] web, docs
+  lead ->[order=2] end artifact "Report"
 ```
 
 <p align="center"><img alt="A lead agent delegating to two helper agents, drawn in AMN, with its key" src="examples/simple/2-delegate-to-helpers.svg" width="70%"></p>
@@ -171,6 +171,7 @@ Line style carries the relation and the arrowhead carries direction.
 | `..>` | read / write | | `end <outcome>` | returned, artifact, handoff, escalated, failed, silent |
 | `=>[3]` | fan out to three | | `gate … by=` | human (default), code, model |
 | `=>[context=brief]` | pass on only the task (or `full`) | | `untrusted=true` | outsiders' text gets in here |
+| `~>[order=1]` | number a call to show order; same number, same time | | | |
 | `loop max=30 budget=$5` | repeat, up to these limits | | `reads`, `writes` | on a tool, the stores it reaches; on an agent, `reads` is context it was given |
 | `max-turns=20 budget="200k tokens"` | caps on an agent, or on a box for all inside | | | |
 

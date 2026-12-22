@@ -140,27 +140,32 @@
     {
       "from": "service",
       "to": "lookup",
-      "kind": "invoke"
+      "kind": "invoke",
+      "order": 1
     },
     {
       "from": "service",
       "to": "shipping.track_shipment",
-      "kind": "invoke"
+      "kind": "invoke",
+      "order": 2
     },
     {
       "from": "service",
       "to": "shipping.get_proof_of_delivery",
-      "kind": "invoke"
+      "kind": "invoke",
+      "order": 2
     },
     {
       "from": "service",
       "to": "case",
-      "kind": "invoke"
+      "kind": "invoke",
+      "order": 3
     },
     {
       "from": "service",
       "to": "end-returned",
-      "kind": "sequence"
+      "kind": "sequence",
+      "order": 4
     },
     {
       "from": "service",

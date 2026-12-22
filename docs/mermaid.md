@@ -34,6 +34,7 @@ Mermaid has fewer outlines than AMN, so the export keeps meaning through the clo
 | Environment | Subgraph with a thick border; `third-party` or `untrusted` ones get 🔒 and a dash-dot border |
 | Sequence, invoke | Solid arrow (invoke thinner) |
 | Delegate | Thick arrow; a delegate with no return is labelled `handoff`, and `context` adds `full context` or `brief only` |
+| Order (`order=1`) | `step 1` at the start of the line's label; left out of a run |
 | Read, write | Dotted arrows (both heads for read-write) |
 
 Inferred elements are drawn faded. Every export ends with a **Key** subgraph that shows one sample of each symbol the diagram uses and explains its line styles; pass `legend: false` (API) to leave it out.

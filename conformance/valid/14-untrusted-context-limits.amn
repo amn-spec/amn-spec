@@ -13,9 +13,9 @@ amn "Inbox assistant with untrusted input, passed context and loop limits"
   agent writer "Reply writer" on main
   start human ask "Ask by hand" via chat
   mail, ask -> lead
-  lead =>[context=brief] sorter
-  lead =>[*, async, context=brief] reader : one per email
-  lead =>>[async, context=full] writer
+  lead =>[context=brief, order=1] sorter
+  lead =>[*, async, context=brief, order=2] reader : one per email
+  lead =>>[async, context=full, order=3] writer
   reader ~> search
   reader ~> posts
   writer =>[2, context=full] critic

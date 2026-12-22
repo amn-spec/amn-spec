@@ -223,3 +223,11 @@ export function wrapText(s, max, size = 13, bold = false) {
 export function esc(s) {
   return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
+
+/** A caller's intended order, on the line: a number in an open circle. The numbers of a recorded run are filled. */
+export function orderMark(x, y, n) {
+  const t = String(n);
+  const w = Math.max(18, textWidth(t, 11, true) + 10);
+  return `<g class="amn-order" data-order="${esc(t)}"><rect x="${f(x - w / 2)}" y="${f(y - 9)}" width="${f(w)}" height="18" rx="9" class="paper" stroke="currentColor" stroke-width="1.5"/>` +
+    `<text x="${f(x)}" y="${f(y + 4)}" text-anchor="middle" class="card">${esc(t)}</text></g>`;
+}

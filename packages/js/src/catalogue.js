@@ -181,6 +181,8 @@ export function capText(el) {
 }
 /** How much of its own context a caller passes to the agent it delegates to. */
 export const CONTEXT_MODES = ['full', 'brief'];
+/** Connector kinds that can carry `order`, the caller's intended order (a sequence only beside numbered calls). */
+export const ORDER_KINDS = new Set(['sequence', 'delegate', 'invoke']);
 export const MODEL_HOSTING = ['vendor-api', 'cloud-marketplace', 'local'];
 export const STEP_STATUSES = ['ok', 'error', 'retried', 'skipped'];
 

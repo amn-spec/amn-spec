@@ -317,3 +317,25 @@ test('a cap on a box covers everything that runs inside it', () => {
   checkXml(svg);
   assert.match(svg, />container · max 120 turns · \$10 in total</);
 });
+
+test('order numbers sit on their own lines and are explained in the key', () => {
+  const m = parse('amn\n  agent lead "Lead"\n  agent a "A", b "B"\n  lead =>[order=1] a, b\n  lead ->[order=2] end artifact "Report"\n');
+  const svg = render(m);
+  assert.deepEqual([...svg.matchAll(/data-order="(\d+)"/g)].map((x) => x[1]), ['1', '1', '2', '1'], 'three lines, then the key');
+  assert.ok(svg.includes('Intended order; same number, same time'));
+  const pos = layout(m).edges.map((e) => e.orderPos);
+  for (let i = 0; i < pos.length; i++) for (let j = 0; j < i; j++) assert.ok(Math.hypot(pos[i][0] - pos[j][0], pos[i][1] - pos[j][1]) > 20, 'numbers do not touch');
+  assert.doesNotMatch(render(parse('amn\n  agent a "A"\n  a -> end returned\n')), /amn-order/);
+});
+
+test('two calls to one MCP server share a line and show each number once', () => {
+  const orders = (/** @type {number} */ second) => layout(parse(`amn\n  agent a "A"\n  mcp s "S" tools t(read), u(read)\n  a ~>[order=1] s.t\n  a ~>[order=${second}] s.u\n`)).edges.map((e) => e.order);
+  assert.deepEqual(orders(1), [[1], []]);
+  assert.deepEqual(orders(2), [[1, 2], []]);
+});
+
+test('a run shows what happened, not the intended order', () => {
+  const svg = render(parse('amn run\n  agent a "A"\n  tool t "T" side=read provider=builtin\n  a ~>[order=1] t\n  step a ~> t\n'));
+  assert.doesNotMatch(svg, /amn-order/);
+  assert.match(svg, /data-step="1"/);
+});

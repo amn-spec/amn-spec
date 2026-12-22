@@ -299,9 +299,9 @@ class _Printer:
     def flow_statement(self, c: Dict[str, Any], left: Optional[str] = None, right: Optional[str] = None) -> None:
         arrow = self.arrow_for(c)
         assert arrow is not None
-        fan = ""
+        parts: List[str] = []
         if c.get("kind") == "delegate":
-            lost = self.extras(c, {"label", "returns", "count", "async", "context"})
+            lost = self.extras(c, {"label", "returns", "count", "async", "context", "order"})
             if c.get("returns") is False:
                 arrow = "=>>"
             elif "returns" in c and c.get("returns") is not True:
@@ -318,10 +318,14 @@ class _Printer:
                 parts.append(f"context={context}")
             elif context is not None:
                 lost.append("context")
-            if parts:
-                fan = "[" + ", ".join(parts) + "]"
         else:
-            lost = self.extras(c, {"label"})
+            lost = self.extras(c, {"label", "order"})
+        order = c.get("order")
+        if c.get("kind") in cat.ORDER_KINDS and isinstance(order, int) and not isinstance(order, bool) and order >= 1:
+            parts.append(f"order={order}")
+        elif "order" in c:
+            lost.append("order")
+        fan = "[" + ", ".join(parts) + "]" if parts else ""
         text = f"{left or c['from']} {arrow}{fan} {right or c['to']}"
         label = c.get("label")
         if label is not None:

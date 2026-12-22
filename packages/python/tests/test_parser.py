@@ -201,6 +201,20 @@ class Declarations(unittest.TestCase):
             with self.assertRaises(AmnSyntaxError, msg=bad):
                 options(bad)
 
+    def test_order(self):
+        def options(flow):
+            c = parse(f'amn\n  agent a\n  agent b\n  tool t\n  prompt p\n  {flow}\n')["connectors"][0]
+            return {k: v for k, v in c.items() if k not in ("from", "to", "kind")}
+        self.assertEqual(options("a =>[order=1] b"), {"order": 1})
+        self.assertEqual(options("a =>[3, async, context=brief, order=2] b"),
+                         {"count": 3, "async": True, "context": "brief", "order": 2})
+        self.assertEqual(options("a ~>[order=1] t : look up"), {"label": "look up", "order": 1})
+        self.assertEqual(options("a ->[order=12] b"), {"order": 12})
+        for bad in ("a =>[order=0] b", "a =>[order=1.5] b", "a =>[order=x] b", "a =>[order] b", "a =>[order=1, async] b",
+                    "a ->[] b", "a ->[3] b", "a ~>[async] t", "p ..>[order=1] a"):
+            with self.assertRaises(AmnSyntaxError, msg=bad):
+                options(bad)
+
     def test_untrusted_and_budget(self):
         m = parse('amn\n  start event mail untrusted=true\n  agent a loop max=30 budget=$5\n')
         self.assertIs(els(m)["mail"]["untrusted"], True)

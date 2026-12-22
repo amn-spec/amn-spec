@@ -7,7 +7,7 @@
 
 import {
   f, glyph, rrect, hexa, doc, cyl, diamond, octa, slab, circleEvent, esc, textWidth, hookBox, detMark, warnMark,
-  KIND_GLYPH, START_GLYPH, END_GLYPH, ENV_GLYPH, FAMILY_CLASS,
+  KIND_GLYPH, START_GLYPH, END_GLYPH, ENV_GLYPH, FAMILY_CLASS, orderMark,
 } from './glyphs.js';
 import { effectiveKind, familyOf, GATE_GLYPHS, TYPE_GLYPHS, gateBy } from '../catalogue.js';
 
@@ -48,7 +48,7 @@ export function legendItems(L) {
   const items = new Map();
   const add = (key, item) => { if (!items.has(key)) items.set(key, item); };
   let hasDet = false, hasUntrusted = false, hasLimits = false, hasContext = false;
-  let hasBadge = false, hasLoop = false, hasLock = false, hasInferred = false, hasGates = false, hasCard = false;
+  let hasBadge = false, hasLoop = false, hasLock = false, hasInferred = false, hasGates = false, hasCard = false, hasOrder = false;
   for (const n of Object.values(L.nodes)) {
     const el = n.el;
     const kind = effectiveKind(el);
@@ -93,10 +93,12 @@ export function legendItems(L) {
     if (e.gates && e.gates.length) hasGates = true;
     if (e.card != null) hasCard = true;
     if (e.context) hasContext = true;
+    if (e.order && e.order.length) hasOrder = true;
     if (e.connector && e.connector.inferred) hasInferred = true;
   }
   for (const k of CONNECTOR_ORDER) if (used.has(k)) add(`conn:${k}`, { group: 9, rank: CONNECTOR_ORDER.indexOf(k), conn: k, label: CONNECTOR_NAME[k] });
   if (hasGates) add('mark:gate', { group: 10, rank: 0, mark: 'gate', label: 'Risky call with no gate' });
+  if (hasOrder) add('mark:order', { group: 10, rank: -1, mark: 'order', label: 'Intended order; same number, same time' });
   if (hasCard) add('mark:card', { group: 10, rank: 1, mark: 'card', label: 'How many run' });
   if (hasContext) add('mark:context', { group: 10, rank: 1.5, mark: 'context', label: 'Context the caller passes on' });
   if (hasUntrusted) add('mark:untrusted', { group: 10, rank: 0.5, mark: 'untrusted', label: 'Untrusted text gets in here' });
@@ -190,6 +192,8 @@ function sampleMark(mark, x, y) {
     case 'limits':
       return `<rect x="${f(cx - 23)}" y="${f(cy - 10)}" width="46" height="20" rx="10" class="paper" stroke="currentColor" stroke-width="1.4"/>` +
         glyph('loop', cx - 12, cy, 11, 1.5) + `<text x="${f(cx - 3)}" y="${f(cy + 3.8)}" class="lim">max</text>`;
+    case 'order':
+      return `<path d="M${f(x + 2)} ${f(cy)}H${f(x + SAMPLE_W - 2)}" stroke="currentColor" stroke-width="1.7"/>` + orderMark(cx, cy, 1);
     case 'untrusted':
       return warnMark(cx, cy, 22);
     case 'context':

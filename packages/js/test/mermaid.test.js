@@ -83,3 +83,10 @@ test('turn and spend caps show on an agent and on a box title', () => {
   assert.match(out, /A<br\/>max 20 turns · 200k tokens/);
   assert.match(out, /Driver · self-hosted · max \$10 in total/);
 });
+
+test('order numbers show in labels and the key', () => {
+  const out = toMermaid(parse('amn\n  agent a "A"\n  agent b "B"\n  a =>[order=1] b\n  a ->[order=2] end returned\n'));
+  assert.match(out, /\|"step 1"\|/);
+  assert.match(out, /\|"step 2"\|/);
+  assert.match(out, /intended order; same number, same time/);
+});

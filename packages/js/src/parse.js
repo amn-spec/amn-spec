@@ -9,7 +9,7 @@ import {
   AMN_VERSION, ARROWS, CLAUSE_KEYWORDS, REF_CLAUSES, SIMPLE_KEYWORDS,
   KEYWORD_TO_KIND, ELEMENT_KINDS, START_TRIGGERS, TRIGGER_ALIASES,
   END_OUTCOMES, OUTCOME_ALIASES, ENV_KINDS, ENV_ALIASES, TRUST_LEVELS, SIDES,
-  CONTEXT_KINDS, CONTEXT_MODES, coreKind, effectiveKind,
+  CONTEXT_KINDS, CONTEXT_MODES, ORDER_KINDS, coreKind, effectiveKind,
 } from './catalogue.js';
 
 /** A syntax error in AMN text, with a 1-based line and column. */
@@ -595,13 +595,16 @@ class Parser {
     let lastMade = [];
     while (this.is('arrow')) {
       const arrow = this.next();
-      /** @type {{ returns?: boolean, count?: number | string, async?: boolean, context?: string }} */
+      /** @type {{ returns?: boolean, count?: number | string, async?: boolean, context?: string, order?: number }} */
       const fan = {};
       if (arrow.value === '=>>') fan.returns = false;
       if (this.is('punct', '[')) {
-        if (arrow.value !== '=>' && arrow.value !== '=>>') this.fail("a fan-out '[n]' only follows a delegate arrow '=>'");
+        const delegate = arrow.value === '=>' || arrow.value === '=>>';
+        if (!delegate && !ORDER_KINDS.has(ARROWS[/** @type {keyof typeof ARROWS} */ (arrow.value)])) this.fail(`'${arrow.value}' takes no options in '[…]'`);
         this.next();
-        this.parseDelegateOptions(fan);
+        if (delegate) this.parseDelegateOptions(fan);
+        this.parseOrder(fan);
+        this.expect('punct', ']', "']' to close the options");
       }
       if (this.is('nl') || this.is('eof') || this.is('label')) this.fail(`expected an element after '${arrow.value}'`);
       const right = this.parseNodeList().flatMap((n) => n.ids);
@@ -621,14 +624,14 @@ class Parser {
   }
 
   /**
-   * The rest of `[count, async, context=full|brief]`, after the `[`. Each part is optional, in that order.
+   * The `count, async, context=full|brief` part of `[…]`, after the `[`. Each part is optional, in that order.
    * @param {{ count?: number | string, async?: boolean, context?: string }} fan
    */
   parseDelegateOptions(fan) {
     const n = this.peek();
     if (n.type === 'number' && /^\d+$/.test(n.value) && Number(n.value) >= 1) fan.count = Number(n.value);
     else if (n.type === 'punct' && n.value === '*') fan.count = '*';
-    else if (n.type !== 'word') this.fail(`expected a count (a whole number from 1, or *), 'async' or 'context=' in '[…]', found ${describe(n)}`);
+    else if (n.type !== 'word') this.fail(`expected a count (a whole number from 1, or *), 'async', 'context=' or 'order=' in '[…]', found ${describe(n)}`);
     if (fan.count !== undefined) {
       this.next();
       if (this.is('punct', ',')) this.next();
@@ -639,15 +642,27 @@ class Parser {
       fan.async = true;
       if (this.is('punct', ',')) this.next();
     }
-    if (this.is('word')) {
+    if (this.is('word', 'context')) {
       const k = this.next();
-      if (k.value !== 'context' || !this.is('punct', '=')) this.fail(`unknown option '${k.value}'; expected context=full or context=brief`, k);
+      if (!this.is('punct', '=')) this.fail("expected '=' after 'context'", k);
       this.next();
       const v = this.expect('value', undefined, 'full or brief');
       if (!CONTEXT_MODES.includes(v.value)) this.fail(`unknown context '${v.value}'; expected one of ${CONTEXT_MODES.join(', ')}`, v);
       fan.context = v.value;
+      if (this.is('punct', ',') && !this.is('punct', ']', 1)) this.next();
     }
-    this.expect('punct', ']', "']' to close the fan-out");
+  }
+
+  /** `order=<n>`, the last option in `[…]`; the only one on `->` and `~>`. @param {{ order?: number }} fan */
+  parseOrder(fan) {
+    if (this.is('punct', ']') && Object.keys(fan).length) return;
+    const k = this.next();
+    if (k.type !== 'word' || k.value !== 'order' || !this.is('punct', '=')) this.fail(`unknown option ${describe(k)}; expected order=1, or context=full or context=brief on a delegate`, k);
+    this.next();
+    const v = this.expect('value', undefined, 'a whole number from 1');
+    const n = convertValue(v);
+    if (typeof n !== 'number' || !Number.isInteger(n) || n < 1) this.fail(`"order" must be a whole number from 1, found '${v.value}'`, v);
+    fan.order = /** @type {number} */ (n);
   }
 
   // -- clauses --------------------------------------------------------------
@@ -857,8 +872,8 @@ function orderElementKeys(el) {
 
 /** @param {Record<string, any>} c */
 function orderConnectorKeys(c) {
-  const { from, to, kind, label, returns, count, async: isAsync, context, ...rest } = c;
-  return strip({ from, to, kind, label, returns, count, async: isAsync, context, ...rest });
+  const { from, to, kind, label, returns, count, async: isAsync, context, order, ...rest } = c;
+  return strip({ from, to, kind, label, returns, count, async: isAsync, context, order, ...rest });
 }
 
 /**

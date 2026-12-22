@@ -49,8 +49,9 @@ ag =>[*, async] sub : "has ; semicolon"
 ag =>> sub
 ag =>[3] sub
 ag =>[context=brief] sub
-ag =>>[2, async, context=full] sub
-ag ~> t
+ag =>>[2, async, context=full, order=1] sub
+ag ~>[order=2] t
+ag ->[order=3] chk : numbered
 sub ..> x-ctx
 x-ctx ..> sub
 ag -> chk -> end failed "F" code=7

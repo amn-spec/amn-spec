@@ -10,7 +10,7 @@ import {
   TOOL_PROVIDERS, AMN_VERSION, CORE_KINDS, CONNECTOR_KINDS, ACTOR_KINDS, REASONING_KINDS,
   CAPABILITY_KINDS, CONTEXT_KINDS, CONTAINER_KINDS, FLOW_KINDS, FLOW_CONNECTORS,
   START_TRIGGERS, END_OUTCOMES, ENV_KINDS, EGRESS, TRUST_LEVELS, STORE_SCOPES, STORE_TYPES, TOOL_TYPES, GATE_BY,
-  CONTEXT_MODES, UNTRUSTED_KINDS, CAP_KINDS, SIDES, SIDE_RANK, STEP_STATUSES, KIND_TO_ARROW, RULES, modelsOf, isDeterministic, gateBy,
+  CONTEXT_MODES, ORDER_KINDS, UNTRUSTED_KINDS, CAP_KINDS, SIDES, SIDE_RANK, STEP_STATUSES, KIND_TO_ARROW, RULES, modelsOf, isDeterministic, gateBy,
 } from './catalogue.js';
 
 /**
@@ -214,6 +214,8 @@ export function lint(model) {
   });
 
   // -- invalid: connectors and steps -----------------------------------------------
+  // callers that number their calls; only these can also number a plain arrow
+  const ordered = new Set(connectors.filter((c) => isObject(c) && c.order !== undefined && (c.kind === 'delegate' || c.kind === 'invoke')).map((c) => c.from));
   connectors.forEach((c, i) => {
     if (!isObject(c)) { bad('connector is not an object', { connector: i }); return; }
     for (const end of ['from', 'to']) {
@@ -233,6 +235,13 @@ export function lint(model) {
     }
     if ((c.returns !== undefined || c.count !== undefined || c.async !== undefined || c.context !== undefined) && c.kind !== 'delegate') {
       bad('"returns", "count", "async" and "context" belong on a delegate connector', { connector: i });
+    }
+    if (c.order !== undefined) {
+      if (!(Number.isInteger(c.order) && c.order >= 1)) bad('"order" must be a whole number from 1', { connector: i });
+      if (!ORDER_KINDS.has(c.kind)) bad('"order" belongs on a delegate, invoke or sequence connector', { connector: i });
+      else if (c.kind === 'sequence' && !ordered.has(c.from)) {
+        bad(`"order" on a sequence needs a numbered call from "${c.from}" too; on its own the arrow already shows the order`, { connector: i });
+      }
     }
   });
   steps.forEach((s, i) => {

@@ -123,7 +123,8 @@
       "from": "lead",
       "to": "sorter",
       "kind": "delegate",
-      "context": "brief"
+      "context": "brief",
+      "order": 1
     },
     {
       "from": "lead",
@@ -132,7 +133,8 @@
       "label": "one per email",
       "count": "*",
       "async": true,
-      "context": "brief"
+      "context": "brief",
+      "order": 2
     },
     {
       "from": "lead",
@@ -140,7 +142,8 @@
       "kind": "delegate",
       "returns": false,
       "async": true,
-      "context": "full"
+      "context": "full",
+      "order": 3
     },
     {
       "from": "reader",

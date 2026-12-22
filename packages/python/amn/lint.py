@@ -338,6 +338,9 @@ def lint(model: Any) -> List[Finding]:
             cur = by_id[cur].get("in")
 
     # -- invalid: connectors and steps ------------------------------------------
+    # callers that number their calls; only these can also number a plain arrow
+    ordered = [c.get("from") for c in connectors
+               if isinstance(c, dict) and "order" in c and c.get("kind") in ("delegate", "invoke")]
     for i, c in enumerate(connectors):
         if not isinstance(c, dict):
             bad("connector is not an object", connector=i)
@@ -360,6 +363,14 @@ def lint(model: Any) -> List[Finding]:
             bad(f'"context": {_j(c["context"])} is not one of {", ".join(cat.CONTEXT_MODES)}', connector=i)
         if ("returns" in c or "count" in c or "async" in c or "context" in c) and c.get("kind") != "delegate":
             bad('"returns", "count", "async" and "context" belong on a delegate connector', connector=i)
+        if "order" in c:
+            if not (_is_int(c["order"]) and c["order"] >= 1):
+                bad('"order" must be a whole number from 1', connector=i)
+            if c.get("kind") not in cat.ORDER_KINDS:
+                bad('"order" belongs on a delegate, invoke or sequence connector', connector=i)
+            elif c["kind"] == "sequence" and c.get("from") not in ordered:
+                bad(f'"order" on a sequence needs a numbered call from "{c.get("from")}" too; '
+                    "on its own the arrow already shows the order", connector=i)
     for i, s in enumerate(steps):
         if not isinstance(s, dict):
             bad("run step is not an object", step=i)
