@@ -1,4 +1,4 @@
-// AMN playground. Uses window.AMN from /amn.js (parse, lint, render, print, toMermaid).
+// AMN playground. Uses window.AMN from /amn.js (parse, lint, render, print, toMermaid, toDrawio).
 (function () {
   'use strict';
   var AMN = window.AMN;
@@ -187,6 +187,7 @@
     try {
       if (act === 'svg') download(fileBase() + '.svg', AMN.render(model, { view: view }), 'image/svg+xml');
       else if (act === 'svg-dark') download(fileBase() + '-dark.svg', AMN.render(model, { view: view, theme: 'dark' }), 'image/svg+xml');
+      else if (act === 'drawio') download(fileBase() + '.drawio', AMN.toDrawio(model, { view: view }), 'application/xml');
       else if (act === 'json') download(fileBase() + '.json', JSON.stringify(model, null, 2) + '\n', 'application/json');
       else if (act === 'mermaid') copy(AMN.toMermaid(model, { view: view }), 'Mermaid copied');
       else if (act === 'embed') {

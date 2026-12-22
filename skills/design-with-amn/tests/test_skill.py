@@ -1,11 +1,13 @@
 """Tests for the design-with-amn skill. Run: python3 -m unittest discover -s skills/design-with-amn/tests"""
 import json
+import os
 import re
 import shutil
 import subprocess
 import sys
 import tempfile
 import unittest
+import xml.etree.ElementTree as ET
 from pathlib import Path
 
 SKILL = Path(__file__).resolve().parent.parent
@@ -45,6 +47,29 @@ class SkillTest(unittest.TestCase):
         self.assertTrue(assumed)
         for e in assumed:
             self.assertTrue(e["description"].startswith("Assumed:"), e)
+
+    def test_drawio_export(self):
+        example = self.skill / "references" / "examples" / "supplier-invoices.amn"
+        out = self.tmp / "out.drawio"
+        r = self.amn("drawio", example, "-o", out)
+        if not shutil.which("node"):
+            self.assertEqual(r.returncode, 1)
+            self.assertIn("draw.io' button", r.stderr)
+            return
+        self.assertEqual(r.returncode, 0, r.stderr)
+        root = ET.parse(out).getroot()
+        self.assertEqual(root.tag, "mxfile")
+        model = json.loads(self.amn("parse", example).stdout)
+        drawn = {o.get("amnId") for o in root.iter("UserObject")}
+        self.assertLessEqual({e["id"] for e in model["elements"] if e["kind"] in ("agent", "gate", "start")}, drawn)
+
+    def test_drawio_without_node_points_to_the_page_button(self):
+        example = self.skill / "references" / "examples" / "supplier-invoices.amn"
+        r = subprocess.run([sys.executable, str(self.skill / "scripts" / "amn.py"), "drawio", str(example)],
+                           capture_output=True, text=True, cwd=self.tmp, env={**os.environ, "PATH": str(self.tmp)})
+        self.assertEqual(r.returncode, 1)
+        self.assertIn("draw.io' button", r.stderr)
+        self.assertIn('data-act="dl-drawio"', (self.skill / "assets" / "viewer.js").read_text(encoding="utf-8"))
 
     def test_files_named_in_skill_exist(self):
         text = (self.skill / "SKILL.md").read_text(encoding="utf-8")

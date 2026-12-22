@@ -9,14 +9,14 @@ import { ORDER_STEP } from './layout.js';
 import { drawLegend, legendWidth } from './legend.js';
 
 /** Glyph for a store or tool, picked by its `type` when it has one. */
-function typedGlyph(kind, el, fallback) {
+export function typedGlyph(kind, el, fallback) {
   const byType = TYPE_GLYPHS[kind] && TYPE_GLYPHS[kind][el.type];
   return byType || KIND_GLYPH[kind] || fallback;
 }
 
 const FONT = "Inter,system-ui,-apple-system,'Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif";
 
-const THEMES = {
+export const THEMES = {
   light: { ink: '#111', paper: '#fff', band: '#f4f4f4', ext: '#ececec', badge: '#b8f5d0', badgeInk: '#0b0b0b', accent: '#0b5cff',
     tint: { 'f-actor': '#eef3ff', 'f-cap': '#fff4e4', 'f-ctx': '#f5f0fd', 'f-ctl': '#fdf0ef', 'f-model': '#ebf7ef', 'f-event': '#fff' } },
   dark: { ink: '#e6e6e6', paper: '#15171b', band: '#1d2026', ext: '#2c3037', badge: '#1f5c3b', badgeInk: '#eafff1', accent: '#7aa7ff',
@@ -87,7 +87,7 @@ export function pathD(pts, r = 7) {
   return d;
 }
 
-function pointAlong(pts, t) {
+export function pointAlong(pts, t) {
   let total = 0;
   for (let i = 0; i + 1 < pts.length; i++) total += Math.abs(pts[i + 1][0] - pts[i][0]) + Math.abs(pts[i + 1][1] - pts[i][1]);
   let target = total * t;
@@ -167,7 +167,7 @@ function badge(x, y, text) {
     `<text x="${f(x + bw / 2)}" y="${f(y + 13)}" text-anchor="middle" class="bl">${esc(text)}</text>`;
 }
 
-function eventGlyph(n) {
+export function eventGlyph(n) {
   const el = n.el;
   if (n.kind === 'start') return START_GLYPH[el.trigger] || 'none';
   return END_GLYPH[el.outcome] || 'none';
@@ -283,7 +283,7 @@ function drawContainer(c) {
   return s;
 }
 
-function depth(id, L) {
+export function depth(id, L) {
   let d = 0;
   let p = L.containers[id] && L.containers[id].parent;
   const seen = new Set();
@@ -295,12 +295,12 @@ function attrList(o) {
   return Object.entries(o).filter(([, v]) => v != null).map(([k, v]) => ` ${k}="${esc(v)}"`).join('');
 }
 
-const CREDIT_TEXT = `Made with ${AMN_NAME} · ${SITE_URL.replace(/^https?:\/\//, '')}`;
-const CREDIT_H = 24;
+export const CREDIT_TEXT = `Made with ${AMN_NAME} · ${SITE_URL.replace(/^https?:\/\//, '')}`;
+export const CREDIT_H = 24;
 const CREDIT_PAD = 16;
 
 /** Width the credit line needs on its own. */
-const creditWidth = () => Math.ceil(textWidth(CREDIT_TEXT, 10.5, false)) + 2 * CREDIT_PAD;
+export const creditWidth = () => Math.ceil(textWidth(CREDIT_TEXT, 10.5, false)) + 2 * CREDIT_PAD;
 
 /** The line that leads back to the notation. The address is written out so it survives a screenshot or an <img>. */
 function drawCredit(W, top) {

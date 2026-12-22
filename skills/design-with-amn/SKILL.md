@@ -1,6 +1,6 @@
 ---
 name: design-with-amn
-description: Use when someone wants to design, plan, map or describe an agent system or AI workflow that is not you, in AMN (Agent Modelling Notation), such as an architect working out a new process or a team documenting one that already runs. To draw your own setup or run, use document-my-process instead.
+description: Use when someone wants to design, plan, map or describe an agent system or AI workflow that is not you, in AMN (Agent Modelling Notation), such as an architect working out a new process or a team documenting one that already runs, including when they want it as a draw.io or Lucid file. To draw your own setup or run, use document-my-process instead.
 ---
 
 # design-with-amn
@@ -9,7 +9,7 @@ Work with a person to design a process, draw it in AMN (Agent Modelling Notation
 
 **The subject is their system, never you.** Your own model, tools, files and environment do not belong in the diagram, and neither does this conversation. If the system has an agent like you in it, draw it from what the person says, not from what you know about yourself.
 
-It needs Python 3.9+ and nothing else.
+It needs Python 3.9+ and nothing else, except that the draw.io export also needs Node.js.
 
 ## What you hand over
 
@@ -20,6 +20,8 @@ Three files in the person's folder, named after the process and kept in step wit
 | `refunds.amn` | The source. Edit this one |
 | `refunds.html` | The interactive page, built from the source. Works offline |
 | `refunds.md` | The written description, laid out as in `references/description-template.md` |
+
+If they work in draw.io or Lucid, add `refunds.drawio` (see [Exporting to draw.io or Lucid](#exporting-to-drawio-or-lucid)) and export it again after every change.
 
 ## Workflow
 
@@ -80,6 +82,21 @@ amn "Refund assistant (draft)"
 - For work repeated per item, put those steps in a box named for it, such as `env self-hosted each "For each appointment" deterministic=true { … }` when a script does the repeating, and keep what happens once outside it.
 
 Label the arrows out of a check with what happened ("over 100 GBP", "approved"), not just "passed" and "failed". Set a `timeout` on a person's approval once it is known, and draw where a `timed out` case goes.
+
+## Exporting to draw.io or Lucid
+
+When someone wants to edit the diagram in draw.io (diagrams.net) or Lucid, give them a `.drawio` file. One file serves both:
+
+```sh
+python3 scripts/amn.py drawio refunds.amn -o refunds.drawio
+```
+
+- **draw.io:** File > Open, or drag the file onto the canvas.
+- **Lucid:** on the Documents page, New > Import documents. Any plan can import, but only paid plans can edit the result.
+- **Icons missing after the import?** Export again with `--icons image`.
+- **No Node.js?** This command needs it. Without it, build the page and tell them to press its **draw.io** button, which downloads the same file.
+
+Never write or edit `.drawio` XML by hand. Changes made in draw.io or Lucid do not come back into the AMN source, so say that, and make later changes in the source and export again.
 
 ## If you cannot run code
 
