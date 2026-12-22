@@ -3,7 +3,7 @@
 // directly: back edges, runs-on lines to the model band, links into
 // containers placed above their partner, and fallbacks after collisions.
 
-const DIRS = [[1, 0], [0, 1], [-1, 0], [0, -1]]; // right, down, left, up
+export const DIRS = [[1, 0], [0, 1], [-1, 0], [0, -1]]; // right, down, left, up
 export const DIR_INDEX = { r: 0, d: 1, l: 2, u: 3 };
 
 /** Remove repeated and collinear points. */
@@ -35,7 +35,7 @@ export function pathHits(points, rects, pad = 0) {
   return null;
 }
 
-class Heap {
+export class Heap {
   constructor() { this.k = []; this.v = []; }
   get size() { return this.k.length; }
   push(key, val) {

@@ -10,6 +10,7 @@ import { modelsOf, gatewayPlaces, gateBy, capText, internetText, ORDER_KINDS } f
 import { unguardedWrites } from '../lint.js';
 import { textWidth, wrapText } from './glyphs.js';
 import { astar, occupy, simplify, pathHits } from './route.js';
+import { tidy } from './tidy.js';
 
 // ---------------------------------------------------------------- mode
 
@@ -770,8 +771,13 @@ export function layout(model, opts = {}) {
         return { xs: xsRow, w: total, h: Math.max(...row.map((id) => stack(id).h)) };
       };
       const A = rowPlace(above), Bw = rowPlace(below);
-      const gapA = above.length ? (containers.has(B) ? 30 : SAT_GAP_Y) : 0;
-      const gapB = below.length ? SAT_GAP_Y : 0;
+      // a hub with many other lines needs room for some of them to pass between it and its satellites
+      const passing = lev.filter((l) => (l.a === B || l.b === B) && !above.includes(l.a) && !above.includes(l.b) && !below.includes(l.a) && !below.includes(l.b)).length;
+      const extra = containers.has(B) ? 0 : 12 * Math.max(0, Math.min(3, passing - 4));
+      const gapA = above.length ? (containers.has(B) ? 30 : SAT_GAP_Y + extra) : 0;
+      // calls share a trunk under the agent, so a labelled one needs room for its label after the fork
+      const labelled = below.length > 1 ? lev.filter((l) => l.e.label && (below.includes(l.a) || below.includes(l.b))) : [];
+      const gapB = below.length ? SAT_GAP_Y + extra + Math.max(0, ...labelled.map((l) => labelBox(l.e.label).h + 4)) : 0;
       const mainY = A.h + gapA;
       const lefts = [-ms.w / 2, ...A.xs, ...Bw.xs];
       const rights = [ms.w / 2, ...A.xs.map((x, i) => x + size.get(above[i]).w), ...Bw.xs.map((x, i) => x + stack(below[i]).w)];
@@ -1037,8 +1043,8 @@ export function layout(model, opts = {}) {
     for (const l of links) {
       const r = verts.get(l.u).rank;
       const y1 = Y.get(l.u) + l.ou, y2 = Y.get(l.v) + l.ov;
-      hops[r].push({ l, y1, y2, src: verts.get(l.u).block ? l.ch.be.e.from + '@' + Math.round(y1) : null,
-        tgt: verts.get(l.v).block ? l.ch.be.e.to + '@' + Math.round(y2) : null, last: !verts.get(l.v).dummy });
+      hops[r].push({ l, y1, y2, src: verts.get(l.u).block ? `${l.ch.be.e.from}@${Math.round(y1)}@${l.ch.be.e.kind}` : null,
+        tgt: verts.get(l.v).block ? `${l.ch.be.e.to}@${Math.round(y2)}@${l.ch.be.e.kind}` : null, last: !verts.get(l.v).dummy });
     }
     const gaps = [];
     const trackOf = new Map(); // hop -> track index
@@ -1092,7 +1098,7 @@ export function layout(model, opts = {}) {
         if (Math.abs(h.y1 - h.y2) > 1) {
           const t = trackOf.get(h) || 0;
           need = Math.max(need, 22 + t * TRACK + (lab ? lab.w + 30 : 30) + extra);
-        } else if (lab) need = Math.max(need, lab.w + 40 + extra);
+        } else if (lab) need = Math.max(need, trackSpan + lab.w + 40 + extra);
       }
       need = Math.max(need, trackSpan + 30);
       gaps.push(Math.ceil(need));
@@ -1329,17 +1335,40 @@ export function layout(model, opts = {}) {
     routed.set(e, { points, how });
   };
 
+  // Calls of one kind that fan out to the same side of a shape share a port and a trunk.
+  const trunkPorts = new Map(); // satellite edge -> fraction along the bottom of its main shape
+  {
+    const byMain = new Map();
+    for (const e of edges) {
+      const info = satInfo.get(e);
+      if (!satEdges.has(e) || info.side !== 'below' || info.of < 2) continue;
+      const M = outNodes[info.main], S = outNodes[info.sat];
+      const dx = S.x + S.w / 2 - (M.x + M.w / 2);
+      const key = `${e.kind}|${Math.abs(dx) < 10 ? 0 : Math.sign(dx)}`;
+      if (!byMain.has(M.id)) byMain.set(M.id, new Map());
+      const groups = byMain.get(M.id);
+      if (!groups.has(key)) groups.set(key, { es: [], xs: [] });
+      groups.get(key).es.push(e); groups.get(key).xs.push(dx);
+    }
+    for (const groups of byMain.values()) {
+      const list = [...groups.values()].sort((p, q) => mean(p.xs) - mean(q.xs));
+      list.forEach((g, i) => { for (const e of g.es) trunkPorts.set(e, list.length === 1 ? (Math.sign(mean(g.xs)) + 2) / 4 : (i + 1) / (list.length + 1)); });
+    }
+  }
+
   // 1. satellite edges (straight or one elbow)
   for (const e of edges) {
     if (!satEdges.has(e)) continue;
     const info = satInfo.get(e);
     const M = outNodes[info.main], S = outNodes[info.sat];
-    const frac = (info.slot + 1) / (info.of + 1);
+    const frac = trunkPorts.has(e) ? trunkPorts.get(e) : (info.slot + 1) / (info.of + 1);
     const fm = info.of === 1 && info.side === 'below' && M.m.loop ? Math.max(0.75, Math.min(0.9, 0.5 + (M.m.loopW / 2 + 6) / M.w)) : frac;
     let pm, ps;
     if (info.side === 'above') { pm = port(M, 'u', fm); ps = port(S, 'd', 0.5); } else { pm = port(M, 'd', fm); ps = port(S, 'u', 0.5); }
     if (info.side === 'above' && S.m.shape === 'doc') ps.y -= 2;
-    useFrac(M.id, info.side === 'above' ? 'u' : 'd', fm);
+    // nearly in line: join the shape where the line runs straight
+    if (M.m.inside && Math.abs(pm.x - ps.x) < 10) pm.x = ps.x;
+    useFrac(M.id, info.side === 'above' ? 'u' : 'd', (pm.x - M.x) / M.w);
     const midY = Math.round((pm.y + ps.y) / 2);
     const fromMain = e.from === M.id;
     const p1 = fromMain ? pm : ps, p2 = fromMain ? ps : pm;
@@ -1453,6 +1482,84 @@ export function layout(model, opts = {}) {
     return best.points;
   }
 
+  // 5. take up lines that overlap, crowd or cross others and route them again
+  {
+    const flat = { act: [0, 0], cap: [22, 22], doc: [4, 4], cyl: [8, 8], slab: [20, 20], hook: [14, 4] };
+    /** Every port a line may use on a shape, with sides in order of preference. */
+    const portsOf = (n, sides, towards, label, arrow) => {
+      const out = [];
+      const f = n.fp;
+      sides.forEach((side, rank) => {
+        const across = side === 'l' || side === 'r';
+        const add = (frac) => {
+          const p = port(n, side, frac);
+          if (side === 'd' && n.m.shape === 'doc') p.y -= 2;
+          const ext = side === 'r' ? f.x + f.w - p.x : side === 'l' ? p.x - f.x : side === 'u' ? p.y - f.y : f.y + f.h - p.y;
+          // the middle is the natural place to join a shape
+          const at = { x: p.x, y: p.y, dir: side, stub: Math.max(0, ext) + (arrow ? 20 : 14), cost: rank * 60 + Math.abs(frac - 0.5) * (across ? 80 : 16) };
+          // a labelled line may also ask for a straight run to carry its label
+          if (label) out.push({ ...at, own: true, stub: at.stub + (across ? label.w + 16 : label.h + 10) });
+          out.push(at);
+        };
+        if (tips(n) || !flat[n.m.shape] || (across && ['cap', 'slab', 'hook'].includes(n.m.shape))) { add(0.5); return; }
+        const len = across ? n.h : n.w;
+        let lo = across ? 12 : flat[n.m.shape][0] + 12, hi = len - (across ? 12 : flat[n.m.shape][1] + 12);
+        if (side === 'u') {
+          if (n.m.badge) hi = Math.min(hi, n.w - n.m.badgeW - 2);
+          if (n.m.lock || n.m.untrusted || n.m.det) lo = Math.max(lo, n.m.untrusted && (n.m.lock || n.m.det) ? 44 : 20);
+        }
+        if (across && side === 'r' && n.m.badge) lo = Math.max(lo, 18);
+        const loop = side === 'd' && n.m.loop ? n.m.loopW / 2 + 6 : 0;
+        const spots = [len / 2];
+        for (let d = 14; d <= len / 2; d += 14) spots.push(len / 2 - d, len / 2 + d);
+        // in line with the other end, so the line can run straight
+        for (const v of towards) spots.push(across ? v.y - n.y : v.x - n.x);
+        const seen = [];
+        for (const v of spots) {
+          if (v < lo || v > hi || (loop && Math.abs(v - len / 2) < loop) || seen.some((w) => Math.abs(w - v) < 0.5)) continue;
+          seen.push(v);
+          add(v / len);
+        }
+      });
+      return out;
+    };
+    const centre = (n) => ({ x: n.x + n.w / 2, y: n.y + n.h / 2 });
+    const lines = new Map();
+    for (const e of edges) {
+      const r = routed.get(e);
+      if (!r) continue;
+      const key = `${e.from}|${e.to}|${e.kind}`;
+      if (lines.has(key)) { lines.get(key).all.push(e); continue; }
+      const a = outNodes[e.from], b = outNodes[e.to];
+      const allowed = new Set(crossed(e));
+      let ss, ts;
+      if (r.how === 'runs') { ss = ['d']; ts = ['u']; }
+      else if (r.how === 'sat') { ss = b.y > a.y ? ['d'] : ['u']; ts = b.y > a.y ? ['u'] : ['d']; }
+      else {
+        // leave and arrive in the direction of travel; the far sides come last
+        const dx = b.x >= a.x + a.w ? 1 : a.x >= b.x + b.w ? -1 : 0, dy = b.y >= a.y + a.h ? 1 : a.y >= b.y + b.h ? -1 : 0;
+        const v = dy >= 0 ? ['d', 'u'] : ['u', 'd'];
+        if (dx > 0) { ss = ['r', ...v]; ts = ['l', v[1], v[0]]; }
+        else if (dx < 0) { ss = [...v, 'l']; ts = [v[1], v[0], 'r']; }
+        else { ss = [v[0], 'r', 'l']; ts = [v[1], 'l', 'r']; }
+      }
+      const others = (n) => edges.filter((o) => routed.has(o) && (o.from === n.id || o.to === n.id)).flatMap((o) => {
+        const p = routed.get(o).points; return [o.from === n.id ? p[0] : p[p.length - 1]];
+      }).map(([x, y]) => ({ x, y }));
+      let label = e.label || e.context ? labelBox(e.label, e.context) : null;
+      // order numbers sit on the line too, between the label and the arrowhead
+      const marks = (e.order || []).length * ORDER_STEP;
+      if (marks) label = label ? { w: label.w + marks + 12, h: label.h } : { w: marks, h: 20 };
+      const line = { e, all: [e], points: r.points, label,
+        borders: containerRects.map((c) => ({ x: c.x, y: c.y, w: c.w, h: c.h, allowed: r.how === 'runs' || allowed.has(c.id) })),
+        starts: () => portsOf(a, ss, [centre(b), ...others(b)]), ends: () => portsOf(b, ts, [centre(a), ...others(a)], label, true) };
+      lines.set(key, line);
+    }
+    const obstacles = [...nodeRects, ...tabRects].map((r) => ({ x: r.x - 8, y: r.y - 8, w: r.w + 16, h: r.h + 16 }));
+    tidy({ lines: [...lines.values()], obstacles, bounds: { x0: 0, y0: 0, x1: width, y1: height } });
+    for (const l of lines.values()) if (l.moved) for (const e of l.all) routed.set(e, { points: l.points, how: routed.get(e).how === 'sat' ? 'sat' : 'tidy' });
+  }
+
   // ---------- labels, gates, numbers
   const placedLabels = [];
   const labelObstacles = Object.values(outNodes).map((n) => n.fp);
@@ -1516,18 +1623,17 @@ export function layout(model, opts = {}) {
         segs.push({ i, x: (x1 + x2) / 2, y: (y1 + y2) / 2, score, horiz, x1, x2, y1, y2 });
       }
       segs.sort((p, q) => q.score - p.score || p.i - q.i);
+      // on the best piece of line first: its middle, then nearer the ends, then anywhere along it
       const cands = [];
       for (const s of segs) {
-        cands.push([s.x, s.y]);
-        if (s.horiz) { const L2 = Math.abs(s.x2 - s.x1); cands.push([Math.min(s.x1, s.x2) + L2 * 0.3, s.y], [Math.min(s.x1, s.x2) + L2 * 0.7, s.y]); } else {
-          const L2 = Math.abs(s.y2 - s.y1); cands.push([s.x, Math.min(s.y1, s.y2) + L2 * 0.3], [s.x, Math.min(s.y1, s.y2) + L2 * 0.7]);
-        }
+        const L2 = Math.abs(s.x2 - s.x1) + Math.abs(s.y2 - s.y1);
+        const along = [0.5, 0.3, 0.7];
+        for (let d = 10; d < L2; d += 8) along.push(d / L2);
+        for (const t of along) cands.push([s.x1 + (s.x2 - s.x1) * t, s.y1 + (s.y2 - s.y1) * t]);
       }
-      // crowded: slide along every segment before accepting an overlap
-      for (const s of segs) {
-        for (const t of [0.4, 0.6, 0.2, 0.8, 0.1, 0.9]) cands.push([s.x1 + (s.x2 - s.x1) * t, s.y1 + (s.y2 - s.y1) * t]);
-      }
-      // how much of the label at c would cover something else
+      const otherLines = edges.filter((o) => routed.has(o) && !(o.from === e.from && o.to === e.to && o.kind === e.kind)).map((o) => routed.get(o).points);
+      // how much of the label at c would cover something else; on another line, or on a
+      // trunk several lines share, nobody could tell whose label it is
       const overlap = (c) => {
         const x = c[0] - lb.w / 2, y = c[1] - lb.h / 2;
         let sum = 0;
@@ -1535,6 +1641,9 @@ export function layout(model, opts = {}) {
           const w = Math.min(x + lb.w, q.x + q.w) - Math.max(x, q.x), h = Math.min(y + lb.h, q.y + q.h) - Math.max(y, q.y);
           if (w > 0 && h > 0) sum += w * h;
         }
+        // a bend hidden behind the label makes the line look broken
+        for (let i = 1; i + 1 < pts.length; i++) if (Math.abs(pts[i][0] - c[0]) < lb.w / 2 + 6 && Math.abs(pts[i][1] - c[1]) < lb.h / 2 + 6) sum += 150;
+        for (const p of otherLines) if (pathHits(p, [{ x: x + 2, y: y + 2, w: lb.w - 4, h: lb.h - 4 }])) sum += 600;
         return sum;
       };
       let least = Infinity;
