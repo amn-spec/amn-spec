@@ -35,7 +35,7 @@ Everything you need is in this folder. It needs Python 3.9+ and nothing else.
 - **Hooks.** Draw each hook your harness runs (settings hooks, pre-commit checks, policy scripts) as a `hook` with `attachedTo` your agent, its `event`, `matcher` and `effect`. Mark other pure-code checks `deterministic: true`. Only draw hooks you can see in your configuration; mark guesses `inferred`.
 - **Models.** Give every agent and model call a `model`. Mark plain-code checks as gates with `by: code`.
 - **Bounded size.** Keep diagrams to about 30 elements. Runs over about 200 steps: give each step a `phase` and collapse to one step per phase.
-- **Where it runs.** Always draw at least the outermost environment (`developer-machine`, `sandbox`, `vendor-hosted`, `self-hosted` or `client-device`).
+- **Where it runs.** Always draw at least the outermost environment (`developer-machine`, `sandbox`, `vendor-hosted`, `self-hosted` or `client-device`). On a sandbox, state its internet access when you know it: `egress` is `none`, `allowlist` (with `sites` naming the approved ones) or `open`. Leave it out if you would be guessing.
 
 ## If you cannot run code
 

@@ -22,7 +22,7 @@ Every element: `id` (unique; letters, digits, `-`, `_`), `kind`, optional `label
 | Capability | `tool` (**side**: read, write, irreversible; **provider**: builtin, mcp, api, custom; `server`; `system`: the outside system it reaches, required for api; **type**: `code` for a shell or code interpreter, `computer` for browser or desktop control), `mcp-server` (`mcp`; transport: stdio for local, http for remote), `model-call` (`modelcall`) | MCP tools are `tool` elements with id `server.tool` and `server: "server"`. Every other tool needs a `provider`: `builtin` for your harness's own tools (Read, Write, Bash), `api` plus `system` naming an `external-system`, or `custom` |
 | Context | `prompt`, `skill`, `store` (scope: turn, session, user, project, shared; **type**: `memory` for your own notes and instruction files kept across sessions, `knowledge` for shared documents you search, `database`, `files`), `artifact` | Set `type` when you know it: memory, knowledge base, code-running and computer-use tools each get their own glyph |
 | Control | `decision`, `gate` (by: human (default), code, model; timeout), `hook` (**attachedTo**, event: session-start, user-prompt, pre-tool, post-tool, pre-response, stop, subagent-stop, pre-compact, notification; matcher; effect: block, modify, inject, allow, log) | Hooks are your harness's configured hook scripts; they are not in the flow, so give them no connectors |
-| Environment | `environment` (`env`: developer-machine, sandbox, vendor-hosted, self-hosted, client-device; trust: internal, third-party, untrusted; isolation, egress) | Text `env third-party { … }` for a place you do not control |
+| Environment | `environment` (`env`: developer-machine, sandbox, vendor-hosted, self-hosted, client-device; trust: internal, third-party, untrusted; isolation; **egress**: internet access from inside, none, allowlist or open; `sites`: the approved sites as text, only with allowlist) | Text `env third-party { … }` for a place you do not control |
 | Events | `start` (trigger: human, a2a, mcp, parent, schedule, event, api; channel), `end` (outcome: returned, artifact, handoff, escalated, failed, silent) | |
 | Models | `model` (provider, hosting: vendor-api, cloud-marketplace, local; `gateway`: id of the gateway it is reached through), `gateway` (a trust layer or LLM proxy in front of models) | Put them outside every environment unless the weights run inside one |
 
@@ -50,7 +50,7 @@ An agent acts on the outside world only through tools; a direct line into an age
 amn "Title"
   models { model main "Model" }
   start human "User asks" via chat
-  env sandbox box "Sandbox" egress=allowlist {
+  env sandbox box "Sandbox" egress=allowlist sites="github.com, npm" {
     agent me "Agent" on main reads prompt:policy
     agent a "Helper A", b "Helper B" on main
     tool files "Read, Write" side=write provider=builtin readwrites store:notes
@@ -71,5 +71,5 @@ amn "Title"
 ## Lint rules
 
 Error: **invalid**: the document is malformed (unknown kind, missing reference, a connector between the wrong kinds).
-Warnings: **flow-complete** a start, an end, everything reachable · **gate-reject-path** a person's gate draws its rejected branch · **unguarded-write** a write or irreversible call into another environment has a gate or a blocking hook before it · **direct-store-write** an agent writes a store only through a tool · **tool-side-effect** every tool states its side · **tool-provider** every tool says what provides it · **model-stated** everything that uses a model names it · **environment-stated** every agent is in an environment with an `env` kind or `trust: third-party` · **deterministic-no-model** hooks and code do not name a model · **loop-limit** loops have a stop condition or a limit.
+Warnings: **flow-complete** a start, an end, everything reachable · **gate-reject-path** a person's gate draws its rejected branch · **unguarded-write** a write or irreversible call into another environment has a gate or a blocking hook before it · **direct-store-write** an agent writes a store only through a tool · **tool-side-effect** every tool states its side · **tool-provider** every tool says what provides it · **model-stated** everything that uses a model names it · **environment-stated** every agent is in an environment with an `env` kind or `trust: third-party` · **no-internet** nothing in an `egress: none` environment calls an outside service · **deterministic-no-model** hooks and code do not name a model · **loop-limit** loops have a stop condition or a limit.
 Skill checks: **secret** secret-like strings (error) · **page-title** missing title · **inferred-irreversible** an inferred element makes an irreversible call · **run-size** over 200 steps · **step-summary** steps without a summary.

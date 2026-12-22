@@ -216,7 +216,7 @@ READ_SOURCE_KINDS: FrozenSet[str] = CONTEXT_KINDS
 #: The lint rules, in report order. ``invalid`` is the only error.
 RULES: Tuple[str, ...] = (
     "invalid", "flow-complete", "gate-reject-path", "unguarded-write", "direct-store-write",
-    "tool-side-effect", "tool-provider", "model-stated", "environment-stated",
+    "tool-side-effect", "tool-provider", "model-stated", "environment-stated", "no-internet",
     "deterministic-no-model", "loop-limit",
 )
 

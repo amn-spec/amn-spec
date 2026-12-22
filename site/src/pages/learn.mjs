@@ -79,6 +79,7 @@ const NOTES = {
     h: 'Show where it runs',
     p: [
       '<strong>Environments</strong> are containers with a thick top edge: a developer machine, a sandbox, vendor-hosted or self-hosted infrastructure, or a client device. Everything inside runs there. The loop badge shows the limits the agent works under: rounds (<code>max</code>) and spend (<code>budget</code>). An agent that does not loop can carry caps too, with <code>max-turns=20 budget="200k tokens"</code>, and on a container they cap everything inside.',
+      'The words along the top say what the agent can reach on the internet: <code>egress=none</code>, <code>egress=allowlist</code> (name the sites with <code>sites="github.com, npm"</code>) or <code>egress=open</code>.',
       'A place you do not control, such as a third-party API or a remote MCP server, goes in <code>env third-party { … }</code>, drawn dashed with a lock.',
     ],
   },

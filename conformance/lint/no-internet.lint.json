@@ -1,0 +1,12 @@
+[
+  {
+    "rule": "no-internet",
+    "severity": "warning",
+    "element": "pay"
+  },
+  {
+    "rule": "no-internet",
+    "severity": "warning",
+    "connector": 6
+  }
+]

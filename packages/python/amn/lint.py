@@ -1,4 +1,4 @@
-"""Linter: one structural rule, ``invalid`` (an error), and ten named warnings,
+"""Linter: one structural rule, ``invalid`` (an error), and eleven named warnings,
 exactly as ``docs/model.md`` defines them. Mirrors ``packages/js/src/lint.js``.
 
 ``lint(model)`` returns findings::
@@ -235,6 +235,13 @@ def lint(model: Any) -> List[Finding]:
                     bad('"maxTurns" must be a whole number from 1', element=i)
                 if "budget" in el and not isinstance(el["budget"], str):
                     bad('"budget" must be text with its unit, such as "$5" or "200k tokens"', element=i)
+        if "sites" in el:
+            if el.get("kind") in cat.ELEMENT_KINDS and el["kind"] != "environment":
+                bad('"sites" belongs on an environment', element=i)
+            elif not isinstance(el["sites"], str):
+                bad('"sites" must be text, such as "github.com, npm"', element=i)
+            elif el.get("egress") != "allowlist":
+                bad('"sites" lists the approved sites, so it needs egress=allowlist', element=i)
         if "side" in el:
             check_enum(el, i, "side", cat.SIDES)
         k = el.get("kind")
@@ -524,18 +531,58 @@ def lint(model: Any) -> List[Finding]:
                f'tool "{id_}" does not say what provides it: built into the harness (provider=builtin), an MCP '
                f'server, an API (provider=api system=<id>) or your own code (provider=custom)', element=at)
 
-    # -- model-stated, environment-stated, deterministic-no-model, loop-limit ----------------
-    def placed(id_: str) -> bool:
-        """Whether a box around an element says what it is: a kind, or someone else's place."""
+    # -- model-stated, environment-stated, no-internet, deterministic-no-model, loop-limit ------
+    def boxes_of(id_: str) -> List[str]:
+        """Ids of the boxes around an element, innermost first."""
+        res: List[str] = []
         seen = {id_}
         cur = by_id[id_].get("in")
         while known(cur) and cur not in seen:
             seen.add(cur)
-            box = by_id[cur]
-            if kind(cur) == "environment" and ("env" in box or box.get("trust", "internal") != "internal"):
-                return True
-            cur = box.get("in")
-        return False
+            if kind(cur) == "environment":
+                res.append(cur)
+            cur = by_id[cur].get("in")
+        return res
+
+    def someone_elses(box: str) -> bool:
+        return by_id[box].get("trust", "internal") != "internal"
+
+    def placed(id_: str) -> bool:
+        """Whether a box around an element says what it is: a kind, or someone else's place."""
+        return any("env" in by_id[box] or someone_elses(box) for box in boxes_of(id_))
+
+    def sealed_box(from_: str, to: str) -> Optional[str]:
+        """The no-internet box that a call from one element to another would have to
+        leave to reach an outside service, if any. An outside service sits in
+        someone else's or a vendor's box that is not also around the caller, or is
+        an external system in no box that says where it is.
+        """
+        around = boxes_of(from_)
+        target = boxes_of(to)
+        sealed = next((box for box in around if by_id[box].get("egress") == "none" and box not in target), None)
+        if sealed is None:
+            return None
+        outside = any(box not in around and (someone_elses(box) or by_id[box].get("env") == "vendor-hosted")
+                      for box in target) or (kind(to) == "external-system" and not placed(to))
+        return sealed if outside else None
+
+    def calls_out(from_: str, to: str, box: str) -> str:
+        return (f'{label(from_)} calls {label(to)}, an outside service, but its box "{box}" says no internet '
+                f"(egress=none): call it from outside the box, or write egress=allowlist")
+
+    tools = {"tool", "mcp-server"}
+    for index, c in conns:
+        # the end that does the reaching: a tool fetches what it reads, an agent is given it
+        from_, to = c["from"], c["to"]
+        if c["kind"] == "read":
+            if kind(to) not in tools:
+                continue
+            from_, to = to, from_
+        elif c["kind"] == "sequence" and kind(to) not in tools:
+            continue
+        box = sealed_box(from_, to)
+        if box is not None:
+            report("no-internet", calls_out(from_, to, box), connector=index)
 
     for id_ in ids:
         el = by_id[id_]
@@ -549,6 +596,10 @@ def lint(model: Any) -> List[Finding]:
             report("environment-stated",
                    f"{label(id_)} does not say where it runs: put it in a box that does (env sandbox, "
                    f"developer-machine, vendor-hosted, self-hosted, client-device or third-party)", element=at)
+        if kind(id_) in tools and known(el.get("system")):
+            box = sealed_box(id_, el["system"])
+            if box is not None:
+                report("no-internet", calls_out(id_, el["system"], box), element=at)
         if det and cat.models_of(el):
             report("deterministic-no-model",
                    f"{label(id_)} is plain code (a hook, a code gate or deterministic=true) but names a model",

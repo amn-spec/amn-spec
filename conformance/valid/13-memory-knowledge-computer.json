@@ -20,7 +20,8 @@
       "id": "box",
       "kind": "environment",
       "label": "Sandbox VM",
-      "env": "sandbox"
+      "env": "sandbox",
+      "egress": "open"
     },
     {
       "id": "helper",

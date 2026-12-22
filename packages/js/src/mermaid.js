@@ -20,7 +20,7 @@
  * dotted, and invoke is thin.
  */
 
-import { AMN_NAME, SITE_URL, effectiveKind, familyOf, CONTAINER_KINDS, modelsOf, isDeterministic, gateBy, capText } from './catalogue.js';
+import { AMN_NAME, SITE_URL, effectiveKind, familyOf, CONTAINER_KINDS, modelsOf, isDeterministic, gateBy, capText, internetText } from './catalogue.js';
 
 /** @typedef {{ direction?: 'LR'|'TB', modelLayer?: boolean, legend?: boolean }} MermaidOptions */
 
@@ -176,8 +176,9 @@ const outside = (el) => el.trust === 'third-party' || el.trust === 'untrusted';
 function containerTitle(el) {
   const name = el.label ?? el.id;
   const kind = el.env ?? (outside(el) ? '' : 'environment');
+  const internet = internetText(el);
   const cap = capText(el);
-  return `${isDeterministic(el) ? '■ ' : ''}${outside(el) ? '🔒 ' : ''}${name}${kind && kind !== name ? ` · ${kind}` : ''}${cap ? ` · ${cap}` : ''}`;
+  return `${isDeterministic(el) ? '■ ' : ''}${outside(el) ? '🔒 ' : ''}${name}${kind && kind !== name ? ` · ${kind}` : ''}${internet ? ` · ${internet}` : ''}${cap ? ` · ${cap}` : ''}`;
 }
 
 const KEY_NAME = {

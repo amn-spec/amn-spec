@@ -1,0 +1,22 @@
+[
+  {
+    "rule": "invalid",
+    "severity": "error",
+    "element": "list"
+  },
+  {
+    "rule": "invalid",
+    "severity": "error",
+    "element": "none"
+  },
+  {
+    "rule": "invalid",
+    "severity": "error",
+    "element": "unsaid"
+  },
+  {
+    "rule": "invalid",
+    "severity": "error",
+    "element": "a"
+  }
+]

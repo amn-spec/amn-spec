@@ -149,7 +149,27 @@ export const HOOK_EVENTS = ['session-start', 'user-prompt', 'pre-tool', 'post-to
 export const HOOK_EFFECTS = ['block', 'modify', 'inject', 'allow', 'log'];
 /** Strength of a side effect, for "strongest side" comparisons. */
 export const SIDE_RANK = { read: 1, write: 2, irreversible: 3 };
+/** What can be reached on the internet from inside an environment. */
 export const EGRESS = ['open', 'allowlist', 'none'];
+
+/** How many approved sites are written on a box before the rest become "+2 more". */
+const SITES_SHOWN = 3;
+
+/**
+ * An environment's internet access in plain words, for example "no internet"
+ * or "internet: only github.com, npm". Empty when `egress` is not stated.
+ * @param {Record<string, any>} el
+ */
+export function internetText(el) {
+  if (el.egress === 'none') return 'no internet';
+  if (el.egress === 'open') return 'open internet';
+  if (el.egress !== 'allowlist') return '';
+  const sites = typeof el.sites === 'string' ? el.sites.split(',').map((s) => s.trim()).filter(Boolean) : [];
+  if (!sites.length) return 'internet: approved sites only';
+  const more = sites.length - SITES_SHOWN;
+  return `internet: only ${sites.slice(0, SITES_SHOWN).join(', ')}${more > 0 ? ` +${more} more` : ''}`;
+}
+
 export const STORE_SCOPES = ['turn', 'session', 'user', 'project', 'shared'];
 /** What a store holds. `memory` and `knowledge` get their own glyph; the rest are a plain cylinder. */
 export const STORE_TYPES = ['memory', 'knowledge', 'database', 'files'];
@@ -189,7 +209,7 @@ export const STEP_STATUSES = ['ok', 'error', 'retried', 'skipped'];
 /** The lint rules, in report order. `invalid` is the only error. */
 export const RULES = [
   'invalid', 'flow-complete', 'gate-reject-path', 'unguarded-write', 'direct-store-write',
-  'tool-side-effect', 'tool-provider', 'model-stated', 'environment-stated', 'deterministic-no-model', 'loop-limit',
+  'tool-side-effect', 'tool-provider', 'model-stated', 'environment-stated', 'no-internet', 'deterministic-no-model', 'loop-limit',
 ];
 
 // ---------------------------------------------------------------------------

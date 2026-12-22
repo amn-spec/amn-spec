@@ -1,7 +1,7 @@
 amn "Research assistant with memory, a knowledge base and computer use"
   models { model main "General model" }
   start human "User asks" via chat
-  env sandbox box "Sandbox VM" {
+  env sandbox box "Sandbox VM" egress=open {
     agent helper "Research assistant" on main
     tool remember "Memory tool" side=write provider=builtin
       readwrites store:notes type=memory scope=user
