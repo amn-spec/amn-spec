@@ -25,15 +25,15 @@ Three files in the person's folder, named after the process and kept in step wit
 
 1. **Read what exists.** If they gave you documents, code or an old diagram, read it before asking anything it answers. For a system that already runs, draw what it does today; keep improvements as separate suggestions.
 2. **Draft in your first reply.** People correct a picture faster than they answer a questionnaire. Write the `.amn` from what you were told, using `references/cheatsheet.md` for the syntax and `references/examples/supplier-invoices.amn` for the shape (copy its structure, never its facts). If you cannot yet say what starts the process and what it should produce, ask only that first.
-3. **Mark every assumption in the model.** Any element, limit or path that the person or their material did not state gets `inferred=true` and a `description`. Start it "Assumed:" for your best guess, or "Undecided:" when nobody knows yet, such as an approval nobody answers. It is drawn faded, so the page shows what is settled and what is not. If they stated the element but not a detail of it, leave it solid and name the missing detail in its description. A code comment is not enough, because it is lost on the page.
+3. **Mark every assumption in the model.** Any element, limit or path that the person or their material did not state gets `inferred=true` and a `description`. Start it "Assumed:" for your best guess, or "Undecided:" when nobody knows yet, such as an approval nobody answers. It is drawn faded, so the page shows what is settled and what is not. If they stated the element but not a detail of it, leave it solid and name the missing detail in its description, including a `provider` you had to guess. If that detail decides whether something irreversible happens without a person, ask about it first. A code comment is not enough, because it is lost on the page.
 4. **Check, build and look**, after every change. `scripts/` is in this skill's folder, so use its full path:
    ```sh
    python3 scripts/amn.py validate refunds.amn
    python3 scripts/amn.py page refunds.amn -o refunds.html --summary "One paragraph on what this process does"
    ```
-   Open the page, or a screenshot of it, if you can, and fix labels that collide or read badly. Fix every error. A warning in a design is often a missing decision: ask about it instead of inventing an answer to silence it. No warnings does not mean no gaps: the checks do not notice a path nobody has thought of.
+   Open the page, or a screenshot of it, if you can, and fix labels that collide or read badly. Fix every error. A warning in a design is often a missing decision: ask about it instead of inventing an answer to silence it. No warnings does not mean no gaps: the checks do not notice a path nobody has thought of, and an assumed approval satisfies them as well as a real one.
 5. **Reply** with the page, the flow in a few plain sentences, everything you assumed, and at most four questions. Ask first about whatever would change the shape of the diagram. `references/questions.md` lists what to cover. Offer your recommendation with each question, so they can just agree.
-6. **Revise.** Put each answer into the source, remove `inferred=true` from what they confirmed, rebuild, and say what changed. "Looks right" confirms the assumptions you listed to them, but not suggestions you made beside the drawing. "Don't know yet" is an answer: mark it "Undecided:" and list it as open.
+6. **Revise.** Put each answer into the source, remove `inferred=true` from what they confirmed, rebuild, and say what changed. Keep the `.md` for step 8. "Looks right" confirms the assumptions you listed to them, but not suggestions you made beside the drawing. "Don't know yet" is an answer: mark it "Undecided:" and list it as open.
 7. **Walk it through before calling it done.** Follow one ordinary case from start to end, then the cases under "When it goes wrong" in `references/questions.md`. Tell them where the design has no answer. If they have already asked for the write-up, deliver it with those gaps listed as open instead of holding it back.
 8. **Write the description** once the shape is stable, and give them all three files.
 
@@ -70,7 +70,14 @@ amn "Refund assistant (draft)"
   pay -> end returned "Customer refunded"
 ```
 
-Attributes go on elements only: to mark a connector as assumed, mark the element it leads to. The `amn` title line takes no description; pass it with `--summary`.
+## Syntax that is easy to get wrong
+
+- Attributes go on elements, not arrows. To mark a path as assumed, mark the element it leads to.
+- The `amn` title line takes no description. Pass it with `--summary`.
+- `env third-party { … }` takes no id. The other kinds do: `env sandbox box "Sandbox" { … }`.
+- When several paths share one ending, declare it on its own line with an id, `end returned done "List ready"`, then point to it: `a -> done`. An `end` written inside an arrow takes no id.
+- A loop goes on the agent: `agent a "Checker" on main loop until="all checked" max=50`.
+- For work repeated per item, put those steps in a box named for it, such as `env self-hosted each "For each appointment" deterministic=true { … }` when a script does the repeating, and keep what happens once outside it.
 
 Label the arrows out of a check with what happened ("over 100 GBP", "approved"), not just "passed" and "failed". Set a `timeout` on a person's approval once it is known, and draw where a `timed out` case goes.
 
