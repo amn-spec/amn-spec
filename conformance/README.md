@@ -26,7 +26,7 @@ The spec defines four levels; each includes the ones before it. This suite check
 
 | Level | What to run | Pass when |
 | --- | --- | --- |
-| **Read** | Parse every `valid/*.amn`, and load every `valid/*.json` | Each `.amn` gives a model deep-equal to its `.json`; each `invalid/*.amn` with `"parse"` is rejected, including v0.1 keywords and arrows (`old-keyword`, `old-arrow`) |
+| **Read** | Parse every `valid/*.amn`, and load every `valid/*.json` | Each `.amn` gives a model deep-equal to its `.json`; each `invalid/*.amn` with `"parse"` is rejected, including keywords and arrows that are not part of AMN (`old-keyword`, `old-arrow`) |
 | **Write** | Read level, plus: print every `valid/*.json` model back to text (if the tool writes text) and save every loaded model back to JSON | Printed text parses back to a deep-equal model; saved JSON keeps unknown fields; nothing the tool emits has `invalid` findings |
 | **Validate** | Write level, plus: lint every `valid/`, `lint/` and `invalid/` input | Findings equal the `.lint.json` files under the comparison rules above, and `invalid/` lint cases report exactly the listed error rules |
 

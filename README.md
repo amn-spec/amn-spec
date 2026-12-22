@@ -263,8 +263,6 @@ amn page support.json -o support.html
 - [ ] **v0.5 community**: a Mermaid plugin so `amn` code blocks render natively, a gallery of real systems
 - [ ] **v1.0**: frozen core after feedback from at least three teams using AMN on real systems
 
-**Open questions:** Should any kind cut in v0.2 come back? Does v1 need more events, such as timers, signals and compensation? Should a model be a family or an exact version? Which A2A details belong in the core? [Join the discussion](../../discussions).
-
 ## Related work
 
 | | What it covers | How AMN relates |
