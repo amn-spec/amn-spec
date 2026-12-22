@@ -53,6 +53,11 @@ export const SECRET_PATTERNS = [
   ['API key', /\bsk-(?:ant-)?[A-Za-z0-9_-]{16,}/],
   ['private key', /-----BEGIN [A-Z ]*PRIVATE KEY-----/],
   ['JWT', /\beyJ[A-Za-z0-9_-]{8,}\.eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]*/],
+  ['Google API key', /\bAIza[0-9A-Za-z_-]{35}/],
+  ['Stripe key', /\b[sr]k_(?:live|test)_[A-Za-z0-9]{16,}/],
+  ['GitLab token', /\bglpat-[A-Za-z0-9_-]{20,}/],
+  ['npm token', /\bnpm_[A-Za-z0-9]{36}\b/],
+  ['password', /\b(?:password|passwd|pwd|secret|client_secret|token|access_token|api[_-]?key)\s*[=:]\s*["']?(?!(?:<[^>]*>|\*+|x+|\$\{[^}]*\}|\{\{[^}]*\}\}|\[?redacted\]?|changeme)(?:[\s"',;]|$))[^\s"',;]{8,}/i],
   ['bearer token', /\bbearer\s+[A-Za-z0-9._~+/-]{20,}=*/i],
 ];
 
@@ -176,7 +181,7 @@ export const commands = {
     run: guarded('page', 'amn page <file> [-o out.html] [--title T] [--summary S]', async (args, io) => {
       const { positional, opts } = parseArgs(args, ['title', 'summary']);
       const model = readModel(positional[0]);
-      const secrets = findSecrets(model);
+      const secrets = [...findSecrets(model), ...findSecrets({ '--title': opts.title, '--summary': opts.summary })];
       if (secrets.length) {
         io.err(`amn page: refusing to build the page: the model contains strings that look like secrets:\n` +
           secrets.map((s) => `  ${s.path}: ${s.type}\n`).join('') + 'Remove or redact them and try again.\n');

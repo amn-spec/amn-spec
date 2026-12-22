@@ -1,8 +1,12 @@
 """Page builder and secret detection tests."""
 
 import json
+import os
 import re
+import tempfile
 import unittest
+from pathlib import Path
+from unittest import mock
 
 from ._support import CONFORMANCE, read
 
@@ -65,6 +69,14 @@ class Secrets(unittest.TestCase):
         with self.assertRaises(SecretFoundError):
             build_page(model_with("fine"), viewer_js=None, summary="key " + FAKE["openai-key"])
 
+    def test_more_kinds_of_key(self):
+        # split so that secret scanners do not mistake these for real keys
+        for name, value in [("google-api-key", "AIza" + "Sy0123456789abcdefghijklmnopqrstuvw"),
+                            ("stripe-key", "sk_" + "live_0123456789abcdefghij"),
+                            ("gitlab-token", "glpat-" + "0123456789abcdefghij"),
+                            ("npm-token", "npm_" + "0123456789abcdefghijklmnopqrstuvwxyz")]:
+            self.assertEqual(find_secrets({"note": "uses " + value}), [("note", name)])
+
 
 class Page(unittest.TestCase):
     def setUp(self):
@@ -117,6 +129,21 @@ class Page(unittest.TestCase):
     def test_load_viewer_explicit_missing_path(self):
         with self.assertRaises(FileNotFoundError):
             load_viewer("/nonexistent/amn.js")
+
+    def test_viewer_is_not_taken_from_the_current_directory(self):
+        # a page runs the bundle, so a folder someone else wrote must not supply it
+        with tempfile.TemporaryDirectory() as tmp:
+            planted = Path(tmp).resolve() / "packages" / "js" / "dist" / "amn.js"
+            planted.parent.mkdir(parents=True)
+            planted.write_text("alert(1)", encoding="utf-8")
+            old = os.getcwd()
+            os.chdir(tmp)
+            try:
+                with mock.patch("amn.page.__file__", str(Path(tmp) / "elsewhere" / "a" / "b" / "page.py")):
+                    self.assertIsNone(find_viewer_bundle())
+                    self.assertEqual(find_viewer_bundle(tmp), planted)
+            finally:
+                os.chdir(old)
 
     def test_find_viewer_bundle_returns_existing_file_or_none(self):
         found = find_viewer_bundle()

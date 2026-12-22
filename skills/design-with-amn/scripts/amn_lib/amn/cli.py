@@ -111,7 +111,7 @@ def cmd_page(args: argparse.Namespace) -> int:
     except FileNotFoundError as e:
         raise _CliError(str(e)) from e
     if viewer is None:
-        print("amn: viewer bundle (packages/js/dist/amn.js) not found; using the built-in text view",
+        print("amn: viewer bundle (packages/js/dist/amn.js) not found, pass it with --viewer; using the built-in text view",
               file=sys.stderr)
     try:
         page = build_page(model, viewer_js=viewer, title=args.title, summary=args.summary)

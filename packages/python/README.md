@@ -30,11 +30,11 @@ Every command that reads a model accepts text or JSON (JSON when the content sta
 and `-` for stdin. Syntax errors are reported as `FILE:LINE:COLUMN: syntax error: …`.
 
 `amn page` writes one HTML file that works offline. It inlines the viewer bundle
-(`packages/js/dist/amn.js`, found next to this package or above the current directory, or given
+(`packages/js/dist/amn.js`, found next to this package in a checkout, or given
 with `--viewer`, or the `AMN_VIEWER_JS` environment variable) and the model JSON. Without a bundle it
 falls back to a built-in view that shows the model's text form and a JSON download link. It refuses
-to build a page when any string in the model looks like a secret (AWS keys, GitHub and Slack tokens,
-`sk-…` API keys, private key blocks, JWTs, bearer tokens, `password=`/`secret=`/`token=` values).
+to build a page when any string in the model looks like a secret (AWS, Google and Stripe keys,
+GitHub, GitLab, npm and Slack tokens, `sk-…` API keys, private key blocks, JWTs, bearer tokens, `password=`/`secret=`/`token=` values).
 
 ## Python API
 
