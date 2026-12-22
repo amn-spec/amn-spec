@@ -23,19 +23,29 @@
       "channel": "chat"
     },
     {
+      "id": "server",
+      "kind": "environment",
+      "label": "Your server",
+      "env": "self-hosted"
+    },
+    {
       "id": "handbook",
       "kind": "store",
-      "label": "Team handbook"
+      "label": "Team handbook",
+      "in": "server"
     },
     {
       "id": "kb",
       "kind": "mcp-server",
-      "label": "Knowledge server"
+      "label": "Knowledge server",
+      "in": "server",
+      "transport": "stdio"
     },
     {
       "id": "kb.search",
       "kind": "tool",
       "label": "search",
+      "in": "server",
       "side": "read",
       "server": "kb"
     },
@@ -43,12 +53,14 @@
       "id": "sys",
       "kind": "prompt",
       "label": "System prompt",
+      "in": "server",
       "version": 4
     },
     {
       "id": "helper",
       "kind": "agent",
       "label": "Helper agent",
+      "in": "server",
       "model": [
         "main",
         "small"
@@ -60,7 +72,8 @@
     {
       "id": "answer",
       "kind": "artifact",
-      "label": "answer"
+      "label": "answer",
+      "in": "server"
     },
     {
       "id": "end-returned",

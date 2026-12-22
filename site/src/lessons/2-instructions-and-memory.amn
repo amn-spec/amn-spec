@@ -1,11 +1,13 @@
 amn "A support agent with instructions and memory"
   models { model main "General model" }
   start human "Customer writes" via chat
-  agent support "Support agent" on main
-    reads prompt:support-policy
-  tool history "Look up, add notes" side=write provider=custom
-    readwrites store:customer-history scope=user
-  tool lookup "Look up order" side=read provider=custom
+  env vendor-hosted host "Support platform" {
+    agent support "Support agent" on main
+      reads prompt:support-policy
+    tool history "Look up, add notes" side=write provider=custom
+      readwrites store:customer-history scope=user
+    tool lookup "Look up order" side=read provider=custom
+  }
   start -> support
   support ~> history
   support ~> lookup

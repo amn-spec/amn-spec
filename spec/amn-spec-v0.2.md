@@ -9,11 +9,11 @@ The six facts are the things a reviewer needs and an ordinary flowchart leaves o
 1. **How it starts**: who or what invoked the run (a person, another agent, a schedule, an API call, …).
 2. **How it ends**: what came out (a result, an artifact, a handoff, an escalation, a failure).
 3. **Which model** each reasoning step uses.
-4. **Where it runs**: a developer machine, a sandbox, a vendor's platform, or someone else's system.
+4. **Where each agent runs**: a developer machine, a sandbox, a vendor's platform, or someone else's system.
 5. **What each tool does and who provides it**: read, write or irreversible; built into the harness, an MCP server, an outside API or your own code.
 6. **Where something must say yes, and what is plain code**: gates (a person, a check or a model approves) and hooks (code the harness runs).
 
-> **What changed from v0.1.** An adversarial review found v0.1 too heavy. v0.2 keeps the six facts and cuts everything else: 36 element kinds became 17 (18 since the gateway was added), nine connectors became four, five views became one diagram (plus a run mode), and fourteen numbered rules became one error and nine named warnings. The [model reference](../docs/model.md#removed-kinds) lists every removed kind and what to write instead; the parsers say the same in their error messages.
+> **What changed from v0.1.** An adversarial review found v0.1 too heavy. v0.2 keeps the six facts and cuts everything else: 36 element kinds became 17 (18 since the gateway was added), nine connectors became four, five views became one diagram (plus a run mode), and fourteen numbered rules became one error and ten named warnings. The [model reference](../docs/model.md#removed-kinds) lists every removed kind and what to write instead; the parsers say the same in their error messages.
 
 ## Why AMN
 
@@ -53,7 +53,7 @@ Seven families. The outline names the family; the glyph inside names the kind.
 
 Three markers add a fact to a symbol:
 
-- **Deterministic**: a solid square on the top-left corner means plain code, not a model. Hooks and code gates always carry it; write `deterministic=true` for anything else. On an [environment](#environments) it means plain code runs the steps inside.
+- **Deterministic**: a solid square on the top-left corner means code decides what happens, not a model. Hooks and code gates always carry it; write `deterministic=true` for anything else. On an [environment](#environments) it means plain code runs the steps inside.
 - **Loop**: a circular arrow badge means the element repeats. Write `loop until="tests pass" max=30 budget=$5`; the badge shows the limits, a number of rounds and what it may spend.
 - **Untrusted**: a warning triangle marks where text written by outsiders gets in, such as an inbound email, a web page or a public issue. Write `untrusted=true` on a start, tool, MCP server, store or external system. Follow the arrows from a triangle to see which agents read that text, and what those agents can do.
 
@@ -211,8 +211,10 @@ Sequence arrows already show order. Several calls from one agent do not, so you 
 amn "Research with two helpers"
   models { model big "Large model"; model fast "Fast model" }
   start human "User asks" via chat
-  agent lead "Research lead" on big
-  agent web "Web researcher", docs "Docs researcher" on fast
+  env self-hosted server "Your server" {
+    agent lead "Research lead" on big
+    agent web "Web researcher", docs "Docs researcher" on fast
+  }
   start -> lead
   lead =>[order=1] web, docs
   lead ->[order=2] end artifact "Report"
@@ -228,7 +230,7 @@ A number is drawn in an open circle on the line, near the arrowhead.
 
 ## The linter
 
-One error and nine warnings, each with a name you can search for. The exact checks are in [`docs/model.md`](../docs/model.md#6-linter-rules-precisely).
+One error and ten warnings, each with a name you can search for. The exact checks are in [`docs/model.md`](../docs/model.md#6-linter-rules-precisely).
 
 | Rule | Says |
 | --- | --- |
@@ -240,6 +242,7 @@ One error and nine warnings, each with a name you can search for. The exact chec
 | `tool-side-effect` | A tool does not say whether it reads, writes or is irreversible |
 | `tool-provider` | A tool does not say what provides it |
 | `model-stated` | An agent, model call or model gate does not name its model |
+| `environment-stated` | An agent is not in a box that says where it runs |
 | `deterministic-no-model` | Something marked as plain code names a model |
 | `loop-limit` | A loop has no `until`, no `max` and no `budget` |
 
@@ -253,8 +256,10 @@ There is one diagram. It shows the flow from the start events to the end events,
 amn run "Answering one question"
   models { model main "General model" }
   start human "User asks" via chat
-  agent helper "Helper agent" on main
-  mcp kb "Knowledge server" tools search(read)
+  env self-hosted server "Your server" {
+    agent helper "Helper agent" on main
+    mcp kb "Knowledge server" transport=stdio tools search(read)
+  }
   start -> helper
   helper ~> kb.search
   helper -> end returned
@@ -273,9 +278,11 @@ The rendered SVGs are in [`examples/simple/`](../examples/simple/) and [`example
 amn "An agent with two tools"
   models { model main "General model" }
   start human "User asks" via chat
-  agent helper "Helper agent" on main
-  tool search "Web search" side=read provider=builtin untrusted=true
-  mcp mail "Email server" transport=stdio tools send(write)
+  env self-hosted server "Your server" {
+    agent helper "Helper agent" on main
+    tool search "Web search" side=read provider=builtin untrusted=true
+    mcp mail "Email server" transport=stdio tools send(write)
+  }
   start -> helper
   helper ~> search
   helper ~> mail.send
@@ -288,7 +295,9 @@ amn "An agent with two tools"
 amn "Ask a person before an irreversible action"
   models { model main "General model" }
   start human "Customer asks for a refund" via chat untrusted=true
-  agent support "Support agent" on main
+  env self-hosted server "Your server" {
+    agent support "Support agent" on main
+  }
   gate ok "Team lead approves"
   env third-party {
     system pay "Payments provider"
@@ -307,9 +316,11 @@ amn "Ask a person before an irreversible action"
 amn "Router with handoffs"
   models { model main "General model"; model small "Small model" }
   start human "Customer writes" via chat untrusted=true
-  agent triage "Triage" on small
-  agent billing "Billing agent" on main
-  agent tech "Tech support agent" on main
+  env self-hosted server "Your server" {
+    agent triage "Triage" on small
+    agent billing "Billing agent" on main
+    agent tech "Tech support agent" on main
+  }
   start -> triage
   triage =>> billing : billing question
   triage =>> tech : technical issue
@@ -323,9 +334,12 @@ amn "Router with handoffs"
 amn "Evaluator-optimizer loop"
   models { model main "General model"; model judge "Judge model" }
   start parent "Spawned by planner"
-  agent writer "Writer" on main reads prompt:accepted-drafts
-  modelcall score "Quality score" on judge purpose=rubric
-  start -> writer -> score -> decision good "Score at least 0.8?"
+  env self-hosted server "Your server" {
+    agent writer "Writer" on main reads prompt:accepted-drafts
+    modelcall score "Quality score" on judge purpose=rubric
+    decision good "Score at least 0.8?"
+  }
+  start -> writer -> score -> good
   good -> writer : no, max=3
   good -> end returned : yes
 ```
@@ -360,14 +374,16 @@ The lead writes tasks to a shared store and starts three workers. Each worker ge
 amn "A team working from one shared task list"
   models { model big "Large model"; model fast "Fast model" }
   start human "User sets a goal" via chat
-  agent lead "Team lead" on big
-  agent worker "Worker" on fast loop until="no open tasks" max=30 budget=$5
-  store tasks "Task list" type=database scope=shared
-  tool list "Task tools" side=write provider=builtin readwrites tasks
+  env self-hosted server "Your server" {
+    agent lead "Team lead" on big
+    agent worker "Worker" on fast loop until="no open tasks" max=30 budget=$5
+    store tasks "Task list" type=database scope=shared
+    tool list "Task tools" side=write provider=builtin readwrites tasks
+  }
   start -> lead
+  lead -> end artifact "Finished work"
   lead =>[3, async, context=brief] worker
   lead, worker ~> list
-  lead -> end artifact "Finished work"
 ```
 
 ### A long job, one session at a time
@@ -378,10 +394,12 @@ Some jobs outlast one context window. A setup session writes a plan to a store a
 amn "A long job, one session at a time"
   models { model main "Coding model" }
   start human "Project brief" via cli
-  agent setup "Setup session" on main
-  agent work "Work session" on main loop until="every task done" max=20 budget=$50
-  store notes "Plan and progress" type=files scope=project
-  tool files "Read, Write" side=write provider=builtin readwrites notes
+  env developer-machine laptop "Developer laptop" {
+    agent setup "Setup session" on main
+    agent work "Work session" on main loop until="every task done" max=20 budget=$50
+    store notes "Plan and progress" type=files scope=project
+    tool files "Read, Write" side=write provider=builtin readwrites notes
+  }
   start -> setup
   setup =>>[context=brief] work
   setup, work ~> files
@@ -474,7 +492,7 @@ Spec and icons under CC BY 4.0, code under MIT. Semantic versions: v0.x may brea
 | Brief | A delegate whose agent starts fresh with only the task it is given, not the caller's context |
 | Capability | Something an actor calls: a tool, an MCP server or a model call |
 | Delegate | Passing a task to another agent; by default the caller waits for the result |
-| Deterministic | Plain code, not a model: the same input always gives the same result |
+| Deterministic | Code decides what happens, not a model. The result can still vary, for example when a script calls an API |
 | Environment | Where something runs; `third-party` means a place you do not control |
 | Gateway | A checkpoint, such as a trust layer or LLM proxy, that agents reach their models through |
 | Gate | A point where a person, a code check or a model must say yes |

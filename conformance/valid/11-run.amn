@@ -4,12 +4,14 @@ amn run "Answering one question"
     model small "Small model"
   }
   start human "User asks" via chat
-  store handbook "Team handbook"
-  mcp kb "Knowledge server" tools search(read)
-  prompt sys "System prompt" version=4
-  agent helper "Helper agent" on main, small loop max=10
-    reads handbook, sys
-    writes artifact:answer
+  env self-hosted server "Your server" {
+    store handbook "Team handbook"
+    mcp kb "Knowledge server" transport=stdio tools search(read)
+    prompt sys "System prompt" version=4
+    agent helper "Helper agent" on main, small loop max=10
+      reads handbook, sys
+      writes artifact:answer
+  }
   start -> helper
   helper ~> kb.search
   helper -> end returned

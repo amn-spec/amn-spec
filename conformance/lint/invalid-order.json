@@ -3,9 +3,10 @@
   "meta": { "title": "Order numbers of the wrong type or in the wrong place" },
   "elements": [
     { "id": "m", "kind": "model", "label": "Model" },
+    { "id": "box", "kind": "environment", "env": "sandbox" },
     { "id": "start", "kind": "start", "trigger": "api" },
-    { "id": "a", "kind": "agent", "label": "Lead", "model": "m" },
-    { "id": "b", "kind": "agent", "label": "Helper", "model": "m" },
+    { "id": "a", "kind": "agent", "label": "Lead", "model": "m", "in": "box" },
+    { "id": "b", "kind": "agent", "label": "Helper", "model": "m", "in": "box" },
     { "id": "p", "kind": "prompt", "label": "Instructions" },
     { "id": "end-returned", "kind": "end", "outcome": "returned" }
   ],

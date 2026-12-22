@@ -8,7 +8,7 @@ amn "Support agent"
       readwrites store:customer-history scope=user
   }
   env third-party {
-    mcp orders "Orders" tools lookup_order(read), issue_refund(irreversible)
+    mcp orders "Orders" transport=http tools lookup_order(read), issue_refund(irreversible)
   }
   start -> support
   support ~> history

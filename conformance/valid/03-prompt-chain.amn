@@ -1,9 +1,11 @@
 amn "Prompt chain with a gate"
   models { model fast "Fast model" }
   start api "Article submitted"
-  modelcall outline "Outline" on fast
-  modelcall draft "Draft" on fast
-  gate style "Style check" by=model on fast
+  env self-hosted server "Your server" {
+    modelcall outline "Outline" on fast
+    modelcall draft "Draft" on fast
+    gate style "Style check" by=model on fast
+  }
   start -> outline -> style
   style -> draft : pass
   style -> end failed : fail

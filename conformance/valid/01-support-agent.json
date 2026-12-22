@@ -60,7 +60,8 @@
       "id": "orders",
       "kind": "mcp-server",
       "label": "Orders",
-      "in": "third-party"
+      "in": "third-party",
+      "transport": "http"
     },
     {
       "id": "orders.lookup_order",

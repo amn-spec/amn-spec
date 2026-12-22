@@ -41,7 +41,7 @@ Every element has `id` (unique; a letter, then letters, digits, `-` or `_`, with
 | `loop` | `{ "until": "…", "max": n, "budget": "$5" }`: the element repeats. `max` is a number of rounds; `budget` is text with its unit (`"$5"`, `"200k tokens"`). Renderers write `max` and `budget` on the loop badge |
 | `maxTurns`, `budget` | Caps, only on `agent` and `environment`. `maxTurns` is a whole number of turns; `budget` is text with its unit (`"$5"`, `"200k tokens"`). On an agent they cap one run of it, drawn under its name ("max 20 turns · 200k tokens"). On an environment they cap everything that runs inside, added together ("max $10 in total"). Separate from `loop.max` and `loop.budget`, which cap the repeats |
 | `side` | `read`, `write` or `irreversible`: what a call does to the world |
-| `deterministic` | `true` when the element is plain code, not a model: the same input always gives the same result. Drawn as a solid square on the top-left corner. Implied for `hook` and for a gate with `by: "code"`. On an `environment`, plain code such as a script runs the steps inside it, in the order of the arrows; the agents inside still use their models |
+| `deterministic` | `true` when the element is plain code: code decides what happens, not a model. The result can still vary, for example when a script calls an API. Drawn as a solid square on the top-left corner. Implied for `hook` and for a gate with `by: "code"`. On an `environment`, plain code such as a script runs the steps inside it, in the order of the arrows; the agents inside still use their models |
 | `untrusted` | `true` where text written by outsiders gets in: an inbound email, a web page, a file someone uploaded. Only on `start`, `tool`, `mcp-server`, `store` and `external-system`. Drawn as a warning triangle. An MCP server also carries the mark when one of its tools has it. This is not the same as an environment's `trust`, which says who owns a place |
 | `inferred` | `true` when the author (usually an agent) guessed the element rather than observed it. Viewers draw it faded |
 | `x`, `y`, `w`, `h` | Optional layout hints. Renderers may ignore them |
@@ -213,7 +213,7 @@ Printers produce canonical text that parses back to an equal model (except key o
 
 ## 6. Linter rules, precisely
 
-There is one error rule, `invalid`, and nine named warnings. A finding is `{ "rule": "unguarded-write", "severity": "warning", "message": "…", "connector": 3 }`, with `"element": "id"` for an element finding, `"connector": index` for a connector, `"step": index` for a run step, and none of these for the whole document. Indexes count from 0.
+There is one error rule, `invalid`, and ten named warnings. A finding is `{ "rule": "unguarded-write", "severity": "warning", "message": "…", "connector": 3 }`, with `"element": "id"` for an element finding, `"connector": index` for a connector, `"step": index` for a run step, and none of these for the whole document. Indexes count from 0.
 
 Terms used below:
 
@@ -235,6 +235,7 @@ Terms used below:
 | `tool-side-effect` | warning | A `tool` has no `side`. |
 | `tool-provider` | warning | A `tool` without `server` does not say what provides it: `provider` `builtin` or `custom` passes; `api` needs `system` naming an existing element; `mcp` without `server` warns; no `provider` warns. |
 | `model-stated` | warning | A reasoning element that is not deterministic has no `model` and no `badge`. |
+| `environment-stated` | warning | An `agent` whose environment chain has no environment with an `env` kind, or with a `trust` of `third-party` or `untrusted`. |
 | `deterministic-no-model` | warning | A deterministic element names a model (code that calls a model is not deterministic). |
 | `loop-limit` | warning | A `loop` has none of `until`, `max` and `budget`. |
 

@@ -21,27 +21,37 @@
       "trigger": "parent"
     },
     {
+      "id": "server",
+      "kind": "environment",
+      "label": "Your server",
+      "env": "self-hosted"
+    },
+    {
       "id": "writer",
       "kind": "agent",
       "label": "Writer",
+      "in": "server",
       "model": "main"
     },
     {
       "id": "accepted-drafts",
       "kind": "prompt",
-      "label": "accepted-drafts"
+      "label": "accepted-drafts",
+      "in": "server"
     },
     {
       "id": "score",
       "kind": "model-call",
       "label": "Quality score",
+      "in": "server",
       "model": "judge",
       "purpose": "rubric"
     },
     {
       "id": "good",
       "kind": "decision",
-      "label": "Score at least 0.8?"
+      "label": "Score at least 0.8?",
+      "in": "server"
     },
     {
       "id": "end-returned",

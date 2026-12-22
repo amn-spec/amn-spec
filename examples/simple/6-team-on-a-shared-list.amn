@@ -1,11 +1,13 @@
 amn "A team working from one shared task list"
   models { model big "Large model"; model fast "Fast model" }
   start human "User sets a goal" via chat
-  agent lead "Team lead" on big
-  agent worker "Worker" on fast loop until="no open tasks" max=30 budget=$5
-  store tasks "Task list" type=database scope=shared
-  tool list "Task tools" side=write provider=builtin readwrites tasks
+  env self-hosted server "Your server" {
+    agent lead "Team lead" on big
+    agent worker "Worker" on fast loop until="no open tasks" max=30 budget=$5
+    store tasks "Task list" type=database scope=shared
+    tool list "Task tools" side=write provider=builtin readwrites tasks
+  }
   start -> lead
+  lead -> end artifact "Finished work"
   lead =>[3, async, context=brief] worker
   lead, worker ~> list
-  lead -> end artifact "Finished work"

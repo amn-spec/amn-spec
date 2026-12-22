@@ -45,12 +45,14 @@
       "id": "docs",
       "kind": "mcp-server",
       "label": "Docs search",
+      "in": "laptop",
       "transport": "stdio"
     },
     {
       "id": "docs.search",
       "kind": "tool",
       "label": "search",
+      "in": "laptop",
       "side": "read",
       "server": "docs"
     },

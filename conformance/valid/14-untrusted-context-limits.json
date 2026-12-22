@@ -23,22 +23,24 @@
       "untrusted": true
     },
     {
+      "id": "server",
+      "kind": "environment",
+      "label": "Your server",
+      "env": "self-hosted"
+    },
+    {
       "id": "uploads",
       "kind": "store",
       "label": "Customer uploads",
+      "in": "server",
       "type": "files",
-      "untrusted": true
-    },
-    {
-      "id": "forum",
-      "kind": "external-system",
-      "label": "Public forum",
       "untrusted": true
     },
     {
       "id": "search",
       "kind": "tool",
       "label": "Web search",
+      "in": "server",
       "side": "read",
       "provider": "builtin",
       "untrusted": true
@@ -47,6 +49,7 @@
       "id": "posts",
       "kind": "tool",
       "label": "Read forum posts",
+      "in": "server",
       "side": "read",
       "provider": "api",
       "system": "forum"
@@ -55,6 +58,7 @@
       "id": "lead",
       "kind": "agent",
       "label": "Inbox lead",
+      "in": "server",
       "model": "main",
       "loop": {
         "until": "inbox empty",
@@ -66,6 +70,7 @@
       "id": "sorter",
       "kind": "agent",
       "label": "Sorter",
+      "in": "server",
       "model": "small",
       "loop": {
         "budget": "200k tokens"
@@ -75,19 +80,28 @@
       "id": "reader",
       "kind": "agent",
       "label": "Reader",
+      "in": "server",
       "model": "small"
     },
     {
       "id": "critic",
       "kind": "agent",
       "label": "Critic",
+      "in": "server",
       "model": "main"
     },
     {
       "id": "writer",
       "kind": "agent",
       "label": "Reply writer",
+      "in": "server",
       "model": "main"
+    },
+    {
+      "id": "forum",
+      "kind": "external-system",
+      "label": "Public forum",
+      "untrusted": true
     },
     {
       "id": "ask",

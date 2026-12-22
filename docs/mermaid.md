@@ -57,7 +57,7 @@ flowchart LR
     customer_history[("customer-history")]
   end
   subgraph third_party["🔒 third-party"]
-    orders{{"Orders<br/>MCP · lookup_order (reads), issue_refund (can't undo)"}}
+    orders{{"Orders<br/>MCP remote · lookup_order (reads), issue_refund (can't undo)"}}
   end
   refund_ok[/"Agent lead approves<br/>person approves"\]
   end_escalated((("Lead takes over<br/>escalated")))

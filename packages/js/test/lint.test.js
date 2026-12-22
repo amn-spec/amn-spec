@@ -1,9 +1,11 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import { parse, lint, hasErrors, unguardedWrites } from '../src/index.js';
 
-/** Rule names found for AMN text. tool-provider is tested on its own; most tests declare bare tools. */
-const rules = (text, keepProvider = false) => lint(parse(text)).map((f) => f.rule).filter((r) => keepProvider || r !== 'tool-provider');
+/** Rule names found for AMN text. tool-provider and environment-stated are tested on their own; most tests declare bare tools and agents. */
+const rules = (text, keepProvider = false) => lint(parse(text)).map((f) => f.rule)
+  .filter((r) => r !== 'environment-stated' && (keepProvider || r !== 'tool-provider'));
 const M = 'models { model m "M" }';
 
 describe('lint', () => {
@@ -31,7 +33,7 @@ describe('lint', () => {
       run: { steps: [{ from: 'ghost', status: 'meh' }] },
     });
     assert.ok(hasErrors(f));
-    assert.ok(f.every((x) => ['invalid', 'flow-complete', 'gate-reject-path', 'tool-side-effect', 'tool-provider', 'model-stated', 'deterministic-no-model'].includes(x.rule)), JSON.stringify(f.map((x) => x.rule)));
+    assert.ok(f.every((x) => ['invalid', 'flow-complete', 'gate-reject-path', 'tool-side-effect', 'tool-provider', 'model-stated', 'environment-stated', 'deterministic-no-model'].includes(x.rule)), JSON.stringify(f.map((x) => x.rule)));
     const msgs = f.filter((x) => x.rule === 'invalid').map((x) => x.message).join('\n');
     for (const s of ['"mode"', 'needs "trigger"', '"outcome"', '"env"', '"trust"', '"side"', '"in": "nowhere"', 'unknown kind "orchestrator"', 'needs "attachedTo"', '"by"', 'not a valid identifier', '"model": "ghost"', '"type": "vector"', '"type": "robot"', 'unknown connector kind', '"count"', 'belong on a delegate', '"from": "ghost"', '"status"']) {
       assert.ok(msgs.includes(s), `expected a message about ${s}`);
@@ -114,6 +116,16 @@ describe('lint', () => {
     assert.deepEqual(rules(`amn\n${M}\nstart api\nagent a "A" on m\nhook h "H" at a event=pre-tool effect=block\nstart -> a -> end returned`), []);
   });
 
+  test('environment-stated: every agent sits in a box that says what it is', () => {
+    const where = (decl) => lint(parse(`amn\n${M}\nstart api\n${decl}\nstart -> a -> end returned`)).filter((f) => f.rule === 'environment-stated').map((f) => f.element);
+    assert.deepEqual(where('agent a "A" on m'), ['a']);
+    assert.deepEqual(where('env box "Box" { agent a "A" on m }'), ['a'], 'a box with no kind does not say where');
+    assert.deepEqual(where('env sandbox box { agent a "A" on m }'), []);
+    assert.deepEqual(where('env sandbox box { env inner "Inner" { agent a "A" on m } }'), [], 'an outer box says it');
+    assert.deepEqual(where('env third-party { agent a "A" on m }'), []);
+    assert.deepEqual(where('modelcall a "A" on m'), [], 'only agents need a box');
+  });
+
   test('loop-limit', () => {
     assert.deepEqual(rules(`amn\n${M}\nstart api\nagent a "A" on m loop\nstart -> a -> end returned`), ['loop-limit']);
     assert.deepEqual(rules(`amn\n${M}\nstart api\nagent a "A" on m loop max=5\nstart -> a -> end returned`), []);
@@ -127,4 +139,18 @@ describe('lint', () => {
   });
 });
 
-const RULE_ORDER = ['invalid', 'flow-complete', 'gate-reject-path', 'unguarded-write', 'direct-store-write', 'tool-side-effect', 'tool-provider', 'model-stated', 'deterministic-no-model', 'loop-limit'];
+const RULE_ORDER = ['invalid', 'flow-complete', 'gate-reject-path', 'unguarded-write', 'direct-store-write', 'tool-side-effect', 'tool-provider', 'model-stated', 'environment-stated', 'deterministic-no-model', 'loop-limit'];
+
+test('the examples in the README, spec, lessons and skill have no warnings', () => {
+  const root = new URL('../../../', import.meta.url);
+  const read = (p) => fs.readFileSync(new URL(p, root), 'utf8');
+  const texts = [];
+  for (const dir of ['examples/simple/', 'site/src/lessons/']) {
+    for (const f of fs.readdirSync(new URL(dir, root))) if (f.endsWith('.amn')) texts.push([dir + f, read(dir + f)]);
+  }
+  for (const f of ['README.md', 'spec/amn-spec-v0.2.md', 'skills/document-my-process/SKILL.md', 'skills/document-my-process/references/cheatsheet.md']) {
+    for (const [, body] of read(f).matchAll(/```(?:amn|text)\n(amn[ \n][\s\S]*?)```/g)) texts.push([f, body]);
+  }
+  assert.ok(texts.length >= 20, `found only ${texts.length} examples`);
+  for (const [name, text] of texts) assert.deepEqual(lint(parse(text)).map((x) => `${x.rule}: ${x.message}`), [], `${name}\n${text}`);
+});

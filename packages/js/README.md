@@ -1,6 +1,6 @@
 # amn-notation (JavaScript)
 
-The reference JavaScript implementation of **AMN (Agent Modelling Notation)**: parse the AMN text syntax into the JSON model, print models back to canonical text, and lint them: one error rule (`invalid`) and nine named warnings.
+The reference JavaScript implementation of **AMN (Agent Modelling Notation)**: parse the AMN text syntax into the JSON model, print models back to canonical text, and lint them: one error rule (`invalid`) and ten named warnings.
 
 - Plain ES modules, Node.js 18 or later, **no dependencies**.
 - Follows [`docs/model.md`](../../docs/model.md) exactly and passes the [conformance suite](../../conformance/) at the Validate level.
@@ -50,7 +50,7 @@ lint(model);           // [] — or findings like { rule: 'unguarded-write', sev
 ```text
 amn parse <file.amn> [-o out.json]       AMN text → JSON model
 amn print <file.json> [-o out.amn]       JSON model → canonical AMN text
-amn lint <file.amn|file.json> [--json]   one error rule and nine warnings
+amn lint <file.amn|file.json> [--json]   one error rule and ten warnings
 amn fmt <file.amn> [-o out.amn]          reformat AMN text canonically
 ```
 

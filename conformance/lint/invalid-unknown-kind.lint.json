@@ -27,5 +27,10 @@
     "rule": "model-stated",
     "severity": "warning",
     "element": "a"
+  },
+  {
+    "rule": "environment-stated",
+    "severity": "warning",
+    "element": "a"
   }
 ]

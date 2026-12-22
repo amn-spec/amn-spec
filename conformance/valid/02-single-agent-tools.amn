@@ -4,8 +4,8 @@ amn "Single agent with tools"
   env developer-machine laptop "Developer laptop" {
     agent coder "Coding agent" on main loop until=done max=50
     tool shell "Shell" side=write provider=builtin
+    mcp docs "Docs search" transport=stdio tools search(read)
   }
-  mcp docs "Docs search" transport=stdio tools search(read)
   start -> coder
   coder ~> shell
   coder ~> docs.search

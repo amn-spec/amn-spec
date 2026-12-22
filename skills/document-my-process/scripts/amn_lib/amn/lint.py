@@ -1,4 +1,4 @@
-"""Linter: one structural rule, ``invalid`` (an error), and nine named warnings,
+"""Linter: one structural rule, ``invalid`` (an error), and ten named warnings,
 exactly as ``docs/model.md`` defines them. Mirrors ``packages/js/src/lint.js``.
 
 ``lint(model)`` returns findings::
@@ -524,7 +524,19 @@ def lint(model: Any) -> List[Finding]:
                f'tool "{id_}" does not say what provides it: built into the harness (provider=builtin), an MCP '
                f'server, an API (provider=api system=<id>) or your own code (provider=custom)', element=at)
 
-    # -- model-stated, deterministic-no-model, loop-limit ---------------------------------
+    # -- model-stated, environment-stated, deterministic-no-model, loop-limit ----------------
+    def placed(id_: str) -> bool:
+        """Whether a box around an element says what it is: a kind, or someone else's place."""
+        seen = {id_}
+        cur = by_id[id_].get("in")
+        while known(cur) and cur not in seen:
+            seen.add(cur)
+            box = by_id[cur]
+            if kind(cur) == "environment" and ("env" in box or box.get("trust", "internal") != "internal"):
+                return True
+            cur = box.get("in")
+        return False
+
     for id_ in ids:
         el = by_id[id_]
         at = index_of[id_]
@@ -533,6 +545,10 @@ def lint(model: Any) -> List[Finding]:
         if needs_model and not det and not cat.models_of(el) and "badge" not in el:
             report("model-stated", f"{label(id_)} uses a model but does not say which one (write: on <model>)",
                    element=at)
+        if kind(id_) == "agent" and not placed(id_):
+            report("environment-stated",
+                   f"{label(id_)} does not say where it runs: put it in a box that does (env sandbox, "
+                   f"developer-machine, vendor-hosted, self-hosted, client-device or third-party)", element=at)
         if det and cat.models_of(el):
             report("deterministic-no-model",
                    f"{label(id_)} is plain code (a hook, a code gate or deterministic=true) but names a model",

@@ -8,7 +8,7 @@ export function pages(ctx) {
 <section class="hero wrap">
   <span class="eyebrow">Open standard · v${esc(catalogue.AMN_VERSION)} draft</span>
   <h1>Draw agent systems <em>everyone can read</em>.</h1>
-  <p class="lead">AMN (Agent Modelling Notation) is an open visual language for agentic AI: boxes and arrows, plus six facts you must state: how a run starts, how it ends, which model each step uses, where it runs, what each tool does and who provides it, and where something must say yes.</p>
+  <p class="lead">AMN (Agent Modelling Notation) is an open visual language for agentic AI: boxes and arrows, plus six facts you must state: how a run starts, how it ends, which model each step uses, where each agent runs, what each tool does and who provides it, and where something must say yes.</p>
   <div class="btn-row">
     <a class="btn primary" href="/learn">Learn AMN</a>
     <a class="btn" href="/play">Open the playground</a>

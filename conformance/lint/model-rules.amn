@@ -1,7 +1,9 @@
 amn "Model and loop warnings"
   models { model m "Model" }
   start human "Ask" via chat
-  agent a "Agent" loop
+  env sandbox box "Sandbox" {
+    agent a "Agent" loop
+  }
   hook h "Audit log" at a event=post-tool effect=log
   gate g "Regex filter" by=code on m
   gate j "Judge" by=model

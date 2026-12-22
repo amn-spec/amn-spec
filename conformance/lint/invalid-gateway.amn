@@ -6,7 +6,9 @@ amn "Gateway used wrongly"
   }
   gateway proxy "LLM proxy"
   start human "Ask" via chat
-  agent helper "Helper" on a gateway=proxy
+  env sandbox box "Sandbox" {
+    agent helper "Helper" on a gateway=proxy
+  }
   start -> helper
   helper ~> proxy
   helper -> end returned
