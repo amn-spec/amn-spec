@@ -19,7 +19,7 @@ const AMN_VERSION = '0.2';
 const AMN_NAME = 'AMN (Agent Modelling Notation)';
 
 /** Public home of the notation. Every exported diagram links here. */
-const SITE_URL = 'https://amn-three.vercel.app';
+const SITE_URL = 'https://amn-spec.org';
 
 /**
  * Every core element kind with its family, text keyword, and whether it is a
