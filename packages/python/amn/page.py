@@ -46,6 +46,10 @@ SECRET_PATTERNS: List[Tuple[str, Pattern[str]]] = [
     ("anthropic-key", re.compile(r"\bsk-ant-(?=[A-Za-z_-]*\d)[A-Za-z0-9_-]{20,}")),
     ("openai-key", re.compile(r"\bsk-(?!ant-)(?:proj-|live-|test-)?(?=[A-Za-z_-]*\d)[A-Za-z0-9_-]{20,}")),
     ("private-key", re.compile(r"-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY-----")),
+    ("google-api-key", re.compile(r"\bAIza[0-9A-Za-z_-]{35}")),
+    ("stripe-key", re.compile(r"\b[sr]k_(?:live|test)_[A-Za-z0-9]{16,}")),
+    ("gitlab-token", re.compile(r"\bglpat-[A-Za-z0-9_-]{20,}")),
+    ("npm-token", re.compile(r"\bnpm_[A-Za-z0-9]{36}\b")),
     ("jwt", re.compile(r"\beyJ[A-Za-z0-9_-]{5,}\.eyJ[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]*")),
     ("bearer-token", re.compile(r"\b[Bb]earer\s+[A-Za-z0-9\-._~+/]{20,}=*")),
     ("password-assignment", re.compile(
@@ -111,7 +115,11 @@ def find_secrets(model: Any) -> List[Tuple[str, str]]:
 # ----------------------------------------------------------------------
 
 def find_viewer_bundle(start: Optional[Union[str, Path]] = None) -> Optional[Path]:
-    """Look for ``packages/js/dist/amn.js`` next to this package or above ``start``."""
+    """Look for ``packages/js/dist/amn.js`` next to this package, or above ``start`` when given.
+
+    The current directory is not searched: the page runs this file, so it must
+    not come from whatever folder the command happens to run in.
+    """
     candidates: List[Path] = []
     env = os.environ.get("AMN_VIEWER_JS")
     if env:
@@ -119,9 +127,10 @@ def find_viewer_bundle(start: Optional[Union[str, Path]] = None) -> Optional[Pat
     here = Path(__file__).resolve()
     # packages/python/amn/page.py -> packages/js/dist/amn.js
     candidates.append(here.parent.parent.parent / "js" / "dist" / "amn.js")
-    base = Path(start).resolve() if start is not None else Path.cwd()
-    for d in [base, *base.parents]:
-        candidates.append(d / "packages" / "js" / "dist" / "amn.js")
+    if start is not None:
+        base = Path(start).resolve()
+        for d in [base, *base.parents]:
+            candidates.append(d / "packages" / "js" / "dist" / "amn.js")
     for c in candidates:
         if c.is_file():
             return c
