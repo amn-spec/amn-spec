@@ -29,4 +29,4 @@ export function load(textOrJson) {
   if (typeof textOrJson !== 'string') throw new TypeError('load() expects AMN text, a JSON string or an object');
   return textOrJson.trimStart().startsWith('{') ? JSON.parse(textOrJson) : parse(textOrJson);
 }
-export { render, layout, viewFilter } from './render/index.js';
+export { render, layout, viewFilter, bigReason } from './render/index.js';

@@ -115,6 +115,24 @@ test('the element renders the model, details, and the run panel', () => {
   assert.equal(el._visibleSteps().length, 4);
 });
 
+test('the viewer opens in the view it is told to, and a button switches', () => {
+  const el = new viewer.AmnViewer();
+  el.connectedCallback();
+  el.model = fixture('15');
+  const canvas = el.shadowRoot.querySelector('.canvas'), shut = () => canvas.innerHTML.includes('data-collapsed="true"');
+  assert.equal(shut(), false);
+  el.setAttribute('collapsed', '');
+  el.attributeChangedCallback('collapsed', null, '');
+  assert.equal(shut(), true);
+  assert.equal(el.collapsed, true);
+  const button = el.shadowRoot.querySelector('[data-act=collapse]');
+  assert.equal(button.textContent, 'Explode');
+  el._collapsed = false;
+  el._update(true);
+  assert.equal(shut(), false);
+  assert.equal(button.textContent, 'Collapse');
+});
+
 test('a broken model shows an error instead of throwing', () => {
   const el = new viewer.AmnViewer();
   el.connectedCallback();

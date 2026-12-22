@@ -73,14 +73,20 @@ function hidden(L) {
   }).map(name);
 }
 
-for (const f of FILES) {
-  test(`${f}: lines keep apart and labels stay clear`, () => {
-    const L = layout(parse(fs.readFileSync(path.join(root, f), 'utf8')));
+const BIG = 'packages/js/test/data/product-launch.amn';
+for (const [collapsed, files] of [[false, FILES], [true, [...FILES, BIG]]]) for (const f of files) {
+  test(`${f}${collapsed ? ' collapsed' : ''}: lines keep apart and labels stay clear`, () => {
+    const L = layout(parse(fs.readFileSync(path.join(root, f), 'utf8')), { collapsed });
     assert.deepEqual(crowded(L), []);
     assert.deepEqual(struck(L), []);
     assert.deepEqual(hidden(L), []);
   });
 }
+
+test('the collapsed view untangles a big diagram', () => {
+  const L = layout(parse(fs.readFileSync(path.join(root, BIG), 'utf8')), { collapsed: true });
+  assert.ok(crossings(L) <= 2, `${crossings(L)} crossings`);
+});
 
 test('the busiest example stays readable', () => {
   const L = layout(parse(fs.readFileSync(path.join(root, 'conformance/valid/15-claude-code.amn'), 'utf8')));

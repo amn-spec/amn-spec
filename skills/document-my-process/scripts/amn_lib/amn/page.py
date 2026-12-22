@@ -187,14 +187,34 @@ def _js_script_safe(code: str) -> str:
     return re.sub(r"</(script)", r"<\\/\1", code, flags=re.I)
 
 
+# Past any of these the collapsed view is usually easier to read (BIG in packages/js/src/render/collapse.js).
+_BIG = {"elements": 30, "skills": 4, "subagents": 4}
+
+
+def big_reason(model: Dict[str, Any]) -> str:
+    """Why a model counts as big, in words, or '' when it does not."""
+    els = [e for e in model.get("elements") or [] if isinstance(e, dict)]
+    agents = {e.get("id") for e in els if e.get("kind") == "agent"}
+    counts = {
+        "elements": len(els),
+        "skills": sum(e.get("kind") == "skill" for e in els),
+        "subagents": len({c.get("to") for c in model.get("connectors") or []
+                          if isinstance(c, dict) and c.get("kind") == "delegate"} & agents),
+    }
+    return next((f"{n} {what}" for what, n in counts.items() if n > _BIG[what]), "")
+
+
 def build_page(model: Dict[str, Any], *, viewer_js: Optional[str] = None,
                title: Optional[str] = None, summary: Optional[str] = None,
-               date: Optional[str] = None) -> str:
+               date: Optional[str] = None, collapsed: bool = False) -> str:
     """Return one self-contained HTML document showing ``model``.
 
     ``viewer_js`` is the source of the viewer bundle that defines
     ``<amn-viewer>``. When it is ``None`` or empty the page uses a built-in
     fallback (text form plus a JSON download link).
+
+    ``collapsed`` opens the page in the collapsed view, where each agent lists
+    its tools, skills and own stores inside its box. A button switches views.
 
     Raises :class:`SecretFoundError` if any string in the model (or the title
     and summary) looks like a secret.
@@ -241,7 +261,7 @@ def build_page(model: Dict[str, Any], *, viewer_js: Optional[str] = None,
     ]
     if viewer_js:
         parts += [
-            '<amn-viewer src="#amn-model"></amn-viewer>',
+            f'<amn-viewer src="#amn-model"{" collapsed" if collapsed else ""}></amn-viewer>',
             f"<script>\n{_js_script_safe(viewer_js)}\n</script>",
             "<script>\n(function () {\n"
             "  var el = document.querySelector('amn-viewer');\n"

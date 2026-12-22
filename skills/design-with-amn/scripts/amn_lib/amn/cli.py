@@ -10,7 +10,7 @@ from typing import Any, Dict, List, Optional
 
 from .lexer import AmnSyntaxError
 from .lint import has_errors, lint
-from .page import SecretFoundError, build_page, find_secrets, load_viewer
+from .page import SecretFoundError, big_reason, build_page, find_secrets, load_viewer
 from .parser import parse
 from .printer import print_text
 
@@ -101,6 +101,21 @@ def cmd_lint(args: argparse.Namespace) -> int:
     return 1 if has_errors(findings) else 0
 
 
+def add_view_option(parser: argparse.ArgumentParser) -> None:
+    parser.add_argument("--view", choices=["exploded", "collapsed"],
+                        help="exploded (default) draws every tool, skill and store as its own shape; "
+                             "collapsed lists them inside each agent")
+
+
+def is_collapsed(args: argparse.Namespace, model: Dict[str, Any]) -> bool:
+    """Read ``--view``; when nobody chose and the diagram is big, say that the collapsed view exists."""
+    big = big_reason(model) if args.view is None else ""
+    if big:
+        print(f"note: drew the exploded view. With {big}, --view collapsed may be easier to read "
+              "(--view exploded hides this note)", file=sys.stderr)
+    return args.view == "collapsed"
+
+
 def cmd_page(args: argparse.Namespace) -> int:
     model = load_model(args.file)
     secrets = find_secrets(model)
@@ -114,7 +129,8 @@ def cmd_page(args: argparse.Namespace) -> int:
         print("amn: viewer bundle (packages/js/dist/amn.js) not found, pass it with --viewer; using the built-in text view",
               file=sys.stderr)
     try:
-        page = build_page(model, viewer_js=viewer, title=args.title, summary=args.summary)
+        page = build_page(model, viewer_js=viewer, title=args.title, summary=args.summary,
+                          collapsed=is_collapsed(args, model))
     except SecretFoundError as e:
         raise _CliError(str(e)) from e
     _write(args.output, page)
@@ -163,6 +179,7 @@ def build_arg_parser() -> argparse.ArgumentParser:
     sp.add_argument("file", help="AMN text or JSON file ('-' for stdin)")
     sp.add_argument("-o", "--output", default="report.html", help="output HTML file (default report.html, '-' for stdout)")
     sp.add_argument("--viewer", help="path to the viewer bundle (default packages/js/dist/amn.js)")
+    add_view_option(sp)
     sp.add_argument("--title", help="page title (default meta.title)")
     sp.add_argument("--summary", help="one-paragraph summary shown under the title")
     sp.set_defaults(func=cmd_page)

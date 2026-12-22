@@ -7,6 +7,7 @@ import { AMN_NAME, SITE_URL } from './catalogue.js';
 import { parse } from './parse.js';
 import { toDrawio } from './drawio.js';
 import { render } from './render/index.js';
+import { bigReason } from './render/collapse.js';
 
 class UsageError extends Error {}
 
@@ -108,7 +109,7 @@ async function viewerScript() {
 }
 
 /** Build a self-contained HTML page that shows the model in <amn-viewer>. */
-export function pageHtml(model, script, { title, summary } = {}) {
+export function pageHtml(model, script, { title, summary, collapsed } = {}) {
   const meta = (model && model.meta) || {};
   const t = title || meta.title || 'AMN diagram';
   const sum = summary != null ? summary : meta.description || '';
@@ -139,7 +140,7 @@ footer a{color:inherit}
 <body>
 <main>
 <h1>${esc(t)}</h1>
-${sum ? `<p class="summary">${esc(sum)}</p>\n` : ''}${line ? `<p class="meta">${esc(line)}</p>\n` : ''}<amn-viewer src="#amn-model"></amn-viewer>
+${sum ? `<p class="summary">${esc(sum)}</p>\n` : ''}${line ? `<p class="meta">${esc(line)}</p>\n` : ''}<amn-viewer src="#amn-model"${collapsed ? ' collapsed' : ''}></amn-viewer>
 <footer>Made with <a href="${SITE_URL}">${AMN_NAME}</a>. Click an element or connector for details; use the buttons to download the model or the diagram.</footer>
 </main>
 <script type="application/json" id="amn-model">${json}</script>
@@ -162,35 +163,45 @@ function guarded(name, usage, fn) {
   };
 }
 
+/** Read `--view exploded|collapsed`; suggest the collapsed view when nobody chose and the diagram is big. */
+function isCollapsed(opts, model, name, io) {
+  if (opts.view != null && opts.view !== 'exploded' && opts.view !== 'collapsed') {
+    throw new UsageError(`unknown view '${opts.view}' (use exploded or collapsed; --run draws the run)`);
+  }
+  const big = opts.view == null ? bigReason(model) : '';
+  if (big) io.err(`amn ${name}: drew the exploded view. With ${big}, --view collapsed may be easier to read (--view exploded hides this note).\n`);
+  return opts.view === 'collapsed';
+}
+
 export const commands = {
   drawio: {
-    usage: 'amn drawio <file> [-o out.drawio] [--run] [--icons image] [--no-tint] [--no-credit]',
+    usage: 'amn drawio <file> [-o out.drawio] [--view exploded|collapsed] [--run] [--icons image] [--no-tint] [--no-credit]',
     summary: 'Export an editable diagram for draw.io (Lucid can import it)',
-    run: guarded('drawio', 'amn drawio <file> [-o out.drawio] [--run] [--icons image] [--no-tint] [--no-credit]', async (args, io) => {
-      const { positional, opts } = parseArgs(args, ['icons']);
+    run: guarded('drawio', 'amn drawio <file> [-o out.drawio] [--view exploded|collapsed] [--run] [--icons image] [--no-tint] [--no-credit]', async (args, io) => {
+      const { positional, opts } = parseArgs(args, ['icons', 'view']);
       if (opts.icons != null && opts.icons !== 'shape' && opts.icons !== 'image') throw new UsageError(`unknown icons '${opts.icons}' (use shape or image)`);
-      write(toDrawio(readModel(positional[0]), { view: opts.run ? 'run' : undefined, icons: opts.icons, tint: opts.tint !== false, credit: opts.credit !== false }), opts, io);
+      const model = readModel(positional[0]);
+      write(toDrawio(model, { view: opts.run ? 'run' : undefined, collapsed: isCollapsed(opts, model, 'drawio', io), icons: opts.icons, tint: opts.tint !== false, credit: opts.credit !== false }), opts, io);
       return 0;
     }),
   },
   render: {
-    usage: 'amn render <file> [-o out.svg] [--run] [--theme dark] [--no-tint] [--no-credit]',
+    usage: 'amn render <file> [-o out.svg] [--view exploded|collapsed] [--run] [--theme dark] [--no-tint] [--no-credit]',
     summary: 'Draw a model as an SVG diagram (auto layout)',
-    run: guarded('render', 'amn render <file> [-o out.svg] [--run] [--theme dark] [--no-tint] [--no-credit]', async (args, io) => {
-      const { positional, opts } = parseArgs(args, ['theme', 'id-prefix']);
-      if (opts.view != null) throw new UsageError('--view was removed in AMN 0.2: there is one diagram (use --run for run mode)');
+    run: guarded('render', 'amn render <file> [-o out.svg] [--view exploded|collapsed] [--run] [--theme dark] [--no-tint] [--no-credit]', async (args, io) => {
+      const { positional, opts } = parseArgs(args, ['theme', 'id-prefix', 'view']);
       if (opts.theme != null && opts.theme !== 'light' && opts.theme !== 'dark') throw new UsageError(`unknown theme '${opts.theme}'`);
       const model = readModel(positional[0]);
-      const svg = render(model, { view: opts.run ? 'run' : undefined, theme: opts.theme || 'light', tint: opts.tint !== false, credit: opts.credit !== false, idPrefix: opts['id-prefix'] });
+      const svg = render(model, { view: opts.run ? 'run' : undefined, collapsed: isCollapsed(opts, model, 'render', io), theme: opts.theme || 'light', tint: opts.tint !== false, credit: opts.credit !== false, idPrefix: opts['id-prefix'] });
       write(svg + '\n', opts, io);
       return 0;
     }),
   },
   page: {
-    usage: 'amn page <file> [-o out.html] [--title T] [--summary S]',
+    usage: 'amn page <file> [-o out.html] [--view exploded|collapsed] [--title T] [--summary S]',
     summary: 'Build a self-contained interactive HTML page for a model',
-    run: guarded('page', 'amn page <file> [-o out.html] [--title T] [--summary S]', async (args, io) => {
-      const { positional, opts } = parseArgs(args, ['title', 'summary']);
+    run: guarded('page', 'amn page <file> [-o out.html] [--view exploded|collapsed] [--title T] [--summary S]', async (args, io) => {
+      const { positional, opts } = parseArgs(args, ['title', 'summary', 'view']);
       const model = readModel(positional[0]);
       const secrets = [...findSecrets(model), ...findSecrets({ '--title': opts.title, '--summary': opts.summary })];
       if (secrets.length) {
@@ -198,7 +209,7 @@ export const commands = {
           secrets.map((s) => `  ${s.path}: ${s.type}\n`).join('') + 'Remove or redact them and try again.\n');
         return 1;
       }
-      const html = pageHtml(model, await viewerScript(), { title: opts.title, summary: opts.summary });
+      const html = pageHtml(model, await viewerScript(), { title: opts.title, summary: opts.summary, collapsed: isCollapsed(opts, model, 'page', io) });
       write(html, opts, io);
       return 0;
     }),

@@ -41,14 +41,24 @@ const CONNECTOR_NAME = {
 const CONNECTOR_ORDER = ['sequence', 'delegate', 'handoff', 'invoke', 'read', 'write', 'read-write', 'attach'];
 const FAMILY_ORDER = ['event', 'actor', 'capability', 'context', 'control', 'model'];
 
-export const SAMPLE_W = 50, SAMPLE_H = 26, ITEM_H = 36, COL_GAP = 18, PAD = 16, TITLE_H = 30;
+export const SAMPLE_W = 50;
+export const SAMPLE_H = 26;
+export const ITEM_H = 36;
+export const COL_GAP = 18;
+export const PAD = 16;
+export const TITLE_H = 30;
 
 /** The distinct legend items a laid-out diagram needs, in a stable order. */
 export function legendItems(L) {
   const items = new Map();
   const add = (key, item) => { if (!items.has(key)) items.set(key, item); };
   let hasDet = false, hasUntrusted = false, hasLimits = false, hasContext = false;
-  let hasBadge = false, hasLoop = false, hasLock = false, hasInferred = false, hasGates = false, hasCard = false, hasOrder = false;
+  let hasBadge = false, hasLoop = false, hasLock = false, hasInferred = false, hasGates = false, hasCard = false, hasOrder = false, hasStoreRow = false;
+  const addShape = (kind, fam, el) => {
+    const group = 1 + Math.max(FAMILY_ORDER.indexOf(fam), 0);
+    if ((kind === 'store' || kind === 'tool') && TYPE_GLYPHS[kind][el.type]) add(`${kind}:${el.type}`, { group, rank: 1, kind, el: { type: el.type }, family: fam, label: TYPE_NAME[kind][el.type] });
+    else add(kind, { group, rank: 0, kind, el: {}, family: fam, label: KIND_NAME[kind] || kind });
+  };
   for (const n of Object.values(L.nodes)) {
     const el = n.el;
     const kind = effectiveKind(el);
@@ -60,6 +70,15 @@ export function legendItems(L) {
     if (n.m && n.m.untrusted) hasUntrusted = true;
     if (n.m && n.m.lock) hasLock = true;
     if (n.m && n.m.det) hasDet = true;
+    for (const r of (n.m && n.m.rows) || []) {
+      if (r.det) hasDet = true;
+      if (r.targets.length) hasStoreRow = true;
+      if (r.untrusted) hasUntrusted = true;
+      if (r.lock) hasLock = true;
+      if (r.inferred) hasInferred = true;
+      if (r.order.length) hasOrder = true;
+      addShape(r.kind, familyOf(r.el), r.el);
+    }
     if (kind === 'start') {
       const t = el.trigger || '';
       add(`start:${t}`, { group: 0, rank: 0, kind, el: { trigger: t }, label: t ? `Start: by ${TRIGGER_NAME[t] || t}` : 'Start' });
@@ -71,13 +90,7 @@ export function legendItems(L) {
       add(`gate:${by}`, { group: 1 + FAMILY_ORDER.indexOf('control'), rank: 1, kind, el: { by }, family: fam, label: GATE_NAME[by] });
     } else if (kind === 'agent' && n.delegated) {
       add('agent:delegated', { group: 1 + FAMILY_ORDER.indexOf('actor'), rank: 1, kind, el: {}, delegated: true, family: fam, label: 'Agent run by a delegate' });
-    } else if ((kind === 'store' || kind === 'tool') && TYPE_GLYPHS[kind][el.type]) {
-      const rank = FAMILY_ORDER.indexOf(fam);
-      add(`${kind}:${el.type}`, { group: 1 + Math.max(rank, 0), rank: 1, kind, el: { type: el.type }, family: fam, label: TYPE_NAME[kind][el.type] });
-    } else {
-      const rank = FAMILY_ORDER.indexOf(fam);
-      add(kind, { group: 1 + Math.max(rank, 0), rank: 0, kind, el: {}, family: fam, label: KIND_NAME[kind] || kind });
-    }
+    } else addShape(kind, fam, el);
   }
   for (const c of Object.values(L.containers)) {
     if (c.virtual || c.kind !== 'environment') continue;
@@ -99,6 +112,7 @@ export function legendItems(L) {
   for (const k of CONNECTOR_ORDER) if (used.has(k)) add(`conn:${k}`, { group: 9, rank: CONNECTOR_ORDER.indexOf(k), conn: k, label: CONNECTOR_NAME[k] });
   if (hasGates) add('mark:gate', { group: 10, rank: 0, mark: 'gate', label: 'Risky call with no gate' });
   if (hasOrder) add('mark:order', { group: 10, rank: -1, mark: 'order', label: 'Intended order; same number, same time' });
+  if (hasStoreRow) add('mark:row-store', { group: 10, rank: 0.7, mark: 'row-store', label: 'In a list: reads from, writes to' });
   if (hasCard) add('mark:card', { group: 10, rank: 1, mark: 'card', label: 'How many run' });
   if (hasContext) add('mark:context', { group: 10, rank: 1.5, mark: 'context', label: 'Context the caller passes on' });
   if (hasUntrusted) add('mark:untrusted', { group: 10, rank: 0.5, mark: 'untrusted', label: 'Untrusted text gets in here' });
@@ -182,6 +196,8 @@ function sampleMark(mark, x, y) {
         `<path d="M${f(cx)} ${f(y + 2)}V${f(y + SAMPLE_H - 2)}" stroke="currentColor" stroke-width="1.4" stroke-dasharray="4 2"/>` +
         `<rect x="${f(cx - 4)}" y="${f(cy - 7)}" width="8" height="14" rx="1.5" class="paper" stroke="currentColor" stroke-width="1.5"/>` +
         `<path d="M${f(cx)} ${f(cy - 7)}V${f(cy + 7)}" stroke="currentColor" stroke-width="1.5"/>`;
+    case 'row-store':
+      return `<text x="${f(cx)}" y="${f(cy + 5)}" text-anchor="middle" class="el">← →</text>`;
     case 'card':
       return `<text x="${f(cx)}" y="${f(cy + 4)}" text-anchor="middle" class="card">×n</text>`;
     case 'badge':

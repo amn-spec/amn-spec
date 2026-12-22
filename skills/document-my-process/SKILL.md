@@ -22,7 +22,7 @@ Everything you need is in this folder. It needs Python 3.9+ and nothing else, ex
 3. **Model.** Write an AMN JSON model with no coordinates. Start from a skeleton:
    `python3 scripts/amn.py skeleton setup -o model.json` (your setup) or `python3 scripts/amn.py skeleton run -o model.json` (a run report), then rename, delete and add elements to match what you observed. See `references/cheatsheet.md` for every kind and field, `references/modelling-guide.md` for how to map an agent onto AMN, and `references/examples/` for worked models.
 4. **Validate.** `python3 scripts/amn.py validate model.json`. Fix every error (`invalid`, `secret`). Warnings are advice; fix them when you can.
-5. **Build the page.** `python3 scripts/amn.py page model.json -o report.html --summary "One paragraph on what this shows"`. The builder refuses models that contain anything shaped like a secret.
+5. **Build the page.** `python3 scripts/amn.py page model.json -o report.html --view exploded --summary "One paragraph on what this shows"`, or `--view collapsed` for a big diagram (see [Choosing a view](#choosing-a-view)). The builder refuses models that contain anything shaped like a secret.
 6. **Deliver.** Save or attach `report.html` where the user asked, and give a two-line summary of what the page shows.
 
 ## Rules
@@ -34,15 +34,24 @@ Everything you need is in this folder. It needs Python 3.9+ and nothing else, ex
 - **Untrusted input.** Set `untrusted: true` on each start, tool, MCP server, store or external system where text written by outsiders reached you, such as web pages, inbound email or public issues.
 - **Hooks.** Draw each hook your harness runs (settings hooks, pre-commit checks, policy scripts) as a `hook` with `attachedTo` your agent, its `event`, `matcher` and `effect`. Mark other pure-code checks `deterministic: true`. Only draw hooks you can see in your configuration; mark guesses `inferred`.
 - **Models.** Give every agent and model call a `model`. Mark plain-code checks as gates with `by: code`.
-- **Bounded size.** Keep diagrams to about 30 elements. Runs over about 200 steps: give each step a `phase` and collapse to one step per phase.
+- **Bounded size.** Above about 30 elements, use the [collapsed view](#choosing-a-view) instead of leaving things out. Runs over about 200 steps: give each step a `phase` and collapse to one step per phase.
 - **Where it runs.** Always draw at least the outermost environment (`developer-machine`, `sandbox`, `vendor-hosted`, `self-hosted` or `client-device`). On a sandbox, state its internet access when you know it: `egress` is `none`, `allowlist` (with `sites` naming the approved ones) or `open`. Leave it out if you would be guessing.
+
+## Choosing a view
+
+Choose the view on purpose for each diagram, and pass it to `page` and `drawio`:
+
+- **`--view exploded`** draws every tool, skill, store and hook as its own shape. Use it for small diagrams, and when the point is to show how the parts connect.
+- **`--view collapsed`** lists them inside each agent's box. Use it above about 30 elements, 4 skills or 4 subagents, or when lines cross so much that the flow is hard to follow. Nothing is left out: shared stores, outside systems and the flow keep their shapes and lines.
+
+Both draw the same model, so never drop elements to make a diagram fit. The page has a button to switch views, but exported pictures and `.drawio` files do not, so pick the one that reads best as a still picture. Say which view you used and that the other is available.
 
 ## Exporting to draw.io or Lucid
 
 When someone wants to edit the diagram in draw.io (diagrams.net) or Lucid, give them a `.drawio` file. One file serves both:
 
 ```sh
-python3 scripts/amn.py drawio model.json -o report.drawio
+python3 scripts/amn.py drawio model.json --view exploded -o report.drawio
 ```
 
 - **draw.io:** File > Open, or drag the file onto the canvas.

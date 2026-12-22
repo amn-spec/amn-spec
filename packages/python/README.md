@@ -23,7 +23,7 @@ amn parse model.amn [-o model.json]     # text -> JSON
 amn print model.json [-o model.amn]     # JSON -> canonical text
 amn fmt model.amn [-w]                  # reformat text (-w rewrites the file)
 amn lint model.amn [--json]             # exit 1 when there are errors (rule invalid)
-amn page model.amn [-o report.html] [--viewer PATH] [--title T] [--summary S]
+amn page model.amn [-o report.html] [--view exploded|collapsed] [--viewer PATH] [--title T] [--summary S]
 ```
 
 Every command that reads a model accepts text or JSON (JSON when the content starts with `{`)

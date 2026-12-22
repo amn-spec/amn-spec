@@ -138,6 +138,8 @@ Three hooks protect `.env` files, format edits and stop it finishing while tests
   <img alt="Claude Code on a developer laptop, drawn in AMN: a slash command starts it, it reads CLAUDE.md, a skill and its memory, delegates to an Explore subagent and a code reviewer subagent, has three hooks, and needs the developer's approval for its plan and for opening a pull request through the GitHub MCP server" src="examples/rendered/15-claude-code.svg" width="100%">
 </p>
 
+**Big diagrams:** the [collapsed view](examples/rendered/15-claude-code-collapsed.svg) lists each agent's skills, tools, stores and hooks inside its box, with nothing left out. Choose it with `--view collapsed`; the default is the exploded view above.
+
 More full-size systems: [six Claude SDK agents run in order by a Python script](examples/rendered/16-sdk-pipeline.svg), [code review agent](examples/rendered/08-code-review.svg), [insurance claims agent](examples/rendered/09-insurance-claims.svg), [Agentforce missing-order agent](examples/rendered/17-agentforce-support.svg), and the [full gallery](https://amn-spec.org/examples/).
 
 ## The symbols
@@ -230,6 +232,7 @@ cd amn-spec
 # JavaScript (Node 18+)
 node packages/js/src/cli.js lint conformance/valid/08-code-review.amn
 node packages/js/src/cli.js render conformance/valid/08-code-review.amn -o review.svg
+node packages/js/src/cli.js render conformance/valid/15-claude-code.amn --view collapsed -o claude-code.svg   # lists inside agents
 node packages/js/src/cli.js page conformance/valid/08-code-review.amn -o review.html   # interactive, offline
 node packages/js/src/cli.js mermaid conformance/valid/08-code-review.amn               # renders on GitHub
 node packages/js/src/cli.js drawio conformance/valid/08-code-review.amn -o review.drawio  # edit in draw.io or Lucid

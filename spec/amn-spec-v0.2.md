@@ -260,6 +260,15 @@ One error and eleven warnings, each with a name you can search for. The exact ch
 
 There is one diagram. It shows the flow from the start events to the end events, the capabilities and context each actor uses, the environments around them, and a badge naming each element's model. A gate mark appears only on calls that the `unguarded-write` rule would flag.
 
+**Two views.** The same model can be drawn in either of two views. Whoever makes the diagram chooses; the text does not change.
+
+- **Exploded** (the default) draws every element as its own shape, with a line to each.
+- **Collapsed** lists an agent's prompts, skills, stores, tools and hooks as rows inside its box. It suits large diagrams: more than about 30 elements, 4 skills or 4 subagents.
+
+A renderer that offers the collapsed view must not lose anything the exploded view states. An element keeps its own shape and lines when it is in another environment than the agent, when the flow passes through it, or when it is a store that more than one agent uses. External systems, MCP servers and artifacts always keep theirs. A tool's row names the store only that agent uses (`→` writes, `←` reads, `↔` both). An element several agents share is listed under each, marked "used by" and the number. Lines to a drawn element start at the tool's row, and the key covers the symbols on rows.
+
+![The Claude Code example in the collapsed view](../examples/rendered/15-claude-code-collapsed.svg)
+
 **Run mode.** Write `amn run` instead of `amn`, and add `step` lines, to describe one execution. Viewers then open on the numbered steps:
 
 ```amn
