@@ -22,7 +22,7 @@ import { markdown, parseBlocks, renderBlocks, inline, escapeHtml as esc, slugify
 const here = path.dirname(fileURLToPath(import.meta.url));
 export const ROOT = path.resolve(here, '..');
 const SRC = path.join(here, 'src');
-const REPO_URL = 'https://github.com/joebaldwin95/AMN';
+const REPO_URL = 'https://github.com/amn-spec/amn-spec';
 const BRANCH = 'main';
 
 const read = (p) => fs.readFileSync(path.join(ROOT, p), 'utf8');

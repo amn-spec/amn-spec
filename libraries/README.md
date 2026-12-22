@@ -14,12 +14,12 @@ Both hold the full set from the [specification](../spec/amn-spec-v0.2.md#symbols
 **Import from a URL** (gets updates when you reopen it):
 
 1. Choose **File > Open Library from > URL...**
-2. Paste `https://raw.githubusercontent.com/joebaldwin95/AMN/main/libraries/drawio/amn.drawio.xml`
+2. Paste `https://raw.githubusercontent.com/amn-spec/amn-spec/main/libraries/drawio/amn.drawio.xml`
 
 **Import from a file:** download `amn.drawio.xml`, then choose **File > Open Library from > Device...** (in draw.io Desktop, **File > Open Library...**).
 
 You can also open the library straight away with
-`https://app.diagrams.net/?splash=0&clibs=Uhttps%3A%2F%2Fraw.githubusercontent.com%2Fjoebaldwin95%2FAMN%2Fmain%2Flibraries%2Fdrawio%2Famn.drawio.xml`.
+`https://app.diagrams.net/?splash=0&clibs=Uhttps%3A%2F%2Fraw.githubusercontent.com%2Famn-spec%2Famn-spec%2Fmain%2Flibraries%2Fdrawio%2Famn.drawio.xml`.
 
 The library shows up as a panel in the left sidebar. Click or drag a symbol onto the canvas.
 

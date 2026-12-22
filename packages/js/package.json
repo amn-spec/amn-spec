@@ -5,7 +5,7 @@
   "type": "module",
   "license": "MIT",
   "private": true,
-  "repository": { "type": "git", "url": "https://github.com/joebaldwin95/AMN.git", "directory": "packages/js" },
+  "repository": { "type": "git", "url": "https://github.com/amn-spec/amn-spec.git", "directory": "packages/js" },
   "main": "src/index.js",
   "exports": { ".": "./src/index.js" },
   "bin": { "amn": "src/cli.js" },

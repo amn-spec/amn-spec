@@ -20,7 +20,7 @@ classifiers = [
 dependencies = []
 
 [project.urls]
-Homepage = "https://github.com/joebaldwin95/AMN"
+Homepage = "https://github.com/amn-spec/amn-spec"
 
 [project.scripts]
 amn = "amn.cli:main"

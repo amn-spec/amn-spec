@@ -1,5 +1,5 @@
 blank_issues_enabled: true
 contact_links:
   - name: Questions and ideas
-    url: https://github.com/joebaldwin95/AMN/discussions
+    url: https://github.com/amn-spec/amn-spec/discussions
     about: Ask questions and share diagrams in Discussions.

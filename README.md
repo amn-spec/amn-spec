@@ -220,8 +220,8 @@ It needs only Python 3. Copy the folder into your agent's skills folder, for exa
 **On the command line:** neither implementation has runtime dependencies.
 
 ```bash
-git clone https://github.com/joebaldwin95/AMN.git
-cd AMN
+git clone https://github.com/amn-spec/amn-spec.git
+cd amn-spec
 
 # JavaScript (Node 18+)
 node packages/js/src/cli.js lint conformance/valid/08-code-review.amn
