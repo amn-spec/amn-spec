@@ -17,7 +17,7 @@ The six facts are the things a reviewer needs and an ordinary flowchart leaves o
 
 ## Why AMN
 
-Agent systems are built faster than anyone can describe them, and every team draws them differently. BPMN describes processes and UML describes software structure; neither has a way to say "this agent runs on that model, inside this sandbox, and can issue refunds through a third-party MCP server without asking anyone". That is exactly what a design review or security review needs to see.
+Agent systems are built faster than anyone can describe them, and every team draws them differently. Process charts show steps and architecture diagrams show software structure; neither has a way to say "this agent runs on that model, inside this sandbox, and can issue refunds through a third-party MCP server without asking anyone". That is exactly what a design review or security review needs to see.
 
 AMN is deliberately small. If a diagram would read the same in plain boxes and arrows, AMN adds nothing; it earns its place only through the six facts, the key and the linter.
 
@@ -32,7 +32,7 @@ AMN is deliberately small. If a diagram would read the same in plain boxes and a
 1. **Shape says family, glyph says kind, colour says nothing required.** Every element is identifiable in greyscale.
 2. **Every diagram has a key.** Renderers add it automatically, listing only the symbols and lines that appear. The key is never more than four rows deep.
 3. **Text first.** Every diagram has a canonical text form that diffs cleanly in Git and that an LLM can write.
-4. **Borrow before inventing.** Events, decisions and gates come from BPMN; containers from deployment diagrams.
+4. **Familiar shapes first.** Circles start and end a flow, diamonds decide, and boxes hold what runs inside them. A new symbol is added only when no familiar one fits.
 5. **Agents are authors.** An agent can emit a valid diagram of its own run without a human cleaning it up.
 
 ## Symbols
@@ -488,9 +488,9 @@ The JSON Schema is [`spec/schema/amn-0.2.schema.json`](schema/amn-0.2.schema.jso
 
 The [`document-my-process`](../skills/document-my-process/) skill lets an agent turn what it just did, or how it is set up, into one self-contained HTML page drawn in AMN. It collects the agent's environment, models, tools, MCP servers, skills and stores from its own context; redacts secrets and summarises prompts; writes the model; validates it with the linter; and builds the page. Anything the agent guessed rather than saw is marked `inferred` and drawn faded.
 
-## Name and related work
+## Related work
 
-AMN, Agent Modelling Notation, avoids the older Agent UML (AUML) and UML, a trademark of the Object Management Group. Related work: HAWD (agent and human-checkpoint symbols), BPMN-for-agents papers (Ait and Cabot 2024, GAWD 2026), ACDL (context-window diagrams) and Oracle Open Agent Spec (JSON agent descriptions, which AMN can import).
+HAWD (agent and human-checkpoint symbols), ACDL (context-window diagrams) and Oracle Open Agent Spec (JSON agent descriptions, which AMN can import).
 
 ## Governance and versioning
 
