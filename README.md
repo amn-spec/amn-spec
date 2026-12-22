@@ -41,7 +41,7 @@ You can sketch AMN on a whiteboard, write it as text, or have an agent draw its 
 
 ## Why AMN?
 
-- **One shared vocabulary.** Every team draws agents its own way. AMN gives each shape and line a fixed meaning, and borrows from BPMN and UML where they already have one.
+- **One shared vocabulary.** Every team draws agents its own way. AMN gives each shape and line a fixed meaning.
 - **The parts other notations miss.** Models, MCP servers, skills, hooks, stores and runtime environments all have symbols.
 - **Visible risk.** Irreversible actions, untrusted input, third-party systems and approvals are on the diagram, and the linter flags an unguarded write into another environment.
 - **Diagrams that keep up.** The source is text or JSON, so diagrams can be diffed and generated.
@@ -258,16 +258,13 @@ amn page support.json -o support.html
 - [ ] **v0.5 community**: a Mermaid plugin so `amn` code blocks render natively, a gallery of real systems
 - [ ] **v1.0**: frozen core after feedback from at least three teams using AMN on real systems
 
-**Open questions:** Should any kind cut in v0.2 come back? How much of BPMN's event set (timers, signals, compensation) does v1 need? Should a model be a family or an exact version? Which A2A details belong in the core? [Join the discussion](../../discussions).
+**Open questions:** Should any kind cut in v0.2 come back? Does v1 need more events, such as timers, signals and compensation? Should a model be a family or an exact version? Which A2A details belong in the core? [Join the discussion](../../discussions).
 
 ## Related work
 
 | | What it covers | How AMN relates |
 | --- | --- | --- |
-| **BPMN** | Business process flow | AMN reuses its events, decisions and token semantics for the flow |
-| **UML** | Software structure and deployment | AMN reuses its deployment idea for environments |
 | **HAWD** | Agent and human-checkpoint symbols | AMN adds MCP servers, skills, stores, hooks, environments and models |
-| **BPMN-for-agents research** | Agent tasks inside BPMN processes | AMN adds where things run, which model, and who provides each tool |
 | **ACDL** | What sits in a context window | AMN does not draw context windows; ACDL covers them well |
 | **Open Agent Spec** | JSON description of agents, no visuals | A natural input: `amn import oas` turns it into AMN |
 
@@ -280,5 +277,3 @@ Draw an agent you've built and tell us where AMN fell short, [propose a change](
 ## License
 
 Spec, icons and example diagrams: [CC BY 4.0](LICENSE-CC-BY-4.0.md). Code: [MIT](LICENSE).
-
-<p align="center"><sub>AMN is an independent open project. BPMN and UML are standards of the Object Management Group; AMN is not affiliated with or endorsed by the OMG.</sub></p>

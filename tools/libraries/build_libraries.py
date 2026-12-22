@@ -69,7 +69,7 @@ def catalogue():
 
 # id, name, meaning, dash (draw.io), drawio style, excalidraw (strokeStyle, strokeWidth, start, end)
 CONNECTORS = [
-    ("sequence", "Sequence", "Then this happens (BPMN sequence flow)",
+    ("sequence", "Sequence", "Then this happens",
      "endArrow=block;endFill=1;strokeWidth=1.7;", ("solid", 2, None, "triangle")),
     ("delegate", "Delegate", "Hands a task down and waits for a result; caller keeps control",
      "endArrow=open;endFill=0;startArrow=oval;startFill=0;startSize=7;strokeWidth=1.7;", ("solid", 2, "circle_outline", "arrow")),

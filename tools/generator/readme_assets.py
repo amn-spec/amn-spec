@@ -83,7 +83,7 @@ def banner(theme):
     b.append(f'<text x="76" y="272" font-family="{FONT}" font-size="20" fill="{t["muted"]}">'
              f"An open visual language for agentic AI systems.</text>")
     b.append(f'<text x="76" y="300" font-family="{FONT}" font-size="20" fill="{t["muted"]}">'
-             f"BPMN and UML, rethought for agents.</text>")
+             f"See what runs where, on which model, and who approves.</text>")
     # mini diagram card
     cx, cy, cw, ch = 680, 52, 540, 300
     b.append(f'<rect x="{cx}" y="{cy}" width="{cw}" height="{ch}" rx="14" fill="{t["bg"]}" stroke="{t["line"]}" stroke-width="1.5"/>')
