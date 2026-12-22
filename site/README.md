@@ -52,3 +52,9 @@ The site is fully static, so it stays well within the Hobby plan's limits.
 | `src/assets/` | `site.css`, `site.js`, and `play.js` for the playground |
 | `serve.mjs` | Local preview server, reachable from this machine only |
 | `test/` | Build, link and example checks |
+
+## Being found
+
+`lib/discovery.mjs` writes `robots.txt`, `sitemap.xml` and `llms.txt` at build time, plus plain Markdown copies of the spec, model reference and cheatsheet (`/spec.md`, `/reference.md`, `/cheatsheet.md`). New pages join the sitemap by themselves; give a page `noindex: true` to keep it out. Every page's canonical link uses `ORIGIN` in `build.mjs`, which must match the address the site is really served from.
+
+The share image is `src/assets/og.png`, a 1200 x 630 screenshot of `og.html`.
