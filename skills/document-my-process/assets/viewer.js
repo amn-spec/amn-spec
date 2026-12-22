@@ -273,6 +273,31 @@ function modelsOf(element) {
 }
 
 /**
+ * Where each gateway is drawn: in the model layer, or, when every model behind
+ * it runs inside one environment, with those models in that environment.
+ * `home` is that environment's id (null: the model layer). `runsIn` is the
+ * environment the gateway is declared in, when it is drawn somewhere else.
+ * @param {any[]} elements
+ * @returns {Map<string, { home: string|null, runsIn: any }>}
+ */
+function gatewayPlaces(elements) {
+  const byId = new Map(elements.map((e) => [e.id, e]));
+  const envOf = (/** @type {any} */ e) => {
+    const p = e.in != null ? byId.get(e.in) : null;
+    return p && isContainerKind(effectiveKind(p)) ? p.id : null;
+  };
+  const out = new Map();
+  for (const g of elements) {
+    if (effectiveKind(g) !== 'gateway') continue;
+    const homes = new Set(elements.filter((m) => effectiveKind(m) === 'model' && m.gateway === g.id).map(envOf));
+    const home = homes.size === 1 ? [...homes][0] : null;
+    const env = envOf(g);
+    out.set(g.id, { home, runsIn: env != null && env !== home ? byId.get(env) : null });
+  }
+  return out;
+}
+
+/**
  * True for elements that are plain code, not a model: hooks, gates decided by
  * code, and anything marked `deterministic: true`.
  * @param {{ kind?: unknown, by?: unknown, deterministic?: unknown } | undefined | null} element
@@ -376,7 +401,7 @@ function glyphFor(element) {
   return glyph === undefined ? null : glyph;
 }
 
-return { AMN_VERSION: AMN_VERSION, AMN_NAME: AMN_NAME, SITE_URL: SITE_URL, ELEMENT_KINDS: ELEMENT_KINDS, CORE_KINDS: CORE_KINDS, KEYWORD_TO_KIND: KEYWORD_TO_KIND, KIND_TO_KEYWORD: KIND_TO_KEYWORD, SIMPLE_KEYWORDS: SIMPLE_KEYWORDS, ACTOR_KINDS: ACTOR_KINDS, REASONING_KINDS: REASONING_KINDS, CAPABILITY_KINDS: CAPABILITY_KINDS, CONTEXT_KINDS: CONTEXT_KINDS, CONTAINER_KINDS: CONTAINER_KINDS, CONTROL_KINDS: CONTROL_KINDS, EVENT_KINDS: EVENT_KINDS, MODEL_KINDS: MODEL_KINDS, FLOW_KINDS: FLOW_KINDS, CONNECTOR_KINDS: CONNECTOR_KINDS, FLOW_CONNECTORS: FLOW_CONNECTORS, ARROWS: ARROWS, KIND_TO_ARROW: KIND_TO_ARROW, REF_CLAUSES: REF_CLAUSES, CLAUSE_KEYWORDS: CLAUSE_KEYWORDS, START_TRIGGERS: START_TRIGGERS, TRIGGER_ALIASES: TRIGGER_ALIASES, END_OUTCOMES: END_OUTCOMES, OUTCOME_ALIASES: OUTCOME_ALIASES, ENV_KINDS: ENV_KINDS, ENV_ALIASES: ENV_ALIASES, TRUST_LEVELS: TRUST_LEVELS, SIDES: SIDES, TOOL_PROVIDERS: TOOL_PROVIDERS, GATE_BY: GATE_BY, HOOK_EVENTS: HOOK_EVENTS, HOOK_EFFECTS: HOOK_EFFECTS, SIDE_RANK: SIDE_RANK, EGRESS: EGRESS, internetText: internetText, STORE_SCOPES: STORE_SCOPES, STORE_TYPES: STORE_TYPES, TOOL_TYPES: TOOL_TYPES, TYPE_GLYPHS: TYPE_GLYPHS, UNTRUSTED_KINDS: UNTRUSTED_KINDS, CAP_KINDS: CAP_KINDS, capText: capText, CONTEXT_MODES: CONTEXT_MODES, ORDER_KINDS: ORDER_KINDS, MODEL_HOSTING: MODEL_HOSTING, STEP_STATUSES: STEP_STATUSES, RULES: RULES, coreKind: coreKind, effectiveKind: effectiveKind, familyOf: familyOf, isContainerKind: isContainerKind, modelsOf: modelsOf, isDeterministic: isDeterministic, gateBy: gateBy, GATE_GLYPHS: GATE_GLYPHS, TRIGGER_GLYPHS: TRIGGER_GLYPHS, OUTCOME_GLYPHS: OUTCOME_GLYPHS, ENV_GLYPHS: ENV_GLYPHS, glyphFor: glyphFor };
+return { AMN_VERSION: AMN_VERSION, AMN_NAME: AMN_NAME, SITE_URL: SITE_URL, ELEMENT_KINDS: ELEMENT_KINDS, CORE_KINDS: CORE_KINDS, KEYWORD_TO_KIND: KEYWORD_TO_KIND, KIND_TO_KEYWORD: KIND_TO_KEYWORD, SIMPLE_KEYWORDS: SIMPLE_KEYWORDS, ACTOR_KINDS: ACTOR_KINDS, REASONING_KINDS: REASONING_KINDS, CAPABILITY_KINDS: CAPABILITY_KINDS, CONTEXT_KINDS: CONTEXT_KINDS, CONTAINER_KINDS: CONTAINER_KINDS, CONTROL_KINDS: CONTROL_KINDS, EVENT_KINDS: EVENT_KINDS, MODEL_KINDS: MODEL_KINDS, FLOW_KINDS: FLOW_KINDS, CONNECTOR_KINDS: CONNECTOR_KINDS, FLOW_CONNECTORS: FLOW_CONNECTORS, ARROWS: ARROWS, KIND_TO_ARROW: KIND_TO_ARROW, REF_CLAUSES: REF_CLAUSES, CLAUSE_KEYWORDS: CLAUSE_KEYWORDS, START_TRIGGERS: START_TRIGGERS, TRIGGER_ALIASES: TRIGGER_ALIASES, END_OUTCOMES: END_OUTCOMES, OUTCOME_ALIASES: OUTCOME_ALIASES, ENV_KINDS: ENV_KINDS, ENV_ALIASES: ENV_ALIASES, TRUST_LEVELS: TRUST_LEVELS, SIDES: SIDES, TOOL_PROVIDERS: TOOL_PROVIDERS, GATE_BY: GATE_BY, HOOK_EVENTS: HOOK_EVENTS, HOOK_EFFECTS: HOOK_EFFECTS, SIDE_RANK: SIDE_RANK, EGRESS: EGRESS, internetText: internetText, STORE_SCOPES: STORE_SCOPES, STORE_TYPES: STORE_TYPES, TOOL_TYPES: TOOL_TYPES, TYPE_GLYPHS: TYPE_GLYPHS, UNTRUSTED_KINDS: UNTRUSTED_KINDS, CAP_KINDS: CAP_KINDS, capText: capText, CONTEXT_MODES: CONTEXT_MODES, ORDER_KINDS: ORDER_KINDS, MODEL_HOSTING: MODEL_HOSTING, STEP_STATUSES: STEP_STATUSES, RULES: RULES, coreKind: coreKind, effectiveKind: effectiveKind, familyOf: familyOf, isContainerKind: isContainerKind, modelsOf: modelsOf, gatewayPlaces: gatewayPlaces, isDeterministic: isDeterministic, gateBy: gateBy, GATE_GLYPHS: GATE_GLYPHS, TRIGGER_GLYPHS: TRIGGER_GLYPHS, OUTCOME_GLYPHS: OUTCOME_GLYPHS, ENV_GLYPHS: ENV_GLYPHS, glyphFor: glyphFor };
 })();
 
 // ---- src/render/kinds.js
@@ -1447,7 +1472,7 @@ const __m3 = (function () {
 // and orthogonal connector routing. Pure and deterministic.
 
 const FAMILY = __m4.FAMILY; const CONTAINER_KINDS = __m4.CONTAINER_KINDS; const CONTEXT_KINDS = __m4.CONTEXT_KINDS; const CAPABILITY_KINDS = __m4.CAPABILITY_KINDS; const FLOW_CONNECTORS = __m4.FLOW_CONNECTORS; const coreKind = __m4.coreKind;
-const modelsOf = __m5.modelsOf; const gateBy = __m5.gateBy; const capText = __m5.capText; const internetText = __m5.internetText; const ORDER_KINDS = __m5.ORDER_KINDS;
+const modelsOf = __m5.modelsOf; const gatewayPlaces = __m5.gatewayPlaces; const gateBy = __m5.gateBy; const capText = __m5.capText; const internetText = __m5.internetText; const ORDER_KINDS = __m5.ORDER_KINDS;
 const unguardedWrites = __m6.unguardedWrites;
 const textWidth = __m7.textWidth; const wrapText = __m7.wrapText;
 const astar = __m8.astar; const occupy = __m8.occupy; const simplify = __m8.simplify; const pathHits = __m8.pathHits;
@@ -1481,11 +1506,15 @@ function viewFilter(model, view) {
   const type = v.type;
   const show = new Set(els.map((e) => e.id));
 
+  // a gateway is drawn with the models behind it, not where it is declared
+  const places = gatewayPlaces(els);
+  const inOf = (e) => (places.has(e.id) ? places.get(e.id).home : e.in);
+
   // environments with nothing inside are dropped
   const hasContent = new Set();
   for (const e of els) {
     if (CONTAINER_KINDS.has(coreKind(e))) continue;
-    let p = e.in;
+    let p = inOf(e);
     const seen = new Set();
     while (p && byId.has(p) && !seen.has(p)) { seen.add(p); hasContent.add(p); p = byId.get(p).in; }
   }
@@ -1496,7 +1525,8 @@ function viewFilter(model, view) {
     if (c && show.has(c.from) && show.has(c.to)) connectors.push(i);
   });
 
-  const topModels = els.some((e) => show.has(e.id) && famOf(e.id) === 'model' && !containerChain(byId, e.id).some((p) => show.has(p)));
+  const topModels = els.some((e) => show.has(e.id) && famOf(e.id) === 'model'
+    && !(places.has(e.id) ? inOf(e) != null : containerChain(byId, e.id).some((p) => show.has(p))));
   const band = topModels && v.modelLayer !== false;
 
   // run steps
@@ -1752,6 +1782,7 @@ const MIN_CHANNEL = 56;
 const TRACK = 12;
 const PAD = { x: 26, top: 26, bottom: 26 };
 const MARGIN = 24;
+const GATEWAY_GAP = 36; // between a gateway and the models below it
 
 function buildGraph(model, vf) {
   const els = (Array.isArray(model.elements) ? model.elements : []).filter((e) => e && e.id != null);
@@ -1762,10 +1793,11 @@ function buildGraph(model, vf) {
   const isCont = (id) => CONTAINER_KINDS.has(kind.get(id));
 
   const virtualWindow = null;
+  const places = gatewayPlaces(els);
 
   const parent = new Map();
   for (const id of shown) {
-    let p = byId.get(id).in;
+    let p = places.has(id) ? places.get(id).home : byId.get(id).in;
     let found = null;
     const seen = new Set([id]);
     while (p != null && byId.has(p) && !seen.has(p)) {
@@ -1824,7 +1856,7 @@ function buildGraph(model, vf) {
     }
     const b = e.badge != null ? String(e.badge) : badge.has(id) ? badge.get(id).text : null;
     const m = metrics(e, k, {
-      sub: subLabel(e, k, serverTools.get(id)),
+      sub: places.get(id)?.runsIn ? `runs in ${displayLabel(places.get(id).runsIn)}` : subLabel(e, k, serverTools.get(id)),
       badge: FAMILY[k] === 'model' || FAMILY[k] === 'event' ? null : b,
       loop: e.loop && typeof e.loop === 'object' ? e.loop : null,
       lock: !!(e.lock || e.credentials),
@@ -2563,22 +2595,47 @@ function layout(model, opts = {}) {
     const lm = L != null ? localModels.get(L) || [] : [];
     if (lm.length) {
       const top = H + (H ? 44 : 0);
-      const ws = lm.map((id) => size.get(id).w);
-      const desired = lm.map((id, i) => {
-        const users = (G.modelUsers.get(id) || []).filter((u) => itemAt(L, u) !== undefined);
-        const xs = users.map((u) => { const it = itemAt(L, u); const p = pos.get(it); return p.x + relAnchor(host(u), it).x; });
-        return (xs.length ? mean(xs) : W / 2) - ws[i] / 2;
+      const rows = modelRows(lm, W / 2, 28, (u) => {
+        const it = itemAt(L, u);
+        return it === undefined ? null : pos.get(it).x + relAnchor(host(u), it).x;
       });
-      const idx = lm.map((_, i) => i).sort((a, b) => desired[a] - desired[b] || a - b);
-      const placed = pava(idx.map((i) => desired[i]), idx.map((i) => ws[i]), 28);
-      let shift = Math.min(0, ...placed);
-      idx.forEach((i, k) => pos.set(lm[i], { x: Math.round(placed[k] - shift), y: Math.round(top) }));
-      const right = Math.max(...idx.map((i, k) => placed[k] - shift + ws[i]));
+      const shift = Math.min(0, rows.left);
+      for (const [id, p] of rows.at) pos.set(id, { x: Math.round(p.x - shift), y: Math.round(top + p.y) });
+      const right = rows.right - shift;
       if (shift < 0) { for (const id of items) { const p = pos.get(id); if (p) p.x -= shift; } levelOff.set(L, { x: -shift, y: 0 }); }
-      H = top + Math.max(...lm.map((id) => size.get(id).h));
+      H = top + rows.h;
       return { w: Math.max(W - shift, right), h: H, items, lm, backCount };
     }
     return { w: W, h: H, items, lm, backCount };
+  }
+
+  /**
+   * Models in one row, with any gateways in a row above them. Gateways sit
+   * under their users, and a model behind a gateway sits under the gateway.
+   * @param {(id: string) => number|null} centreOf the x centre of an element already placed
+   */
+  function modelRows(ids, fallback, gap, centreOf) {
+    const gateways = ids.filter((id) => nodes.get(id).kind === 'gateway');
+    const models = ids.filter((id) => !gateways.includes(id));
+    const at = new Map();
+    let y = 0, left = Infinity, right = -Infinity;
+    for (const row of [gateways, models]) {
+      if (!row.length) continue;
+      const ws = row.map((id) => size.get(id).w);
+      const desired = row.map((id, i) => {
+        const g = at.get(nodes.get(id).el.gateway);
+        if (g) return g.x + g.w / 2 - ws[i] / 2;
+        const xs = (G.modelUsers.get(id) || []).filter((u) => nodes.has(u) && !ids.includes(u)).map(centreOf).filter((x) => x != null);
+        return (xs.length ? mean(xs) : fallback) - ws[i] / 2;
+      });
+      const idx = row.map((_, i) => i).sort((a, b) => desired[a] - desired[b] || a - b);
+      const placed = pava(idx.map((i) => desired[i]), idx.map((i) => ws[i]), gap);
+      idx.forEach((i, k) => at.set(row[i], { x: placed[k], y, w: ws[i] }));
+      left = Math.min(left, ...placed);
+      right = Math.max(right, ...idx.map((i, k) => placed[k] + ws[i]));
+      y += Math.max(...row.map((id) => size.get(id).h)) + GATEWAY_GAP;
+    }
+    return { at, left, right, h: y - GATEWAY_GAP };
   }
 
   function layoutContainer(C) {
@@ -2625,28 +2682,16 @@ function layout(model, opts = {}) {
   let band = null;
   if (bandModels.length) {
     const top = MARGIN + root.h + 46;
-    const ws = bandModels.map((id) => size.get(id).w);
-    const desired = bandModels.map((id, i) => {
-      const users = (G.modelUsers.get(id) || []).filter((u) => !bandModels.includes(u) && nodes.has(u));
-      const xs = users.map((u) => {
-        const h = host(u);
-        const a = absOf(h), so = shapeOff.get(h);
-        return a.x + so.x + nodes.get(h).m.w / 2;
-      });
-      return (xs.length ? mean(xs) : MARGIN + root.w / 2) - ws[i] / 2;
+    const rows = modelRows(bandModels, MARGIN + root.w / 2, 30, (u) => {
+      const h = host(u);
+      return absOf(h).x + shapeOff.get(h).x + nodes.get(h).m.w / 2;
     });
-    const idx = bandModels.map((_, i) => i).sort((a, b) => desired[a] - desired[b] || a - b);
-    const placed = pava(idx.map((i) => desired[i]), idx.map((i) => ws[i]), 30);
-    const minX = Math.min(...placed);
-    const shift = minX < MARGIN + 100 && placed.length && idx.length ? Math.max(0, MARGIN + 100 - minX) : 0;
-    const bandModelTop = top + 34;
-    const mh = Math.max(...bandModels.map((id) => size.get(id).h));
-    idx.forEach((i, k) => {
-      pos.set(bandModels[i], { x: Math.round(placed[k] + shift - MARGIN), y: Math.round(bandModelTop - MARGIN) });
-    });
-    const right = Math.max(...idx.map((i, k) => placed[k] + shift + ws[i]));
+    // keep clear of the layer's own label
+    const shift = Math.max(0, MARGIN + 100 - rows.left);
+    for (const [id, p] of rows.at) pos.set(id, { x: Math.round(p.x + shift - MARGIN), y: Math.round(top + 34 + p.y - MARGIN) });
+    const right = rows.right + shift;
     width = Math.max(width, right + MARGIN);
-    band = { x: 0, y: top, w: width, h: mh + 34 + 26, label: 'Model layer' };
+    band = { x: 0, y: top, w: width, h: rows.h + 34 + 26, label: 'Model layer' };
     height = top + band.h;
   }
 
@@ -5796,7 +5841,7 @@ const __m13 = (function () {
  * dotted, and invoke is thin.
  */
 
-const AMN_NAME = __m5.AMN_NAME; const SITE_URL = __m5.SITE_URL; const effectiveKind = __m5.effectiveKind; const familyOf = __m5.familyOf; const CONTAINER_KINDS = __m5.CONTAINER_KINDS; const modelsOf = __m5.modelsOf; const isDeterministic = __m5.isDeterministic; const gateBy = __m5.gateBy; const capText = __m5.capText; const internetText = __m5.internetText;
+const AMN_NAME = __m5.AMN_NAME; const SITE_URL = __m5.SITE_URL; const effectiveKind = __m5.effectiveKind; const familyOf = __m5.familyOf; const CONTAINER_KINDS = __m5.CONTAINER_KINDS; const modelsOf = __m5.modelsOf; const gatewayPlaces = __m5.gatewayPlaces; const isDeterministic = __m5.isDeterministic; const gateBy = __m5.gateBy; const capText = __m5.capText; const internetText = __m5.internetText;
 
 /** @typedef {{ direction?: 'LR'|'TB', modelLayer?: boolean, legend?: boolean }} MermaidOptions */
 
@@ -5873,8 +5918,9 @@ const isUntrusted = (el, toolsByServer) => el.untrusted === true
  * @param {any} el
  * @param {Map<string, any[]>} toolsByServer
  * @param {Map<string, any>} byId
+ * @param {ReturnType<typeof gatewayPlaces>} places
  */
-function nodeText(el, toolsByServer, byId) {
+function nodeText(el, toolsByServer, byId, places) {
   const kind = effectiveKind(el);
   let label = el.label ?? el.id;
   if (kind === 'start') {
@@ -5897,6 +5943,8 @@ function nodeText(el, toolsByServer, byId) {
   } else if (kind === 'gate') {
     label = `${label}<br/>${GATE_WORD[gateBy(el)]}`;
   }
+  const runsIn = places.get(el.id)?.runsIn;
+  if (runsIn) label = `${label}<br/>runs in ${runsIn.label ?? runsIn.id}`;
   if (kind === 'agent' && capText(el)) label = `${label}<br/>${capText(el)}`;
   if (el.loop && typeof el.loop === 'object') {
     const l = el.loop;
@@ -6037,11 +6085,14 @@ function toMermaid(model, options = {}) {
   const hidden = new Set();
   if (options.modelLayer === false) for (const el of elements) if (familyOf(el) === 'model') hidden.add(el.id);
 
+  // a gateway is drawn with the models behind it, not where it is declared
+  const places = gatewayPlaces(elements);
   /** @type {Map<string, any[]>} children by container id ('' = top level) */
   const children = new Map();
   for (const el of elements) {
     if (alias.has(el.id) || hidden.has(el.id)) continue;
-    const parent = el.in && byId.has(el.in) && CONTAINER_KINDS.has(effectiveKind(byId.get(el.in))) ? el.in : '';
+    const env = places.has(el.id) ? places.get(el.id)?.home : el.in;
+    const parent = env && byId.has(env) && CONTAINER_KINDS.has(effectiveKind(byId.get(env))) ? env : '';
     if (!children.has(parent)) children.set(parent, []);
     children.get(parent)?.push(el);
   }
@@ -6068,12 +6119,12 @@ function toMermaid(model, options = {}) {
       } else if (familyOf(el) === 'model' && parent === '') {
         models.push(el);
       } else {
-        lines.push(`${indent}${shape(el, nodeText(el, toolsByServer, byId))}`);
+        lines.push(`${indent}${shape(el, nodeText(el, toolsByServer, byId, places))}`);
       }
     }
     if (models.length) {
       lines.push(`${indent}subgraph amn_model_layer["Model layer"]`);
-      for (const el of models) lines.push(`${indent}  ${shape(el, nodeText(el, toolsByServer, byId))}`);
+      for (const el of models) lines.push(`${indent}  ${shape(el, nodeText(el, toolsByServer, byId, places))}`);
       lines.push(`${indent}end`);
       containerStyles.push('  style amn_model_layer fill:#f4f4f4,stroke:#bbb,stroke-dasharray:2 3');
     }

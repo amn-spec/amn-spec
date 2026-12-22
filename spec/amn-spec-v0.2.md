@@ -193,7 +193,7 @@ env vendor-hosted org "Salesforce org" {
 }
 ```
 
-The agent still names its model. The renderer draws a line from the agent to the gateway and from the gateway to the model, so a reviewer can see which agents go through it and which do not.
+The agent still names its model. The renderer puts the gateway in the model layer, above the models, with the environment it runs in written under its name. A line goes from the agent to the gateway and on to the model, so a reviewer can see which agents go through it and which do not. If every model behind the gateway runs inside one environment, the gateway is drawn there with them.
 
 ## Connectors
 

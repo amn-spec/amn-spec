@@ -92,7 +92,7 @@ Hook `effect` values: `block`, `modify`, `inject`, `allow`, `log`.
 
 **Gates.** A gate stops the flow until something says yes. `by` says who decides: a person (an approval), plain code (a policy or secret check, so the gate is deterministic) or a model (a model check, which names its model with `on`).
 
-**Gateways.** A `gateway` stands between agents and models: a trust layer or an LLM proxy. A model names it in `gateway`; elements keep naming the model in `model`. No connector touches a gateway. Renderers draw a line from each user of the model to the gateway, and from the gateway to the model, in the invoke style.
+**Gateways.** A `gateway` stands between agents and models: a trust layer or an LLM proxy. A model names it in `gateway`; elements keep naming the model in `model`. No connector touches a gateway. Its `in` says where it runs, but renderers draw it in the model layer, in a row above the models, and write "runs in <environment>" under its name. If every model behind it is inside one environment, it is drawn there, above them. Renderers draw a line from each user of the model to the gateway, and from the gateway to the model, in the invoke style.
 
 **Containers.** Only `environment` is a container. An element sits in one by naming it in `in`, and environments nest the same way.
 

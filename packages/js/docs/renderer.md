@@ -47,7 +47,8 @@ inside are dropped.
 7. **Model band.** Each top-level model is placed under the mean x of the
    elements that name it in `model`, then de-overlapped. No lines join them, except through a `gateway`:
    each element's badge names its model. Models inside a container get a
-   row at the bottom of that container.
+   row at the bottom of that container. Gateways take a row above the models
+   they front, wherever they are declared.
 8. **Routing.** Forward connectors run right-to-left-port through per-channel
    tracks (fan-outs and fan-ins share a trunk). Satellite links are short
    vertical lines. Everything else — back edges, links to containers placed

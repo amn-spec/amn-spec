@@ -20,7 +20,7 @@
  * dotted, and invoke is thin.
  */
 
-import { AMN_NAME, SITE_URL, effectiveKind, familyOf, CONTAINER_KINDS, modelsOf, isDeterministic, gateBy, capText, internetText } from './catalogue.js';
+import { AMN_NAME, SITE_URL, effectiveKind, familyOf, CONTAINER_KINDS, modelsOf, gatewayPlaces, isDeterministic, gateBy, capText, internetText } from './catalogue.js';
 
 /** @typedef {{ direction?: 'LR'|'TB', modelLayer?: boolean, legend?: boolean }} MermaidOptions */
 
@@ -97,8 +97,9 @@ const isUntrusted = (el, toolsByServer) => el.untrusted === true
  * @param {any} el
  * @param {Map<string, any[]>} toolsByServer
  * @param {Map<string, any>} byId
+ * @param {ReturnType<typeof gatewayPlaces>} places
  */
-function nodeText(el, toolsByServer, byId) {
+function nodeText(el, toolsByServer, byId, places) {
   const kind = effectiveKind(el);
   let label = el.label ?? el.id;
   if (kind === 'start') {
@@ -121,6 +122,8 @@ function nodeText(el, toolsByServer, byId) {
   } else if (kind === 'gate') {
     label = `${label}<br/>${GATE_WORD[gateBy(el)]}`;
   }
+  const runsIn = places.get(el.id)?.runsIn;
+  if (runsIn) label = `${label}<br/>runs in ${runsIn.label ?? runsIn.id}`;
   if (kind === 'agent' && capText(el)) label = `${label}<br/>${capText(el)}`;
   if (el.loop && typeof el.loop === 'object') {
     const l = el.loop;
@@ -261,11 +264,14 @@ export function toMermaid(model, options = {}) {
   const hidden = new Set();
   if (options.modelLayer === false) for (const el of elements) if (familyOf(el) === 'model') hidden.add(el.id);
 
+  // a gateway is drawn with the models behind it, not where it is declared
+  const places = gatewayPlaces(elements);
   /** @type {Map<string, any[]>} children by container id ('' = top level) */
   const children = new Map();
   for (const el of elements) {
     if (alias.has(el.id) || hidden.has(el.id)) continue;
-    const parent = el.in && byId.has(el.in) && CONTAINER_KINDS.has(effectiveKind(byId.get(el.in))) ? el.in : '';
+    const env = places.has(el.id) ? places.get(el.id)?.home : el.in;
+    const parent = env && byId.has(env) && CONTAINER_KINDS.has(effectiveKind(byId.get(env))) ? env : '';
     if (!children.has(parent)) children.set(parent, []);
     children.get(parent)?.push(el);
   }
@@ -292,12 +298,12 @@ export function toMermaid(model, options = {}) {
       } else if (familyOf(el) === 'model' && parent === '') {
         models.push(el);
       } else {
-        lines.push(`${indent}${shape(el, nodeText(el, toolsByServer, byId))}`);
+        lines.push(`${indent}${shape(el, nodeText(el, toolsByServer, byId, places))}`);
       }
     }
     if (models.length) {
       lines.push(`${indent}subgraph amn_model_layer["Model layer"]`);
-      for (const el of models) lines.push(`${indent}  ${shape(el, nodeText(el, toolsByServer, byId))}`);
+      for (const el of models) lines.push(`${indent}  ${shape(el, nodeText(el, toolsByServer, byId, places))}`);
       lines.push(`${indent}end`);
       containerStyles.push('  style amn_model_layer fill:#f4f4f4,stroke:#bbb,stroke-dasharray:2 3');
     }

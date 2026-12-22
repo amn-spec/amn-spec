@@ -69,6 +69,8 @@ test('a model gateway is linked to the users of the model and to the model', () 
   const out = toMermaid(parse('amn\n  models { model m "GPT" gateway=g }\n  agent a "A" on m\n  gateway g "Trust layer"\n'));
   assert.match(out, /^ {2}a --> g$/m);
   assert.match(out, /^ {2}g --> m$/m);
+  const boxed = toMermaid(parse('amn\n  models { model m "GPT" gateway=g }\n  env vendor-hosted o "Org" {\n    agent a "A" on m\n    gateway g "Trust layer"\n  }\n'));
+  assert.match(boxed.split('amn_model_layer[')[1].split('end')[0], /Trust layer<br\/>runs in Org/);
 });
 
 test('a box marked deterministic shows the square on its title and in the key', () => {

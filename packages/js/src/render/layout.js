@@ -6,7 +6,7 @@ import {
   FAMILY, CONTAINER_KINDS, CONTEXT_KINDS, CAPABILITY_KINDS,
   FLOW_CONNECTORS, coreKind,
 } from './kinds.js';
-import { modelsOf, gateBy, capText, internetText, ORDER_KINDS } from '../catalogue.js';
+import { modelsOf, gatewayPlaces, gateBy, capText, internetText, ORDER_KINDS } from '../catalogue.js';
 import { unguardedWrites } from '../lint.js';
 import { textWidth, wrapText } from './glyphs.js';
 import { astar, occupy, simplify, pathHits } from './route.js';
@@ -40,11 +40,15 @@ export function viewFilter(model, view) {
   const type = v.type;
   const show = new Set(els.map((e) => e.id));
 
+  // a gateway is drawn with the models behind it, not where it is declared
+  const places = gatewayPlaces(els);
+  const inOf = (e) => (places.has(e.id) ? places.get(e.id).home : e.in);
+
   // environments with nothing inside are dropped
   const hasContent = new Set();
   for (const e of els) {
     if (CONTAINER_KINDS.has(coreKind(e))) continue;
-    let p = e.in;
+    let p = inOf(e);
     const seen = new Set();
     while (p && byId.has(p) && !seen.has(p)) { seen.add(p); hasContent.add(p); p = byId.get(p).in; }
   }
@@ -55,7 +59,8 @@ export function viewFilter(model, view) {
     if (c && show.has(c.from) && show.has(c.to)) connectors.push(i);
   });
 
-  const topModels = els.some((e) => show.has(e.id) && famOf(e.id) === 'model' && !containerChain(byId, e.id).some((p) => show.has(p)));
+  const topModels = els.some((e) => show.has(e.id) && famOf(e.id) === 'model'
+    && !(places.has(e.id) ? inOf(e) != null : containerChain(byId, e.id).some((p) => show.has(p))));
   const band = topModels && v.modelLayer !== false;
 
   // run steps
@@ -311,6 +316,7 @@ const MIN_CHANNEL = 56;
 const TRACK = 12;
 const PAD = { x: 26, top: 26, bottom: 26 };
 const MARGIN = 24;
+const GATEWAY_GAP = 36; // between a gateway and the models below it
 
 function buildGraph(model, vf) {
   const els = (Array.isArray(model.elements) ? model.elements : []).filter((e) => e && e.id != null);
@@ -321,10 +327,11 @@ function buildGraph(model, vf) {
   const isCont = (id) => CONTAINER_KINDS.has(kind.get(id));
 
   const virtualWindow = null;
+  const places = gatewayPlaces(els);
 
   const parent = new Map();
   for (const id of shown) {
-    let p = byId.get(id).in;
+    let p = places.has(id) ? places.get(id).home : byId.get(id).in;
     let found = null;
     const seen = new Set([id]);
     while (p != null && byId.has(p) && !seen.has(p)) {
@@ -383,7 +390,7 @@ function buildGraph(model, vf) {
     }
     const b = e.badge != null ? String(e.badge) : badge.has(id) ? badge.get(id).text : null;
     const m = metrics(e, k, {
-      sub: subLabel(e, k, serverTools.get(id)),
+      sub: places.get(id)?.runsIn ? `runs in ${displayLabel(places.get(id).runsIn)}` : subLabel(e, k, serverTools.get(id)),
       badge: FAMILY[k] === 'model' || FAMILY[k] === 'event' ? null : b,
       loop: e.loop && typeof e.loop === 'object' ? e.loop : null,
       lock: !!(e.lock || e.credentials),
@@ -1122,22 +1129,47 @@ export function layout(model, opts = {}) {
     const lm = L != null ? localModels.get(L) || [] : [];
     if (lm.length) {
       const top = H + (H ? 44 : 0);
-      const ws = lm.map((id) => size.get(id).w);
-      const desired = lm.map((id, i) => {
-        const users = (G.modelUsers.get(id) || []).filter((u) => itemAt(L, u) !== undefined);
-        const xs = users.map((u) => { const it = itemAt(L, u); const p = pos.get(it); return p.x + relAnchor(host(u), it).x; });
-        return (xs.length ? mean(xs) : W / 2) - ws[i] / 2;
+      const rows = modelRows(lm, W / 2, 28, (u) => {
+        const it = itemAt(L, u);
+        return it === undefined ? null : pos.get(it).x + relAnchor(host(u), it).x;
       });
-      const idx = lm.map((_, i) => i).sort((a, b) => desired[a] - desired[b] || a - b);
-      const placed = pava(idx.map((i) => desired[i]), idx.map((i) => ws[i]), 28);
-      let shift = Math.min(0, ...placed);
-      idx.forEach((i, k) => pos.set(lm[i], { x: Math.round(placed[k] - shift), y: Math.round(top) }));
-      const right = Math.max(...idx.map((i, k) => placed[k] - shift + ws[i]));
+      const shift = Math.min(0, rows.left);
+      for (const [id, p] of rows.at) pos.set(id, { x: Math.round(p.x - shift), y: Math.round(top + p.y) });
+      const right = rows.right - shift;
       if (shift < 0) { for (const id of items) { const p = pos.get(id); if (p) p.x -= shift; } levelOff.set(L, { x: -shift, y: 0 }); }
-      H = top + Math.max(...lm.map((id) => size.get(id).h));
+      H = top + rows.h;
       return { w: Math.max(W - shift, right), h: H, items, lm, backCount };
     }
     return { w: W, h: H, items, lm, backCount };
+  }
+
+  /**
+   * Models in one row, with any gateways in a row above them. Gateways sit
+   * under their users, and a model behind a gateway sits under the gateway.
+   * @param {(id: string) => number|null} centreOf the x centre of an element already placed
+   */
+  function modelRows(ids, fallback, gap, centreOf) {
+    const gateways = ids.filter((id) => nodes.get(id).kind === 'gateway');
+    const models = ids.filter((id) => !gateways.includes(id));
+    const at = new Map();
+    let y = 0, left = Infinity, right = -Infinity;
+    for (const row of [gateways, models]) {
+      if (!row.length) continue;
+      const ws = row.map((id) => size.get(id).w);
+      const desired = row.map((id, i) => {
+        const g = at.get(nodes.get(id).el.gateway);
+        if (g) return g.x + g.w / 2 - ws[i] / 2;
+        const xs = (G.modelUsers.get(id) || []).filter((u) => nodes.has(u) && !ids.includes(u)).map(centreOf).filter((x) => x != null);
+        return (xs.length ? mean(xs) : fallback) - ws[i] / 2;
+      });
+      const idx = row.map((_, i) => i).sort((a, b) => desired[a] - desired[b] || a - b);
+      const placed = pava(idx.map((i) => desired[i]), idx.map((i) => ws[i]), gap);
+      idx.forEach((i, k) => at.set(row[i], { x: placed[k], y, w: ws[i] }));
+      left = Math.min(left, ...placed);
+      right = Math.max(right, ...idx.map((i, k) => placed[k] + ws[i]));
+      y += Math.max(...row.map((id) => size.get(id).h)) + GATEWAY_GAP;
+    }
+    return { at, left, right, h: y - GATEWAY_GAP };
   }
 
   function layoutContainer(C) {
@@ -1184,28 +1216,16 @@ export function layout(model, opts = {}) {
   let band = null;
   if (bandModels.length) {
     const top = MARGIN + root.h + 46;
-    const ws = bandModels.map((id) => size.get(id).w);
-    const desired = bandModels.map((id, i) => {
-      const users = (G.modelUsers.get(id) || []).filter((u) => !bandModels.includes(u) && nodes.has(u));
-      const xs = users.map((u) => {
-        const h = host(u);
-        const a = absOf(h), so = shapeOff.get(h);
-        return a.x + so.x + nodes.get(h).m.w / 2;
-      });
-      return (xs.length ? mean(xs) : MARGIN + root.w / 2) - ws[i] / 2;
+    const rows = modelRows(bandModels, MARGIN + root.w / 2, 30, (u) => {
+      const h = host(u);
+      return absOf(h).x + shapeOff.get(h).x + nodes.get(h).m.w / 2;
     });
-    const idx = bandModels.map((_, i) => i).sort((a, b) => desired[a] - desired[b] || a - b);
-    const placed = pava(idx.map((i) => desired[i]), idx.map((i) => ws[i]), 30);
-    const minX = Math.min(...placed);
-    const shift = minX < MARGIN + 100 && placed.length && idx.length ? Math.max(0, MARGIN + 100 - minX) : 0;
-    const bandModelTop = top + 34;
-    const mh = Math.max(...bandModels.map((id) => size.get(id).h));
-    idx.forEach((i, k) => {
-      pos.set(bandModels[i], { x: Math.round(placed[k] + shift - MARGIN), y: Math.round(bandModelTop - MARGIN) });
-    });
-    const right = Math.max(...idx.map((i, k) => placed[k] + shift + ws[i]));
+    // keep clear of the layer's own label
+    const shift = Math.max(0, MARGIN + 100 - rows.left);
+    for (const [id, p] of rows.at) pos.set(id, { x: Math.round(p.x + shift - MARGIN), y: Math.round(top + 34 + p.y - MARGIN) });
+    const right = rows.right + shift;
     width = Math.max(width, right + MARGIN);
-    band = { x: 0, y: top, w: width, h: mh + 34 + 26, label: 'Model layer' };
+    band = { x: 0, y: top, w: width, h: rows.h + 34 + 26, label: 'Model layer' };
     height = top + band.h;
   }
 
