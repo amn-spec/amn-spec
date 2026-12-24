@@ -1,0 +1,609 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/amn-spec/amn-spec/spec/schema/amn-0.2.schema.json",
+  "title": "AMN document (Agent Modelling Notation) v0.2",
+  "description": "Structural schema for an AMN JSON model. The linter checks references, connector endpoints and the eleven warnings; this schema checks shape only. See docs/model.md.",
+  "type": "object",
+  "required": [
+    "amn",
+    "elements",
+    "connectors"
+  ],
+  "properties": {
+    "amn": {
+      "const": "0.2"
+    },
+    "mode": {
+      "const": "run"
+    },
+    "meta": {
+      "type": "object",
+      "properties": {
+        "title": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "generatedBy": {
+          "type": "string"
+        },
+        "created": {
+          "type": "string"
+        },
+        "model": {
+          "type": "string"
+        }
+      }
+    },
+    "elements": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/element"
+      }
+    },
+    "connectors": {
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/connector"
+      }
+    },
+    "run": {
+      "type": "object",
+      "properties": {
+        "steps": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/step"
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "ident": {
+      "type": "string",
+      "pattern": "^[A-Za-z][A-Za-z0-9_-]*(\\.[A-Za-z][A-Za-z0-9_-]*)?$"
+    },
+    "element": {
+      "type": "object",
+      "required": [
+        "id",
+        "kind"
+      ],
+      "properties": {
+        "id": {
+          "$ref": "#/$defs/ident"
+        },
+        "kind": {
+          "enum": [
+            "agent",
+            "human",
+            "external-system",
+            "tool",
+            "mcp-server",
+            "model-call",
+            "prompt",
+            "skill",
+            "store",
+            "artifact",
+            "decision",
+            "gate",
+            "hook",
+            "start",
+            "end",
+            "environment",
+            "gateway",
+            "model"
+          ]
+        },
+        "label": {
+          "type": "string"
+        },
+        "description": {
+          "type": "string"
+        },
+        "in": {
+          "$ref": "#/$defs/ident"
+        },
+        "inferred": {
+          "type": "boolean"
+        },
+        "badge": {
+          "type": "string"
+        },
+        "model": {
+          "oneOf": [
+            {
+              "$ref": "#/$defs/ident"
+            },
+            {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "$ref": "#/$defs/ident"
+              }
+            }
+          ]
+        },
+        "loop": {
+          "type": "object",
+          "properties": {
+            "until": {
+              "type": "string"
+            },
+            "max": {
+              "type": "number"
+            },
+            "budget": {
+              "type": "string",
+              "description": "A spend limit with its unit, such as \"$5\" or \"200k tokens\""
+            }
+          }
+        },
+        "maxTurns": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "On an agent: the most turns it may take. On an environment: the most for everything inside, added together"
+        },
+        "budget": {
+          "type": "string",
+          "description": "On an agent or environment: a spend cap with its unit, such as \"$5\" or \"200k tokens\""
+        },
+        "deterministic": {
+          "type": "boolean",
+          "description": "Plain code, not a model. On an environment: plain code runs the steps inside, in arrow order"
+        },
+        "untrusted": {
+          "type": "boolean",
+          "description": "On a start, tool, MCP server, store or external system: text written by outsiders gets in here"
+        },
+        "x": {
+          "type": "number"
+        },
+        "y": {
+          "type": "number"
+        },
+        "w": {
+          "type": "number"
+        },
+        "h": {
+          "type": "number"
+        },
+        "side": {
+          "enum": [
+            "read",
+            "write",
+            "irreversible"
+          ]
+        }
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "tool"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "properties": {
+              "provider": {
+                "enum": [
+                  "builtin",
+                  "mcp",
+                  "api",
+                  "custom"
+                ]
+              },
+              "server": {
+                "$ref": "#/$defs/ident"
+              },
+              "system": {
+                "$ref": "#/$defs/ident"
+              },
+              "type": {
+                "enum": [
+                  "code",
+                  "computer"
+                ],
+                "description": "What the tool does: runs code, or drives a screen (computer use)"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "mcp-server"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "properties": {
+              "transport": {
+                "type": "string"
+              },
+              "host": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "store"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "properties": {
+              "scope": {
+                "enum": [
+                  "turn",
+                  "session",
+                  "user",
+                  "project",
+                  "shared"
+                ]
+              },
+              "type": {
+                "enum": [
+                  "memory",
+                  "knowledge",
+                  "database",
+                  "files"
+                ],
+                "description": "What the store holds (memory and knowledge get their own glyph)"
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "gate"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "properties": {
+              "by": {
+                "enum": [
+                  "human",
+                  "code",
+                  "model"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "hook"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "properties": {
+              "attachedTo": {
+                "$ref": "#/$defs/ident"
+              },
+              "event": {
+                "enum": [
+                  "session-start",
+                  "user-prompt",
+                  "pre-tool",
+                  "post-tool",
+                  "pre-response",
+                  "stop",
+                  "subagent-stop",
+                  "pre-compact",
+                  "notification"
+                ]
+              },
+              "matcher": {
+                "type": "string"
+              },
+              "effect": {
+                "enum": [
+                  "block",
+                  "modify",
+                  "inject",
+                  "allow",
+                  "log"
+                ]
+              }
+            },
+            "required": [
+              "attachedTo"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "start"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "properties": {
+              "trigger": {
+                "enum": [
+                  "human",
+                  "a2a",
+                  "mcp",
+                  "parent",
+                  "schedule",
+                  "event",
+                  "api"
+                ]
+              },
+              "channel": {
+                "type": "string"
+              }
+            },
+            "required": [
+              "trigger"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "end"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "properties": {
+              "outcome": {
+                "enum": [
+                  "returned",
+                  "artifact",
+                  "handoff",
+                  "escalated",
+                  "failed",
+                  "silent"
+                ]
+              }
+            },
+            "required": [
+              "outcome"
+            ]
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "environment"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "properties": {
+              "env": {
+                "enum": [
+                  "developer-machine",
+                  "sandbox",
+                  "vendor-hosted",
+                  "self-hosted",
+                  "client-device"
+                ]
+              },
+              "trust": {
+                "enum": [
+                  "internal",
+                  "third-party",
+                  "untrusted"
+                ]
+              },
+              "egress": {
+                "enum": [
+                  "open",
+                  "allowlist",
+                  "none"
+                ]
+              },
+              "sites": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          }
+        },
+        {
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "model"
+              }
+            },
+            "required": [
+              "kind"
+            ]
+          },
+          "then": {
+            "properties": {
+              "gateway": {
+                "$ref": "#/$defs/ident"
+              },
+              "provider": {
+                "type": "string"
+              },
+              "modelId": {
+                "type": "string"
+              },
+              "hosting": {
+                "enum": [
+                  "vendor-api",
+                  "cloud-marketplace",
+                  "local"
+                ]
+              }
+            }
+          }
+        }
+      ]
+    },
+    "connector": {
+      "type": "object",
+      "required": [
+        "from",
+        "to",
+        "kind"
+      ],
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "from": {
+          "$ref": "#/$defs/ident"
+        },
+        "to": {
+          "$ref": "#/$defs/ident"
+        },
+        "kind": {
+          "enum": [
+            "sequence",
+            "delegate",
+            "invoke",
+            "read",
+            "write",
+            "read-write"
+          ]
+        },
+        "label": {
+          "type": "string"
+        },
+        "returns": {
+          "type": "boolean"
+        },
+        "count": {
+          "oneOf": [
+            {
+              "type": "integer",
+              "minimum": 1
+            },
+            {
+              "const": "*"
+            }
+          ]
+        },
+        "async": {
+          "type": "boolean"
+        },
+        "context": {
+          "enum": [
+            "full",
+            "brief"
+          ],
+          "description": "On a delegate: how much of its own context the caller passes on"
+        },
+        "order": {
+          "type": "integer",
+          "minimum": 1,
+          "description": "On a delegate or invoke, or a sequence leaving the same caller: the caller's intended order. Equal numbers run at the same time"
+        },
+        "inferred": {
+          "type": "boolean"
+        }
+      }
+    },
+    "step": {
+      "type": "object",
+      "required": [
+        "from"
+      ],
+      "properties": {
+        "n": {
+          "type": "integer",
+          "minimum": 1
+        },
+        "from": {
+          "$ref": "#/$defs/ident"
+        },
+        "to": {
+          "$ref": "#/$defs/ident"
+        },
+        "kind": {
+          "enum": [
+            "sequence",
+            "delegate",
+            "invoke",
+            "read",
+            "write",
+            "read-write"
+          ]
+        },
+        "summary": {
+          "type": "string"
+        },
+        "detail": {
+          "type": "string"
+        },
+        "startedAt": {
+          "type": "string"
+        },
+        "durationMs": {
+          "type": "number"
+        },
+        "tokens": {
+          "type": "number"
+        },
+        "cost": {
+          "type": "number"
+        },
+        "status": {
+          "enum": [
+            "ok",
+            "error",
+            "retried",
+            "skipped"
+          ]
+        },
+        "phase": {
+          "type": "string"
+        },
+        "inferred": {
+          "type": "boolean"
+        }
+      }
+    }
+  }
+}

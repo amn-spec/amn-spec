@@ -1,0 +1,36 @@
+amn run "Building the AMN reference implementation"
+  models { model large "Large model" hosting=vendor-api }
+  start human "Maintainer asks for the full build" via chat
+  env sandbox cloud "Cloud coding sandbox" isolation=container egress=allowlist lifetime=ephemeral {
+    agent lead "Lead agent" on large
+      reads prompt:brief
+      writes artifact:pr
+    agent js "JS core", py "Python core", rend "Renderer and viewer", libs "Editor libraries" on large
+    tool shell "Shell and test runners" side=write provider=builtin
+      reads store:spec
+    gate tests "All tests pass" by=code
+  }
+  env third-party {
+    mcp git "Git host" transport=http tools push(write), open_pr(write)
+  }
+  start -> lead
+  lead ~> shell
+  lead => js, py, rend, libs
+  js, py, rend, libs -> tests -> lead
+  lead -> gate review "Maintainer reviews the PR"
+  lead ~> git.push : push branch
+  lead ~> git.open_pr : open PR
+  review -> end artifact "Pull request" : approved
+  review -> end failed "Changes requested" : rejected
+  step start -> lead "Received the request" phase=Plan
+  step lead ~> shell "Read the spec and existing scaffold" phase=Plan
+  step lead "Wrote the model reference, schema and conformance fixtures" phase=Plan
+  step lead => js "Delegated the parser, printer and linter" phase=Build
+  step lead => py "Delegated the Python port" phase=Build
+  step lead => rend "Delegated layout, SVG rendering and the viewer" phase=Build
+  step lead => libs "Delegated draw.io and Excalidraw libraries" phase=Build
+  step js -> tests "Collected results from all four helpers" phase=Verify
+  step tests -> lead "Every test suite passed" phase=Verify
+  step lead ~> git.push "Pushed the branch" phase=Ship
+  step lead ~> git.open_pr "Opened the pull request" phase=Ship
+  step lead -> review "Handed the pull request to the maintainer" phase=Ship

@@ -1,0 +1,13 @@
+{
+  "name": "amn-spec",
+  "description": "Plugins for AMN (Agent Modelling Notation), an open notation for drawing agentic AI systems",
+  "owner": { "name": "AMN (Agent Modelling Notation)", "url": "https://amn-spec.org" },
+  "plugins": [
+    {
+      "name": "amn-spec",
+      "source": "./plugins/amn-spec",
+      "description": "Draw AI agents and workflows as clear, checked diagrams: design a new system with Claude, or have Claude document its own setup or run.",
+      "category": "design"
+    }
+  ]
+}

@@ -203,6 +203,16 @@ A malformed document is an error (`invalid`). Eleven warnings flag diagrams that
 | `deterministic-no-model` | nothing marked deterministic calls a model |
 | `loop-limit` | every loop has a stop condition, a maximum or a budget |
 
+## Use it in Claude Code
+
+The [`amn-spec` plugin](plugins/amn-spec/) adds both skills below. Run this in Claude Code (2.1.275 or later):
+
+```text
+/plugin install amn-spec --marketplace amn-spec/amn-spec
+```
+
+Then ask, for example: "Help me design a refund assistant and draw it in AMN."
+
 ## Design with an agent
 
 The [`design-with-amn`](skills/design-with-amn/) skill lets an agent work with you on a system that isn't the agent itself: one you are planning, or one that already runs. It drafts the diagram, asks what it needs to know, marks what is still **assumed**, and hands over the AMN source, an interactive page and a written description. Install it the same way as the skill below.
@@ -211,7 +221,7 @@ The [`design-with-amn`](skills/design-with-amn/) skill lets an agent work with y
 
 The [`document-my-process`](skills/document-my-process/) skill lets an agent turn its setup, or what it just did, into one self-contained HTML page: a diagram, a clickable list of steps and a JSON download. Anything the agent guessed is marked **assumed**, and secrets are redacted.
 
-It needs only Python 3. Copy the folder into your agent's skills folder, for example `~/.claude/skills/`. This is the page it made of the session that built this repository:
+It needs only Python 3. Use the plugin above, or copy the folder into your agent's skills folder, for example `~/.claude/skills/`. This is the page it made of the session that built this repository:
 
 <p align="center">
   <img alt="An AMN run report page: a lead agent in a cloud sandbox delegates work to four helper agents, passes a code gate and opens a pull request, with a numbered list of twelve run steps beside the diagram" src="docs/assets/viewer-run-view.png" width="100%">
@@ -255,6 +265,7 @@ amn page support.json -o support.html
 | [`conformance/`](conformance/) | Fixtures every implementation must match |
 | [`packages/`](packages/) | [JavaScript](packages/js/) (with renderer and viewer) and [Python](packages/python/) (with Open Agent Spec importer) |
 | [`skills/`](skills/) | The `design-with-amn` and `document-my-process` skills |
+| [`plugins/`](plugins/amn-spec/) | The Claude Code plugin that packages both skills |
 | [`libraries/`](libraries/), [`icons/`](icons/) | Editor libraries and 44 SVG icons |
 | [`examples/`](examples/) | The diagrams on this page and every rendered fixture |
 | [`site/`](site/) | The website |

@@ -1,0 +1,325 @@
+{
+  "amn": "0.2",
+  "meta": {
+    "title": "Code review agent"
+  },
+  "elements": [
+    {
+      "id": "large",
+      "kind": "model",
+      "label": "Large model",
+      "provider": "vendor-a",
+      "hosting": "vendor-api"
+    },
+    {
+      "id": "fast",
+      "kind": "model",
+      "label": "Fast model",
+      "provider": "vendor-a",
+      "hosting": "vendor-api"
+    },
+    {
+      "id": "judge",
+      "kind": "model",
+      "label": "Judge model",
+      "provider": "vendor-b",
+      "hosting": "vendor-api"
+    },
+    {
+      "id": "ci",
+      "kind": "environment",
+      "label": "CI microVM",
+      "env": "sandbox",
+      "isolation": "microVM",
+      "egress": "allowlist",
+      "lifetime": "ephemeral"
+    },
+    {
+      "id": "pr",
+      "kind": "start",
+      "label": "PR opened",
+      "in": "ci",
+      "trigger": "event",
+      "source": "github",
+      "untrusted": true
+    },
+    {
+      "id": "ask",
+      "kind": "start",
+      "label": "/review",
+      "in": "ci",
+      "trigger": "human",
+      "channel": "chat"
+    },
+    {
+      "id": "scan",
+      "kind": "gate",
+      "label": "Injection + secret scan",
+      "in": "ci",
+      "by": "code"
+    },
+    {
+      "id": "lead",
+      "kind": "agent",
+      "label": "Review lead",
+      "in": "ci",
+      "model": "large",
+      "loop": {
+        "max": 3,
+        "budget": "$2"
+      }
+    },
+    {
+      "id": "sys",
+      "kind": "prompt",
+      "label": "sys",
+      "in": "ci"
+    },
+    {
+      "id": "checklist",
+      "kind": "skill",
+      "label": "checklist",
+      "in": "ci"
+    },
+    {
+      "id": "sec",
+      "kind": "agent",
+      "label": "Security",
+      "in": "ci",
+      "model": "fast"
+    },
+    {
+      "id": "cor",
+      "kind": "agent",
+      "label": "Correctness",
+      "in": "ci",
+      "model": "fast"
+    },
+    {
+      "id": "sty",
+      "kind": "agent",
+      "label": "Style + tests",
+      "in": "ci",
+      "model": "fast"
+    },
+    {
+      "id": "remember",
+      "kind": "tool",
+      "label": "Memory tool",
+      "in": "ci",
+      "side": "write",
+      "provider": "builtin"
+    },
+    {
+      "id": "conventions",
+      "kind": "store",
+      "label": "conventions",
+      "in": "ci",
+      "type": "memory",
+      "scope": "project"
+    },
+    {
+      "id": "adv",
+      "kind": "tool",
+      "label": "Advisory search",
+      "in": "ci",
+      "side": "read",
+      "provider": "custom"
+    },
+    {
+      "id": "run",
+      "kind": "tool",
+      "label": "Run tests",
+      "in": "ci",
+      "side": "read",
+      "provider": "builtin"
+    },
+    {
+      "id": "lint",
+      "kind": "tool",
+      "label": "Linter",
+      "in": "ci",
+      "side": "read",
+      "provider": "builtin"
+    },
+    {
+      "id": "judge_step",
+      "kind": "model-call",
+      "label": "Dedupe + score",
+      "in": "ci",
+      "model": "judge"
+    },
+    {
+      "id": "third-party",
+      "kind": "environment",
+      "trust": "third-party"
+    },
+    {
+      "id": "gh",
+      "kind": "mcp-server",
+      "label": "GitHub MCP",
+      "in": "third-party",
+      "transport": "http",
+      "untrusted": true
+    },
+    {
+      "id": "gh.get_diff",
+      "kind": "tool",
+      "label": "get_diff",
+      "in": "third-party",
+      "side": "read",
+      "server": "gh"
+    },
+    {
+      "id": "gh.post_review",
+      "kind": "tool",
+      "label": "post_review",
+      "in": "third-party",
+      "side": "write",
+      "server": "gh"
+    },
+    {
+      "id": "verdict",
+      "kind": "decision",
+      "label": "Verdict"
+    },
+    {
+      "id": "end-artifact",
+      "kind": "end",
+      "label": "Request changes",
+      "outcome": "artifact"
+    },
+    {
+      "id": "end-artifact-2",
+      "kind": "end",
+      "label": "Approve",
+      "outcome": "artifact"
+    },
+    {
+      "id": "end-escalated",
+      "kind": "end",
+      "label": "Maintainer decides",
+      "outcome": "escalated"
+    }
+  ],
+  "connectors": [
+    {
+      "from": "sys",
+      "to": "lead",
+      "kind": "read"
+    },
+    {
+      "from": "checklist",
+      "to": "lead",
+      "kind": "read"
+    },
+    {
+      "from": "remember",
+      "to": "conventions",
+      "kind": "read-write"
+    },
+    {
+      "from": "pr",
+      "to": "scan",
+      "kind": "sequence"
+    },
+    {
+      "from": "ask",
+      "to": "scan",
+      "kind": "sequence"
+    },
+    {
+      "from": "scan",
+      "to": "lead",
+      "kind": "sequence"
+    },
+    {
+      "from": "lead",
+      "to": "gh.get_diff",
+      "kind": "invoke",
+      "label": "fetch diff"
+    },
+    {
+      "from": "lead",
+      "to": "remember",
+      "kind": "invoke"
+    },
+    {
+      "from": "lead",
+      "to": "sec",
+      "kind": "delegate",
+      "context": "brief"
+    },
+    {
+      "from": "lead",
+      "to": "cor",
+      "kind": "delegate",
+      "context": "brief"
+    },
+    {
+      "from": "lead",
+      "to": "sty",
+      "kind": "delegate",
+      "context": "brief"
+    },
+    {
+      "from": "sec",
+      "to": "adv",
+      "kind": "invoke"
+    },
+    {
+      "from": "cor",
+      "to": "run",
+      "kind": "invoke"
+    },
+    {
+      "from": "sty",
+      "to": "lint",
+      "kind": "invoke"
+    },
+    {
+      "from": "sec",
+      "to": "judge_step",
+      "kind": "sequence"
+    },
+    {
+      "from": "cor",
+      "to": "judge_step",
+      "kind": "sequence"
+    },
+    {
+      "from": "sty",
+      "to": "judge_step",
+      "kind": "sequence"
+    },
+    {
+      "from": "judge_step",
+      "to": "verdict",
+      "kind": "sequence"
+    },
+    {
+      "from": "lead",
+      "to": "gh.post_review",
+      "kind": "invoke",
+      "label": "post review"
+    },
+    {
+      "from": "verdict",
+      "to": "end-artifact",
+      "kind": "sequence",
+      "label": "blocking issues"
+    },
+    {
+      "from": "verdict",
+      "to": "end-artifact-2",
+      "kind": "sequence",
+      "label": "clean"
+    },
+    {
+      "from": "verdict",
+      "to": "end-escalated",
+      "kind": "sequence",
+      "label": "unsure"
+    }
+  ]
+}

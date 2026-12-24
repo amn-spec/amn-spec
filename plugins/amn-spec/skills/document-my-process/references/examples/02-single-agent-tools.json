@@ -1,0 +1,87 @@
+{
+  "amn": "0.2",
+  "meta": {
+    "title": "Single agent with tools"
+  },
+  "elements": [
+    {
+      "id": "main",
+      "kind": "model",
+      "label": "General model"
+    },
+    {
+      "id": "start",
+      "kind": "start",
+      "label": "User asks",
+      "trigger": "human",
+      "channel": "cli"
+    },
+    {
+      "id": "laptop",
+      "kind": "environment",
+      "label": "Developer laptop",
+      "env": "developer-machine"
+    },
+    {
+      "id": "coder",
+      "kind": "agent",
+      "label": "Coding agent",
+      "in": "laptop",
+      "model": "main",
+      "loop": {
+        "until": "done",
+        "max": 50
+      }
+    },
+    {
+      "id": "shell",
+      "kind": "tool",
+      "label": "Shell",
+      "in": "laptop",
+      "side": "write",
+      "provider": "builtin"
+    },
+    {
+      "id": "docs",
+      "kind": "mcp-server",
+      "label": "Docs search",
+      "in": "laptop",
+      "transport": "stdio"
+    },
+    {
+      "id": "docs.search",
+      "kind": "tool",
+      "label": "search",
+      "in": "laptop",
+      "side": "read",
+      "server": "docs"
+    },
+    {
+      "id": "end-returned",
+      "kind": "end",
+      "outcome": "returned"
+    }
+  ],
+  "connectors": [
+    {
+      "from": "start",
+      "to": "coder",
+      "kind": "sequence"
+    },
+    {
+      "from": "coder",
+      "to": "shell",
+      "kind": "invoke"
+    },
+    {
+      "from": "coder",
+      "to": "docs.search",
+      "kind": "invoke"
+    },
+    {
+      "from": "coder",
+      "to": "end-returned",
+      "kind": "sequence"
+    }
+  ]
+}

@@ -7,7 +7,7 @@ Please report security problems privately, not in a public issue: open the repos
 ## What is covered
 
 - The JavaScript and Python packages, including `<amn-viewer>` and the pages that `amn page` builds.
-- The skills in `skills/`.
+- The skills in `skills/`, and the Claude Code plugin in `plugins/`.
 - The website at https://amn-spec.org.
 
 Fixes go into `main` and the website. AMN is a draft, so older copies are not patched: if you copied `amn.js`, a skill folder or a generated page, take the new version and rebuild the page.
