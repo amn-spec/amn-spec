@@ -1,0 +1,3 @@
+#!/bin/sh
+# Build one offline HTML page from an AMN model (JSON or text).
+exec python3 "$(dirname "$0")/amn.py" page "$@"

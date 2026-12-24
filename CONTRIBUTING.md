@@ -45,6 +45,17 @@ Icon rules:
 - `currentColor` for every stroke, no CSS, no fonts;
 - the outline shape identifies the family, the glyph identifies the kind.
 
+## Working on the skills and the plugin
+
+The Claude Code plugin in `plugins/amn-spec/` holds copies of the skills. Edit the skills in `skills/`, then run:
+
+```bash
+python3 tools/sync_skill_assets.py                                      # copies shared files into the skills, and the skills into the plugin
+claude plugin validate ./plugins/amn-spec --profile directory --strict  # optional, needs Claude Code
+```
+
+When the plugin's files change, raise `version` in `plugins/amn-spec/.claude-plugin/plugin.json`. People who already have the plugin only get an update when the version changes.
+
 ## Style for the spec
 
 - Plain words and full sentences. Define a term the first time it appears.

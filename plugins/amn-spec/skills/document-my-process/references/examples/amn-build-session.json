@@ -1,0 +1,343 @@
+{
+  "amn": "0.2",
+  "meta": {
+    "title": "Building the AMN reference implementation"
+  },
+  "mode": "run",
+  "elements": [
+    {
+      "id": "large",
+      "kind": "model",
+      "label": "Large model",
+      "hosting": "vendor-api"
+    },
+    {
+      "id": "start",
+      "kind": "start",
+      "label": "Maintainer asks for the full build",
+      "trigger": "human",
+      "channel": "chat"
+    },
+    {
+      "id": "cloud",
+      "kind": "environment",
+      "label": "Cloud coding sandbox",
+      "env": "sandbox",
+      "isolation": "container",
+      "egress": "allowlist",
+      "lifetime": "ephemeral"
+    },
+    {
+      "id": "lead",
+      "kind": "agent",
+      "label": "Lead agent",
+      "in": "cloud",
+      "model": "large"
+    },
+    {
+      "id": "brief",
+      "kind": "prompt",
+      "label": "brief",
+      "in": "cloud"
+    },
+    {
+      "id": "pr",
+      "kind": "artifact",
+      "label": "pr",
+      "in": "cloud"
+    },
+    {
+      "id": "js",
+      "kind": "agent",
+      "label": "JS core",
+      "in": "cloud",
+      "model": "large"
+    },
+    {
+      "id": "py",
+      "kind": "agent",
+      "label": "Python core",
+      "in": "cloud",
+      "model": "large"
+    },
+    {
+      "id": "rend",
+      "kind": "agent",
+      "label": "Renderer and viewer",
+      "in": "cloud",
+      "model": "large"
+    },
+    {
+      "id": "libs",
+      "kind": "agent",
+      "label": "Editor libraries",
+      "in": "cloud",
+      "model": "large"
+    },
+    {
+      "id": "shell",
+      "kind": "tool",
+      "label": "Shell and test runners",
+      "in": "cloud",
+      "side": "write",
+      "provider": "builtin"
+    },
+    {
+      "id": "spec",
+      "kind": "store",
+      "label": "spec",
+      "in": "cloud"
+    },
+    {
+      "id": "tests",
+      "kind": "gate",
+      "label": "All tests pass",
+      "in": "cloud",
+      "by": "code"
+    },
+    {
+      "id": "third-party",
+      "kind": "environment",
+      "trust": "third-party"
+    },
+    {
+      "id": "git",
+      "kind": "mcp-server",
+      "label": "Git host",
+      "in": "third-party",
+      "transport": "http"
+    },
+    {
+      "id": "git.push",
+      "kind": "tool",
+      "label": "push",
+      "in": "third-party",
+      "side": "write",
+      "server": "git"
+    },
+    {
+      "id": "git.open_pr",
+      "kind": "tool",
+      "label": "open_pr",
+      "in": "third-party",
+      "side": "write",
+      "server": "git"
+    },
+    {
+      "id": "review",
+      "kind": "gate",
+      "label": "Maintainer reviews the PR"
+    },
+    {
+      "id": "end-artifact",
+      "kind": "end",
+      "label": "Pull request",
+      "outcome": "artifact"
+    },
+    {
+      "id": "end-failed",
+      "kind": "end",
+      "label": "Changes requested",
+      "outcome": "failed"
+    }
+  ],
+  "connectors": [
+    {
+      "from": "brief",
+      "to": "lead",
+      "kind": "read"
+    },
+    {
+      "from": "lead",
+      "to": "pr",
+      "kind": "write"
+    },
+    {
+      "from": "spec",
+      "to": "shell",
+      "kind": "read"
+    },
+    {
+      "from": "start",
+      "to": "lead",
+      "kind": "sequence"
+    },
+    {
+      "from": "lead",
+      "to": "shell",
+      "kind": "invoke"
+    },
+    {
+      "from": "lead",
+      "to": "js",
+      "kind": "delegate"
+    },
+    {
+      "from": "lead",
+      "to": "py",
+      "kind": "delegate"
+    },
+    {
+      "from": "lead",
+      "to": "rend",
+      "kind": "delegate"
+    },
+    {
+      "from": "lead",
+      "to": "libs",
+      "kind": "delegate"
+    },
+    {
+      "from": "js",
+      "to": "tests",
+      "kind": "sequence"
+    },
+    {
+      "from": "py",
+      "to": "tests",
+      "kind": "sequence"
+    },
+    {
+      "from": "rend",
+      "to": "tests",
+      "kind": "sequence"
+    },
+    {
+      "from": "libs",
+      "to": "tests",
+      "kind": "sequence"
+    },
+    {
+      "from": "tests",
+      "to": "lead",
+      "kind": "sequence"
+    },
+    {
+      "from": "lead",
+      "to": "review",
+      "kind": "sequence"
+    },
+    {
+      "from": "lead",
+      "to": "git.push",
+      "kind": "invoke",
+      "label": "push branch"
+    },
+    {
+      "from": "lead",
+      "to": "git.open_pr",
+      "kind": "invoke",
+      "label": "open PR"
+    },
+    {
+      "from": "review",
+      "to": "end-artifact",
+      "kind": "sequence",
+      "label": "approved"
+    },
+    {
+      "from": "review",
+      "to": "end-failed",
+      "kind": "sequence",
+      "label": "rejected"
+    }
+  ],
+  "run": {
+    "steps": [
+      {
+        "n": 1,
+        "from": "start",
+        "to": "lead",
+        "kind": "sequence",
+        "summary": "Received the request",
+        "phase": "Plan"
+      },
+      {
+        "n": 2,
+        "from": "lead",
+        "to": "shell",
+        "kind": "invoke",
+        "summary": "Read the spec and existing scaffold",
+        "phase": "Plan"
+      },
+      {
+        "n": 3,
+        "from": "lead",
+        "summary": "Wrote the model reference, schema and conformance fixtures",
+        "phase": "Plan"
+      },
+      {
+        "n": 4,
+        "from": "lead",
+        "to": "js",
+        "kind": "delegate",
+        "summary": "Delegated the parser, printer and linter",
+        "phase": "Build"
+      },
+      {
+        "n": 5,
+        "from": "lead",
+        "to": "py",
+        "kind": "delegate",
+        "summary": "Delegated the Python port",
+        "phase": "Build"
+      },
+      {
+        "n": 6,
+        "from": "lead",
+        "to": "rend",
+        "kind": "delegate",
+        "summary": "Delegated layout, SVG rendering and the viewer",
+        "phase": "Build"
+      },
+      {
+        "n": 7,
+        "from": "lead",
+        "to": "libs",
+        "kind": "delegate",
+        "summary": "Delegated draw.io and Excalidraw libraries",
+        "phase": "Build"
+      },
+      {
+        "n": 8,
+        "from": "js",
+        "to": "tests",
+        "kind": "sequence",
+        "summary": "Collected results from all four helpers",
+        "phase": "Verify"
+      },
+      {
+        "n": 9,
+        "from": "tests",
+        "to": "lead",
+        "kind": "sequence",
+        "summary": "Every test suite passed",
+        "phase": "Verify"
+      },
+      {
+        "n": 10,
+        "from": "lead",
+        "to": "git.push",
+        "kind": "invoke",
+        "summary": "Pushed the branch",
+        "phase": "Ship"
+      },
+      {
+        "n": 11,
+        "from": "lead",
+        "to": "git.open_pr",
+        "kind": "invoke",
+        "summary": "Opened the pull request",
+        "phase": "Ship"
+      },
+      {
+        "n": 12,
+        "from": "lead",
+        "to": "review",
+        "kind": "sequence",
+        "summary": "Handed the pull request to the maintainer",
+        "phase": "Ship"
+      }
+    ]
+  }
+}

@@ -1,0 +1,14 @@
+{
+  "name": "amn-spec",
+  "displayName": "AMN (Agent Modelling Notation)",
+  "version": "0.2.0",
+  "description": "Draw AI agents and workflows as clear, checked diagrams: design a new system with Claude, or have Claude document its own setup or run.",
+  "author": { "name": "AMN (Agent Modelling Notation)", "url": "https://amn-spec.org" },
+  "homepage": "https://amn-spec.org",
+  "repository": "https://github.com/amn-spec/amn-spec",
+  "license": "MIT",
+  "keywords": ["amn", "agents", "diagrams", "architecture", "documentation", "workflow", "drawio", "lucid"],
+  "icon": "./logo.png",
+  "documentationUrl": "https://amn-spec.org",
+  "supportUrl": "https://github.com/amn-spec/amn-spec/issues"
+}
