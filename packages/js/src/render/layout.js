@@ -10,7 +10,8 @@ import { modelsOf, gatewayPlaces, gateBy, capText, internetText, ORDER_KINDS } f
 import { unguardedWrites } from '../lint.js';
 import { textWidth, wrapText } from './glyphs.js';
 import { astar, occupy, simplify, pathHits } from './route.js';
-import { tidy } from './tidy.js';
+import { LABEL_GAP, LINE_GAP, MAX_STEPS, tidy } from './tidy.js';
+import { crowding } from './crowding.js';
 import { collapse, placeRows } from './collapse.js';
 
 // ---------------------------------------------------------------- mode
@@ -321,12 +322,9 @@ function metrics(el, kind, extra) {
 
 // ---------------------------------------------------------------- graph
 
-const GAP_RANK_Y = 30;
-const SAT_GAP_Y = 36;
-const SAT_GAP_X = 30;
-const MIN_CHANNEL = 56;
 const rowLine = (e) => e.fromRow != null || e.toRow != null; // an end sits at a row of a collapsed agent
-const TRACK = 12;
+const TRACK = LINE_GAP;
+const ROOMS = [1, 1.3, 1.6]; // space between shapes, on each try at a crowded drawing
 const PAD = { x: 26, top: 26, bottom: 26 };
 const MARGIN = 24;
 const GATEWAY_GAP = 36; // between a gateway and the models below it
@@ -549,9 +547,49 @@ const mean = (a) => a.reduce((s, x) => s + x, 0) / a.length;
  * @returns {{width, height, view, nodes: Object, containers: Object, edges: object[], band: object|null}}
  */
 export function layout(model, opts = {}) {
+  const busy = new Set(); // agents whose lines do not fit on a plain box
+  let best = null, steps = 0;
+  for (const room of ROOMS) {
+    const { steps: took, ...L } = layoutOnce(model, opts, room, busy);
+    steps += took;
+    const c = crowding(L);
+    const score = c.score + c.crossings;
+    // a roomier drawing has to be clearer, not just bigger
+    if (!best || score < best.score) best = { L, score };
+    // very big drawings get fewer tries, so that they still draw quickly
+    if (!c.score || steps > 2 * MAX_STEPS) break;
+    for (const { a, b } of c.lines) for (const id of [a.from, a.to]) if (id === b.from || id === b.to) busy.add(id);
+  }
+  return best.L;
+}
+
+/** Make the boxes of busy agents big enough for each kind of line to have a place of its own. */
+function growBusy(nodes, edges, busy) {
+  for (const id of busy) {
+    const n = nodes.get(id);
+    if (!n || n.m.shape !== 'act' || n.m.rows) continue;
+    const kinds = new Set();
+    let under = 0;
+    for (const e of edges) {
+      if ((e.from !== id && e.to !== id) || e.kind === 'runs-on') continue;
+      const other = e.from === id ? e.to : e.from;
+      const own = edges.filter((q) => q.from === other || q.to === other).length <= 2;
+      // what only this agent uses sits above or below it, so those lines take width, not height
+      if (own && ['context', 'capability'].includes(nodes.get(other).fam)) under++;
+      else kinds.add(e.from === id ? `out ${e.kind}` : `in ${e.kind === 'sequence' ? e.from : e.kind}`);
+    }
+    n.m.h = Math.max(n.m.h, Math.min(150, (LINE_GAP + 4) * (kinds.size + 1)));
+    n.m.w = Math.max(n.m.w, Math.min(260, 30 * (kinds.size + Math.min(3, under) + 1)));
+  }
+}
+
+/** One try: `room` stretches the space between shapes, and the agents in `busy` get bigger boxes. */
+function layoutOnce(model, opts, room, busy) {
+  const GAP_RANK_Y = 30 * room, SAT_GAP_Y = Math.round(36 * room), SAT_GAP_X = Math.round(30 * room), MIN_CHANNEL = 56 * room;
   const vf = viewFilter(model, opts.view);
   const G = buildGraph(model, vf, opts.collapsed === true);
   const { nodes, containers, edges } = G;
+  growBusy(nodes, edges, busy);
   const contextView = vf.type === 'context';
 
   // children per container (null = root)
@@ -1528,6 +1566,7 @@ export function layout(model, opts = {}) {
   }
 
   // 5. take up lines that overlap, crowd or cross others and route them again
+  let steps;
   {
     const flat = { act: [0, 0], cap: [22, 22], doc: [4, 4], cyl: [8, 8], slab: [20, 20], hook: [14, 4] };
     /** Every port a line may use on a shape, with sides in order of preference. */
@@ -1551,15 +1590,15 @@ export function layout(model, opts = {}) {
         if (n.m.rows && across) { for (const d of [0, -13, 13]) if (!d || side === 'l' || !n.m.badge || d > 0) add((n.m.head / 2 + d) / n.h); return; }
         if (tips(n) || !flat[n.m.shape] || (across && ['cap', 'slab', 'hook'].includes(n.m.shape))) { add(0.5); return; }
         const len = across ? n.h : n.w;
-        let lo = across ? 12 : flat[n.m.shape][0] + 12, hi = len - (across ? 12 : flat[n.m.shape][1] + 12);
+        let lo = across ? 8 : flat[n.m.shape][0] + 12, hi = len - (across ? 8 : flat[n.m.shape][1] + 12);
         if (side === 'u') {
           if (n.m.badge) hi = Math.min(hi, n.w - n.m.badgeW - 2);
           if (n.m.lock || n.m.untrusted || n.m.det) lo = Math.max(lo, n.m.untrusted && (n.m.lock || n.m.det) ? 44 : 20);
         }
         if (across && side === 'r' && n.m.badge) lo = Math.max(lo, 18);
         const loop = side === 'd' && n.m.loop ? n.m.loopW / 2 + 6 : 0;
-        const spots = [len / 2];
-        for (let d = 14; d <= len / 2; d += 14) spots.push(len / 2 - d, len / 2 + d);
+        const spots = [len / 2, lo, hi];
+        for (let d = LINE_GAP; d <= len / 2; d += LINE_GAP) spots.push(len / 2 - d, len / 2 + d);
         // in line with the other end, so the line can run straight
         for (const v of towards) spots.push(across ? v.y - n.y : v.x - n.x);
         const seen = [];
@@ -1599,12 +1638,13 @@ export function layout(model, opts = {}) {
       const marks = (e.order || []).length * ORDER_STEP;
       if (marks) label = label ? { w: label.w + marks + 12, h: label.h } : { w: marks, h: 20 };
       const line = { e, all: [e], points: r.points, label,
-        borders: containerRects.map((c) => ({ x: c.x, y: c.y, w: c.w, h: c.h, allowed: r.how === 'runs' || allowed.has(c.id) })),
+        borders: [...containerRects.map((c) => ({ x: c.x, y: c.y, w: c.w, h: c.h, allowed: r.how === 'runs' || allowed.has(c.id) })),
+          ...(band ? [{ x: band.x, y: band.y, w: band.w, h: band.h, allowed: true }] : [])],
         starts: () => portsOf(a, ss, [centre(b), ...others(b)], null, false, e.fromRow), ends: () => portsOf(b, ts, [centre(a), ...others(a)], label, true, e.toRow) };
       lines.set(key, line);
     }
     const obstacles = [...nodeRects, ...tabRects].map((r) => ({ x: r.x - 8, y: r.y - 8, w: r.w + 16, h: r.h + 16 }));
-    tidy({ lines: [...lines.values()], obstacles, bounds: { x0: 0, y0: 0, x1: width, y1: height } });
+    steps = tidy({ lines: [...lines.values()], obstacles, bounds: { x0: 0, y0: 0, x1: width, y1: height } });
     for (const l of lines.values()) if (l.moved) for (const e of l.all) routed.set(e, { points: l.points, how: routed.get(e).how === 'sat' ? 'sat' : 'tidy' });
   }
 
@@ -1626,7 +1666,9 @@ export function layout(model, opts = {}) {
 
   // ---------- labels, gates, numbers
   const placedLabels = [];
-  const labelObstacles = Object.values(outNodes).map((n) => n.fp);
+  // a shape named underneath is narrower than its name, which leaves room beside it
+  const labelObstacles = Object.values(outNodes).flatMap((n) => (n.m.inside || !n.m.labelH ? [n.fp]
+    : [{ x: n.x, y: n.fp.y, w: n.w, h: n.y + n.h - n.fp.y }, { x: n.fp.x, y: n.y + n.h, w: n.fp.w, h: n.m.labelH }]));
   for (const c of Object.values(outContainers)) {
     labelObstacles.push({ x: c.x, y: c.y - 3, w: c.w, h: 6 }, { x: c.x, y: c.y + c.h - 3, w: c.w, h: 6 },
       { x: c.x - 3, y: c.y, w: 6, h: c.h }, { x: c.x + c.w - 3, y: c.y, w: 6, h: c.h });
@@ -1710,6 +1752,10 @@ export function layout(model, opts = {}) {
         // a covered arrowhead hides which way the line goes
         const tip = pts[pts.length - 1];
         if (Math.abs(tip[0] - c[0]) < lb.w / 2 + 10 && Math.abs(tip[1] - c[1]) < lb.h / 2 + 10) sum += 300;
+        // close is not as bad as covered, but the label still looks like someone else's
+        const wide = { x: x - LABEL_GAP, y: y - LABEL_GAP, w: lb.w + 2 * LABEL_GAP, h: lb.h + 2 * LABEL_GAP };
+        for (const p of otherLines) if (pathHits(p, [wide])) sum += 40;
+        for (const q of [...labelObstacles, ...placedLabels]) if (Math.min(wide.x + wide.w, q.x + q.w) > Math.max(wide.x, q.x) && Math.min(wide.y + wide.h, q.y + q.h) > Math.max(wide.y, q.y)) sum += 12;
         for (const p of otherLines) if (pathHits(p, [{ x: x + 2, y: y + 2, w: lb.w - 4, h: lb.h - 4 }])) sum += 600;
         return sum;
       };
@@ -1746,7 +1792,7 @@ export function layout(model, opts = {}) {
   }
   outEdges.sort((p, q) => p.connectorIndex - q.connectorIndex);
 
-  return { width: Math.ceil(width), height: Math.ceil(height), view: vf, nodes: outNodes, containers: outContainers, edges: outEdges, band, collapsed: opts.collapsed === true };
+  return { steps, width: Math.ceil(width), height: Math.ceil(height), view: vf, nodes: outNodes, containers: outContainers, edges: outEdges, band, collapsed: opts.collapsed === true };
 }
 
 export function pointAlongPath(pts, t) {

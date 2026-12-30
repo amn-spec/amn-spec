@@ -6,10 +6,12 @@
 import { DIRS, DIR_INDEX, Heap, simplify } from './route.js';
 
 /** The space kept between two lines that do not belong together. */
-export const LINE_GAP = 12;
-const NEAR = 3; // per pixel run closer than LINE_GAP to another line
+export const LINE_GAP = 20;
+/** The space kept around a label. */
+export const LABEL_GAP = 8;
+const NEAR = 5; // per pixel run closer than LINE_GAP to another line
 const OVER = 9; // per pixel drawn on top of another line
-const CROSS = 90; // per crossing
+const CROSS = 130; // per crossing
 const JOIN = 0.35; // discount per pixel shared with a line of the same fan
 const BEND = 28;
 const SHORT = 30; // for a jog too short to read as a turn
@@ -18,11 +20,15 @@ const HUG_GAP = 9;
 const NO_ROOM = 140; // when the label has no stretch of line to itself
 const MAX_PASSES = 8;
 // Steps of search allowed for one diagram. Counted, not timed, so the drawing is the same on every machine.
-const MAX_STEPS = 1200000;
+export const MAX_STEPS = 1200000;
 const OPPOSITE = { r: 'l', l: 'r', u: 'd', d: 'u' };
 
-/** Two connectors of one fan-out or fan-in: these may share a trunk. In a collapsed box each row is an end of its own. */
+/**
+ * Two connectors of one fan-out or fan-in: these may share a trunk. In a collapsed box each row is an end of its own.
+ * Lines from different shapes that carry a label do not merge, or nobody could tell which label goes with which.
+ */
 export function sameFan(a, b) {
+  if (a.from !== b.from && (a.label || b.label)) return false;
   return a.kind === b.kind && ((a.from === b.from && a.fromRow === b.fromRow) || (a.to === b.to && a.toRow === b.toRow));
 }
 
@@ -49,7 +55,7 @@ function stretchCost(c, a, b, parallel, across) {
     cost += ov * (gap < 3 ? OVER : NEAR);
   }
   // a line may branch off a trunk of its own fan, so only other lines count as crossed
-  for (const s of across) if (!s.fan && s.c >= a && s.c < b && s.a < c - 0.01 && s.b > c + 0.01) cost += s.label ? 2 * CROSS : CROSS;
+  for (const s of across) if (!s.fan && !s.edge && s.c >= a && s.c < b && s.a < c - 0.01 && s.b > c + 0.01) cost += s.label ? 2 * CROSS : CROSS;
   return cost - joined * JOIN;
 }
 
@@ -57,7 +63,7 @@ function stretchCost(c, a, b, parallel, across) {
 function hugCost(obstacles, h, c, a, b) {
   let cost = 0;
   for (const r of obstacles) {
-    const [lo, hi, p0, p1] = h ? [r.y, r.y + r.h, r.x, r.x + r.w] : [r.x, r.x + r.w, r.y, r.y + r.h];
+    const lo = h ? r.y : r.x, hi = lo + (h ? r.h : r.w), p0 = h ? r.x : r.y, p1 = p0 + (h ? r.w : r.h);
     if (c > lo - HUG_GAP && c < hi + HUG_GAP && (c <= lo || c >= hi)) cost += Math.max(0, Math.min(b, p1) - Math.max(a, p0)) * HUG;
   }
   return cost;
@@ -66,13 +72,11 @@ function hugCost(obstacles, h, c, a, b) {
 function borderCost(borders, h, c, a, b) {
   let cost = 0;
   for (const r of borders) {
-    const [lo, hi, p0, p1] = h ? [r.y, r.y + r.h, r.x, r.x + r.w] : [r.x, r.x + r.w, r.y, r.y + r.h];
-    if (c > lo && c < hi) for (const p of [p0, p1]) if (p >= a && p < b) cost += r.allowed ? 4 : 600;
+    const lo = h ? r.y : r.x, hi = lo + (h ? r.h : r.w), p0 = h ? r.x : r.y, p1 = p0 + (h ? r.w : r.h);
+    if (c > lo && c < hi) cost += ((p0 >= a && p0 < b ? 1 : 0) + (p1 >= a && p1 < b ? 1 : 0)) * (r.allowed ? 4 : 600);
     // a line drawn along the edge of a box reads as part of the box
-    for (const e of [lo, hi]) {
-      const ov = Math.min(b, p1) - Math.max(a, p0);
-      if (ov > 0 && Math.abs(c - e) < LINE_GAP) cost += ov * NEAR;
-    }
+    const ov = Math.min(b, p1) - Math.max(a, p0);
+    if (ov > 0) cost += ((Math.abs(c - lo) < LINE_GAP ? 1 : 0) + (Math.abs(c - hi) < LINE_GAP ? 1 : 0)) * ov * NEAR;
   }
   return cost;
 }
@@ -83,11 +87,11 @@ const isJog = (segs, i) => i > 0 && i < segs.length - 1 && segs[i].b - segs[i].a
 function hasRoom(points, label, hs, vs) {
   if (!label) return true;
   for (const s of segmentsOf(points)) {
-    const need = s.h ? label.w + 16 : label.h + 14, half = (s.h ? label.h : label.w) / 2;
+    const need = s.h ? label.w + 16 : label.h + 14, half = (s.h ? label.h : label.w) / 2 + LABEL_GAP;
     if (s.b - s.a < need) continue;
     const taken = [[s.b, s.b]];
-    for (const o of s.h ? hs : vs) if (Math.abs(o.c - s.c) < half) taken.push([o.a, o.b]);
-    for (const o of s.h ? vs : hs) if (o.a < s.c + half && o.b > s.c - half) taken.push([o.c, o.c]);
+    for (const o of s.h ? hs : vs) if (!o.edge && Math.abs(o.c - s.c) < half) taken.push([o.a, o.b]);
+    for (const o of s.h ? vs : hs) if (!o.edge && o.a < s.c + half && o.b > s.c - half) taken.push([o.c, o.c]);
     taken.sort((p, q) => p[0] - q[0]);
     let free = s.a;
     for (const [a, b] of taken) {
@@ -146,8 +150,16 @@ function search({ starts, ends, obstacles, borders, hs, vs, bounds, work }) {
     rawX.push(r.x - 14, r.x + 14, r.x + r.w - 14, r.x + r.w + 14);
     rawY.push(r.y - 14, r.y + 14, r.y + r.h - 14, r.y + r.h + 14);
   }
-  for (const s of vs) { rawX.push(s.c - LINE_GAP, s.c + LINE_GAP); if (s.fan) must[0].push(s.c); }
-  for (const s of hs) { rawY.push(s.c - LINE_GAP, s.c + LINE_GAP); if (s.fan) must[1].push(s.c); }
+  for (const s of vs) {
+    if (s.edge) { rawX.push(s.c + s.edge * LINE_GAP); continue; }
+    rawX.push(s.c - LINE_GAP, s.c + LINE_GAP);
+    if (s.fan) must[0].push(s.c);
+  }
+  for (const s of hs) {
+    if (s.edge) { rawY.push(s.c + s.edge * LINE_GAP); continue; }
+    rawY.push(s.c - LINE_GAP, s.c + LINE_GAP);
+    if (s.fan) must[1].push(s.c);
+  }
   const grid = (raw, exact, lo, hi) => {
     const base = sortedLines([...raw, ...exact], lo, hi);
     const mids = [];
@@ -170,11 +182,12 @@ function search({ starts, ends, obstacles, borders, hs, vs, bounds, work }) {
     const par = (h ? hs : vs).filter((s) => Math.abs(s.c - c) < LINE_GAP);
     const acr = (h ? vs : hs).filter((s) => s.a < c && s.b > c);
     const near = obstacles.filter((r) => (h ? c > r.y - HUG_GAP && c < r.y + r.h + HUG_GAP : c > r.x - HUG_GAP && c < r.x + r.w + HUG_GAP));
+    const rims = borders.filter((r) => (h ? c > r.y - LINE_GAP && c < r.y + r.h + LINE_GAP : c > r.x - LINE_GAP && c < r.x + r.w + LINE_GAP));
     const out = new Float64Array(along.length);
     for (let i = 0; i + 1 < along.length; i++) {
       const a = along[i], b = along[i + 1];
       out[i] = blocks.some(([p, q]) => b > p && a < q) ? Infinity
-        : b - a + borderCost(borders, h, c, a, b) + hugCost(near, h, c, a, b) + stretchCost(c, a, b, par, acr);
+        : b - a + borderCost(rims, h, c, a, b) + hugCost(near, h, c, a, b) + stretchCost(c, a, b, par, acr);
     }
     return (store[k] = out);
   };
@@ -254,6 +267,7 @@ function search({ starts, ends, obstacles, borders, hs, vs, bounds, work }) {
  *         and label is the size {w, h} of its label, if any
  *  obstacles: [{x, y, w, h}] shapes to go around, already inflated
  *  bounds: {x0, y0, x1, y1}
+ * @returns {number} the steps of search it took
  */
 export function tidy({ lines, obstacles, bounds }) {
   const pieces = new Map(lines.map((l) => [l, segmentsOf(l.points)]));
@@ -274,6 +288,9 @@ export function tidy({ lines, obstacles, bounds }) {
         if (s.a < kept[0]) list.push({ c: s.c, a: s.a, b: kept[0], fan });
         if (s.b > kept[1]) list.push({ c: s.c, a: kept[1], b: s.b, fan });
         list.push({ c: s.c, a: kept[0], b: kept[1], fan: fan && !forks, label: true });
+        // a label is wider than its line: lines beside it keep off its edge, not only off the line
+        const out = (s.h ? o.label.h : o.label.w) / 2 + LABEL_GAP - LINE_GAP;
+        if (out > 0) for (const side of [-1, 1]) list.push({ c: s.c + side * out, a: kept[0], b: kept[1], fan: false, edge: side });
       });
     }
     return { hs, vs };
@@ -292,7 +309,7 @@ export function tidy({ lines, obstacles, bounds }) {
       .filter((q) => q.bad > 20).sort((a, b) => b.bad - a.bad || a.i - b.i);
     let changed = false;
     for (const { l } of queue) {
-      if (work.steps > MAX_STEPS) return;
+      if (work.steps > MAX_STEPS) return work.steps;
       const { hs, vs } = others(l);
       if (triedAt.get(l) === moves || clash(l.points, hs, vs, l.label) <= 20) continue;
       const starts = l.starts(), ends = l.ends();
@@ -312,4 +329,5 @@ export function tidy({ lines, obstacles, bounds }) {
     }
     if (!changed) break; // everything is as clear as it will get
   }
+  return work.steps;
 }
