@@ -60,16 +60,23 @@ inside are dropped.
    between the same two elements are merged with ` · `. A gate mark is drawn
    only on the calls the `unguarded-write` lint rule flags.
 9. **Clearing up.** `src/render/tidy.js` then scores every line: pixels run on
-   top of or within 12 px of another line, crossings, bends, short jogs, running
+   top of or within 20 px of another line or 8 px of its label, crossings, bends, short jogs, running
    along a box or a shape, and whether its label has a stretch of line to
    itself. Lines that score badly are taken up, worst first, and routed again
    around the rest, with a choice of ports along each side; a new route is kept
    only if it scores better. Only lines of one fan (same kind, and the same
    source or the same target) may share a trunk, and a fan forks early enough
-   to leave room for the labels on its branches. The work is capped by a count
+   to leave room for the labels on its branches. Lines from different shapes
+   that carry a label each get an arrowhead of their own. The work is capped by a count
    of search steps, not by time, so the drawing never depends on the machine.
    Last, lines into the top of an MCP server stop at its back plate, and labels
    are placed clear of arrowheads, so every line shows which way it goes.
+10. **Making room.** `src/render/crowding.js` measures the result. If lines still
+   run closer than 20 px, or a label has less than 8 px to itself, the whole
+   layout is done again with a bigger box for each agent whose lines did not
+   fit, and 1.3 then 1.6 times the space between shapes. The clearest drawing
+   wins. A clear drawing is never stretched, and a very big one gets fewer
+   tries, again counted in search steps.
 
 The output is deterministic: no randomness, stable sorts, and model order as
 the tie-breaker.

@@ -1,7 +1,7 @@
 {
   "name": "amn-spec",
   "displayName": "AMN (Agent Modelling Notation)",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "Draw AI agents and workflows as clear, checked diagrams: design a new system with Claude, or have Claude document its own setup or run.",
   "author": { "name": "AMN (Agent Modelling Notation)", "url": "https://amn-spec.org" },
   "homepage": "https://amn-spec.org",

@@ -1647,10 +1647,12 @@ const __m10 = (function () {
 const DIRS = __m9.DIRS; const DIR_INDEX = __m9.DIR_INDEX; const Heap = __m9.Heap; const simplify = __m9.simplify;
 
 /** The space kept between two lines that do not belong together. */
-const LINE_GAP = 12;
-const NEAR = 3; // per pixel run closer than LINE_GAP to another line
+const LINE_GAP = 20;
+/** The space kept around a label. */
+const LABEL_GAP = 8;
+const NEAR = 5; // per pixel run closer than LINE_GAP to another line
 const OVER = 9; // per pixel drawn on top of another line
-const CROSS = 90; // per crossing
+const CROSS = 130; // per crossing
 const JOIN = 0.35; // discount per pixel shared with a line of the same fan
 const BEND = 28;
 const SHORT = 30; // for a jog too short to read as a turn
@@ -1662,8 +1664,12 @@ const MAX_PASSES = 8;
 const MAX_STEPS = 1200000;
 const OPPOSITE = { r: 'l', l: 'r', u: 'd', d: 'u' };
 
-/** Two connectors of one fan-out or fan-in: these may share a trunk. In a collapsed box each row is an end of its own. */
+/**
+ * Two connectors of one fan-out or fan-in: these may share a trunk. In a collapsed box each row is an end of its own.
+ * Lines from different shapes that carry a label do not merge, or nobody could tell which label goes with which.
+ */
 function sameFan(a, b) {
+  if (a.from !== b.from && (a.label || b.label)) return false;
   return a.kind === b.kind && ((a.from === b.from && a.fromRow === b.fromRow) || (a.to === b.to && a.toRow === b.toRow));
 }
 
@@ -1690,7 +1696,7 @@ function stretchCost(c, a, b, parallel, across) {
     cost += ov * (gap < 3 ? OVER : NEAR);
   }
   // a line may branch off a trunk of its own fan, so only other lines count as crossed
-  for (const s of across) if (!s.fan && s.c >= a && s.c < b && s.a < c - 0.01 && s.b > c + 0.01) cost += s.label ? 2 * CROSS : CROSS;
+  for (const s of across) if (!s.fan && !s.edge && s.c >= a && s.c < b && s.a < c - 0.01 && s.b > c + 0.01) cost += s.label ? 2 * CROSS : CROSS;
   return cost - joined * JOIN;
 }
 
@@ -1698,7 +1704,7 @@ function stretchCost(c, a, b, parallel, across) {
 function hugCost(obstacles, h, c, a, b) {
   let cost = 0;
   for (const r of obstacles) {
-    const [lo, hi, p0, p1] = h ? [r.y, r.y + r.h, r.x, r.x + r.w] : [r.x, r.x + r.w, r.y, r.y + r.h];
+    const lo = h ? r.y : r.x, hi = lo + (h ? r.h : r.w), p0 = h ? r.x : r.y, p1 = p0 + (h ? r.w : r.h);
     if (c > lo - HUG_GAP && c < hi + HUG_GAP && (c <= lo || c >= hi)) cost += Math.max(0, Math.min(b, p1) - Math.max(a, p0)) * HUG;
   }
   return cost;
@@ -1707,13 +1713,11 @@ function hugCost(obstacles, h, c, a, b) {
 function borderCost(borders, h, c, a, b) {
   let cost = 0;
   for (const r of borders) {
-    const [lo, hi, p0, p1] = h ? [r.y, r.y + r.h, r.x, r.x + r.w] : [r.x, r.x + r.w, r.y, r.y + r.h];
-    if (c > lo && c < hi) for (const p of [p0, p1]) if (p >= a && p < b) cost += r.allowed ? 4 : 600;
+    const lo = h ? r.y : r.x, hi = lo + (h ? r.h : r.w), p0 = h ? r.x : r.y, p1 = p0 + (h ? r.w : r.h);
+    if (c > lo && c < hi) cost += ((p0 >= a && p0 < b ? 1 : 0) + (p1 >= a && p1 < b ? 1 : 0)) * (r.allowed ? 4 : 600);
     // a line drawn along the edge of a box reads as part of the box
-    for (const e of [lo, hi]) {
-      const ov = Math.min(b, p1) - Math.max(a, p0);
-      if (ov > 0 && Math.abs(c - e) < LINE_GAP) cost += ov * NEAR;
-    }
+    const ov = Math.min(b, p1) - Math.max(a, p0);
+    if (ov > 0) cost += ((Math.abs(c - lo) < LINE_GAP ? 1 : 0) + (Math.abs(c - hi) < LINE_GAP ? 1 : 0)) * ov * NEAR;
   }
   return cost;
 }
@@ -1724,11 +1728,11 @@ const isJog = (segs, i) => i > 0 && i < segs.length - 1 && segs[i].b - segs[i].a
 function hasRoom(points, label, hs, vs) {
   if (!label) return true;
   for (const s of segmentsOf(points)) {
-    const need = s.h ? label.w + 16 : label.h + 14, half = (s.h ? label.h : label.w) / 2;
+    const need = s.h ? label.w + 16 : label.h + 14, half = (s.h ? label.h : label.w) / 2 + LABEL_GAP;
     if (s.b - s.a < need) continue;
     const taken = [[s.b, s.b]];
-    for (const o of s.h ? hs : vs) if (Math.abs(o.c - s.c) < half) taken.push([o.a, o.b]);
-    for (const o of s.h ? vs : hs) if (o.a < s.c + half && o.b > s.c - half) taken.push([o.c, o.c]);
+    for (const o of s.h ? hs : vs) if (!o.edge && Math.abs(o.c - s.c) < half) taken.push([o.a, o.b]);
+    for (const o of s.h ? vs : hs) if (!o.edge && o.a < s.c + half && o.b > s.c - half) taken.push([o.c, o.c]);
     taken.sort((p, q) => p[0] - q[0]);
     let free = s.a;
     for (const [a, b] of taken) {
@@ -1787,8 +1791,16 @@ function search({ starts, ends, obstacles, borders, hs, vs, bounds, work }) {
     rawX.push(r.x - 14, r.x + 14, r.x + r.w - 14, r.x + r.w + 14);
     rawY.push(r.y - 14, r.y + 14, r.y + r.h - 14, r.y + r.h + 14);
   }
-  for (const s of vs) { rawX.push(s.c - LINE_GAP, s.c + LINE_GAP); if (s.fan) must[0].push(s.c); }
-  for (const s of hs) { rawY.push(s.c - LINE_GAP, s.c + LINE_GAP); if (s.fan) must[1].push(s.c); }
+  for (const s of vs) {
+    if (s.edge) { rawX.push(s.c + s.edge * LINE_GAP); continue; }
+    rawX.push(s.c - LINE_GAP, s.c + LINE_GAP);
+    if (s.fan) must[0].push(s.c);
+  }
+  for (const s of hs) {
+    if (s.edge) { rawY.push(s.c + s.edge * LINE_GAP); continue; }
+    rawY.push(s.c - LINE_GAP, s.c + LINE_GAP);
+    if (s.fan) must[1].push(s.c);
+  }
   const grid = (raw, exact, lo, hi) => {
     const base = sortedLines([...raw, ...exact], lo, hi);
     const mids = [];
@@ -1811,11 +1823,12 @@ function search({ starts, ends, obstacles, borders, hs, vs, bounds, work }) {
     const par = (h ? hs : vs).filter((s) => Math.abs(s.c - c) < LINE_GAP);
     const acr = (h ? vs : hs).filter((s) => s.a < c && s.b > c);
     const near = obstacles.filter((r) => (h ? c > r.y - HUG_GAP && c < r.y + r.h + HUG_GAP : c > r.x - HUG_GAP && c < r.x + r.w + HUG_GAP));
+    const rims = borders.filter((r) => (h ? c > r.y - LINE_GAP && c < r.y + r.h + LINE_GAP : c > r.x - LINE_GAP && c < r.x + r.w + LINE_GAP));
     const out = new Float64Array(along.length);
     for (let i = 0; i + 1 < along.length; i++) {
       const a = along[i], b = along[i + 1];
       out[i] = blocks.some(([p, q]) => b > p && a < q) ? Infinity
-        : b - a + borderCost(borders, h, c, a, b) + hugCost(near, h, c, a, b) + stretchCost(c, a, b, par, acr);
+        : b - a + borderCost(rims, h, c, a, b) + hugCost(near, h, c, a, b) + stretchCost(c, a, b, par, acr);
     }
     return (store[k] = out);
   };
@@ -1895,6 +1908,7 @@ function search({ starts, ends, obstacles, borders, hs, vs, bounds, work }) {
  *         and label is the size {w, h} of its label, if any
  *  obstacles: [{x, y, w, h}] shapes to go around, already inflated
  *  bounds: {x0, y0, x1, y1}
+ * @returns {number} the steps of search it took
  */
 function tidy({ lines, obstacles, bounds }) {
   const pieces = new Map(lines.map((l) => [l, segmentsOf(l.points)]));
@@ -1915,6 +1929,9 @@ function tidy({ lines, obstacles, bounds }) {
         if (s.a < kept[0]) list.push({ c: s.c, a: s.a, b: kept[0], fan });
         if (s.b > kept[1]) list.push({ c: s.c, a: kept[1], b: s.b, fan });
         list.push({ c: s.c, a: kept[0], b: kept[1], fan: fan && !forks, label: true });
+        // a label is wider than its line: lines beside it keep off its edge, not only off the line
+        const out = (s.h ? o.label.h : o.label.w) / 2 + LABEL_GAP - LINE_GAP;
+        if (out > 0) for (const side of [-1, 1]) list.push({ c: s.c + side * out, a: kept[0], b: kept[1], fan: false, edge: side });
       });
     }
     return { hs, vs };
@@ -1933,7 +1950,7 @@ function tidy({ lines, obstacles, bounds }) {
       .filter((q) => q.bad > 20).sort((a, b) => b.bad - a.bad || a.i - b.i);
     let changed = false;
     for (const { l } of queue) {
-      if (work.steps > MAX_STEPS) return;
+      if (work.steps > MAX_STEPS) return work.steps;
       const { hs, vs } = others(l);
       if (triedAt.get(l) === moves || clash(l.points, hs, vs, l.label) <= 20) continue;
       const starts = l.starts(), ends = l.ends();
@@ -1953,9 +1970,72 @@ function tidy({ lines, obstacles, bounds }) {
     }
     if (!changed) break; // everything is as clear as it will get
   }
+  return work.steps;
 }
 
-return { LINE_GAP: LINE_GAP, sameFan: sameFan, segmentsOf: segmentsOf, tidy: tidy };
+return { LINE_GAP: LINE_GAP, LABEL_GAP: LABEL_GAP, MAX_STEPS: MAX_STEPS, sameFan: sameFan, segmentsOf: segmentsOf, tidy: tidy };
+})();
+
+// ---- src/render/crowding.js
+const __m11 = (function () {
+// How crowded a laid-out drawing is: lines too close to follow, and labels too
+// close to a line, a shape or another label to tell whose they are. layout()
+// uses it to decide when a drawing needs more room, and the tests to check it.
+
+const LABEL_GAP = __m10.LABEL_GAP; const LINE_GAP = __m10.LINE_GAP; const sameFan = __m10.sameFan; const segmentsOf = __m10.segmentsOf;
+
+const SHAPE_GAP = 4; // a label may sit nearer to a shape than to a line
+const RUN = 10; // lines may be close together for this many pixels, as at a turn
+
+const sameLine = (a, b) => a.from === b.from && a.to === b.to && a.kind === b.kind && a.fromRow === b.fromRow && a.toRow === b.toRow;
+
+/** Space between two boxes {x0, x1, y0, y1}; negative when they overlap. */
+const apart = (a, b) => Math.max(a.x0 - b.x1, b.x0 - a.x1, a.y0 - b.y1, b.y0 - a.y1);
+const boxOfPiece = (s) => (s.h ? { x0: s.a, x1: s.b, y0: s.c, y1: s.c } : { x0: s.c, x1: s.c, y0: s.a, y1: s.b });
+
+/**
+ * @param {ReturnType<import('./layout.js').layout>} L
+ * @returns {{lines: {a, b, gap}[], labels: {e, near, gap}[], crossings: number, score: number}}
+ *  lines: pairs of connectors that run too close; labels: labels without clear space,
+ *  where `near` is the connector or shape in the way; score: how bad the lines and labels are together, 0 when clear
+ */
+function crowding(L) {
+  const drawn = L.edges.map((e) => ({ e, segs: segmentsOf(e.points) }));
+  const lines = [], labels = [];
+  let crossings = 0;
+  drawn.forEach((p, i) => {
+    for (const q of drawn.slice(i + 1)) {
+      if (sameLine(p.e, q.e)) continue;
+      const fan = sameFan(p.e, q.e);
+      let gap = Infinity;
+      for (const s of p.segs) for (const t of q.segs) {
+        if (s.h === t.h) {
+          const d = Math.abs(s.c - t.c), along = Math.min(s.b, t.b) - Math.max(s.a, t.a);
+          if (along > RUN && !(fan && d < 0.6)) gap = Math.min(gap, d);
+        } else if (!fan && t.c > s.a + 1 && t.c < s.b - 1 && s.c > t.a + 1 && s.c < t.b - 1) crossings++;
+      }
+      if (gap < LINE_GAP - 0.6) lines.push({ a: p.e, b: q.e, gap });
+    }
+  });
+  const boxes = L.edges.filter((e) => e.labelPos).map((e) => {
+    const [x, y] = e.labelPos, { w, h } = e.labelBox;
+    return { e, x0: x - w / 2, x1: x + w / 2, y0: y - h / 2, y1: y + h / 2 };
+  });
+  boxes.forEach((b, i) => {
+    let worst = null;
+    const see = (near, gap, need) => { if (gap < need && (!worst || gap - need < worst.gap - worst.need)) worst = { e: b.e, near, gap, need }; };
+    // on a trunk that several lines share, a label belongs to none of them
+    for (const { e, segs } of drawn) if (e !== b.e && !sameLine(e, b.e)) for (const s of segs) see(e, apart(b, boxOfPiece(s)), sameFan(e, b.e) ? -2 : LABEL_GAP - 0.6);
+    for (const o of boxes.slice(i + 1)) see(o.e, apart(b, o), LABEL_GAP - 0.6);
+    for (const n of Object.values(L.nodes)) see(n, apart(b, { x0: n.x, x1: n.x + n.w, y0: n.y, y1: n.y + n.h }), SHAPE_GAP - 0.6);
+    if (worst) labels.push(worst);
+  });
+  // on top of each other is much worse than a little too near
+  const score = lines.reduce((sum, l) => sum + (l.gap < LINE_GAP / 2 ? 4 : 1), 0) + labels.reduce((sum, l) => sum + (l.gap < 0 ? 4 : 2), 0);
+  return { lines, labels, crossings, score };
+}
+
+return { crowding: crowding };
 })();
 
 // ---- src/render/layout.js
@@ -1969,7 +2049,8 @@ const modelsOf = __m4.modelsOf; const gatewayPlaces = __m4.gatewayPlaces; const 
 const unguardedWrites = __m8.unguardedWrites;
 const textWidth = __m6.textWidth; const wrapText = __m6.wrapText;
 const astar = __m9.astar; const occupy = __m9.occupy; const simplify = __m9.simplify; const pathHits = __m9.pathHits;
-const tidy = __m10.tidy;
+const LABEL_GAP = __m10.LABEL_GAP; const LINE_GAP = __m10.LINE_GAP; const MAX_STEPS = __m10.MAX_STEPS; const tidy = __m10.tidy;
+const crowding = __m11.crowding;
 const collapse = __m3.collapse; const placeRows = __m3.placeRows;
 
 // ---------------------------------------------------------------- mode
@@ -2280,12 +2361,9 @@ function metrics(el, kind, extra) {
 
 // ---------------------------------------------------------------- graph
 
-const GAP_RANK_Y = 30;
-const SAT_GAP_Y = 36;
-const SAT_GAP_X = 30;
-const MIN_CHANNEL = 56;
 const rowLine = (e) => e.fromRow != null || e.toRow != null; // an end sits at a row of a collapsed agent
-const TRACK = 12;
+const TRACK = LINE_GAP;
+const ROOMS = [1, 1.3, 1.6]; // space between shapes, on each try at a crowded drawing
 const PAD = { x: 26, top: 26, bottom: 26 };
 const MARGIN = 24;
 const GATEWAY_GAP = 36; // between a gateway and the models below it
@@ -2508,9 +2586,49 @@ const mean = (a) => a.reduce((s, x) => s + x, 0) / a.length;
  * @returns {{width, height, view, nodes: Object, containers: Object, edges: object[], band: object|null}}
  */
 function layout(model, opts = {}) {
+  const busy = new Set(); // agents whose lines do not fit on a plain box
+  let best = null, steps = 0;
+  for (const room of ROOMS) {
+    const { steps: took, ...L } = layoutOnce(model, opts, room, busy);
+    steps += took;
+    const c = crowding(L);
+    const score = c.score + c.crossings;
+    // a roomier drawing has to be clearer, not just bigger
+    if (!best || score < best.score) best = { L, score };
+    // very big drawings get fewer tries, so that they still draw quickly
+    if (!c.score || steps > 2 * MAX_STEPS) break;
+    for (const { a, b } of c.lines) for (const id of [a.from, a.to]) if (id === b.from || id === b.to) busy.add(id);
+  }
+  return best.L;
+}
+
+/** Make the boxes of busy agents big enough for each kind of line to have a place of its own. */
+function growBusy(nodes, edges, busy) {
+  for (const id of busy) {
+    const n = nodes.get(id);
+    if (!n || n.m.shape !== 'act' || n.m.rows) continue;
+    const kinds = new Set();
+    let under = 0;
+    for (const e of edges) {
+      if ((e.from !== id && e.to !== id) || e.kind === 'runs-on') continue;
+      const other = e.from === id ? e.to : e.from;
+      const own = edges.filter((q) => q.from === other || q.to === other).length <= 2;
+      // what only this agent uses sits above or below it, so those lines take width, not height
+      if (own && ['context', 'capability'].includes(nodes.get(other).fam)) under++;
+      else kinds.add(e.from === id ? `out ${e.kind}` : `in ${e.kind === 'sequence' ? e.from : e.kind}`);
+    }
+    n.m.h = Math.max(n.m.h, Math.min(150, (LINE_GAP + 4) * (kinds.size + 1)));
+    n.m.w = Math.max(n.m.w, Math.min(260, 30 * (kinds.size + Math.min(3, under) + 1)));
+  }
+}
+
+/** One try: `room` stretches the space between shapes, and the agents in `busy` get bigger boxes. */
+function layoutOnce(model, opts, room, busy) {
+  const GAP_RANK_Y = 30 * room, SAT_GAP_Y = Math.round(36 * room), SAT_GAP_X = Math.round(30 * room), MIN_CHANNEL = 56 * room;
   const vf = viewFilter(model, opts.view);
   const G = buildGraph(model, vf, opts.collapsed === true);
   const { nodes, containers, edges } = G;
+  growBusy(nodes, edges, busy);
   const contextView = vf.type === 'context';
 
   // children per container (null = root)
@@ -3487,6 +3605,7 @@ function layout(model, opts = {}) {
   }
 
   // 5. take up lines that overlap, crowd or cross others and route them again
+  let steps;
   {
     const flat = { act: [0, 0], cap: [22, 22], doc: [4, 4], cyl: [8, 8], slab: [20, 20], hook: [14, 4] };
     /** Every port a line may use on a shape, with sides in order of preference. */
@@ -3510,15 +3629,15 @@ function layout(model, opts = {}) {
         if (n.m.rows && across) { for (const d of [0, -13, 13]) if (!d || side === 'l' || !n.m.badge || d > 0) add((n.m.head / 2 + d) / n.h); return; }
         if (tips(n) || !flat[n.m.shape] || (across && ['cap', 'slab', 'hook'].includes(n.m.shape))) { add(0.5); return; }
         const len = across ? n.h : n.w;
-        let lo = across ? 12 : flat[n.m.shape][0] + 12, hi = len - (across ? 12 : flat[n.m.shape][1] + 12);
+        let lo = across ? 8 : flat[n.m.shape][0] + 12, hi = len - (across ? 8 : flat[n.m.shape][1] + 12);
         if (side === 'u') {
           if (n.m.badge) hi = Math.min(hi, n.w - n.m.badgeW - 2);
           if (n.m.lock || n.m.untrusted || n.m.det) lo = Math.max(lo, n.m.untrusted && (n.m.lock || n.m.det) ? 44 : 20);
         }
         if (across && side === 'r' && n.m.badge) lo = Math.max(lo, 18);
         const loop = side === 'd' && n.m.loop ? n.m.loopW / 2 + 6 : 0;
-        const spots = [len / 2];
-        for (let d = 14; d <= len / 2; d += 14) spots.push(len / 2 - d, len / 2 + d);
+        const spots = [len / 2, lo, hi];
+        for (let d = LINE_GAP; d <= len / 2; d += LINE_GAP) spots.push(len / 2 - d, len / 2 + d);
         // in line with the other end, so the line can run straight
         for (const v of towards) spots.push(across ? v.y - n.y : v.x - n.x);
         const seen = [];
@@ -3558,12 +3677,13 @@ function layout(model, opts = {}) {
       const marks = (e.order || []).length * ORDER_STEP;
       if (marks) label = label ? { w: label.w + marks + 12, h: label.h } : { w: marks, h: 20 };
       const line = { e, all: [e], points: r.points, label,
-        borders: containerRects.map((c) => ({ x: c.x, y: c.y, w: c.w, h: c.h, allowed: r.how === 'runs' || allowed.has(c.id) })),
+        borders: [...containerRects.map((c) => ({ x: c.x, y: c.y, w: c.w, h: c.h, allowed: r.how === 'runs' || allowed.has(c.id) })),
+          ...(band ? [{ x: band.x, y: band.y, w: band.w, h: band.h, allowed: true }] : [])],
         starts: () => portsOf(a, ss, [centre(b), ...others(b)], null, false, e.fromRow), ends: () => portsOf(b, ts, [centre(a), ...others(a)], label, true, e.toRow) };
       lines.set(key, line);
     }
     const obstacles = [...nodeRects, ...tabRects].map((r) => ({ x: r.x - 8, y: r.y - 8, w: r.w + 16, h: r.h + 16 }));
-    tidy({ lines: [...lines.values()], obstacles, bounds: { x0: 0, y0: 0, x1: width, y1: height } });
+    steps = tidy({ lines: [...lines.values()], obstacles, bounds: { x0: 0, y0: 0, x1: width, y1: height } });
     for (const l of lines.values()) if (l.moved) for (const e of l.all) routed.set(e, { points: l.points, how: routed.get(e).how === 'sat' ? 'sat' : 'tidy' });
   }
 
@@ -3585,7 +3705,9 @@ function layout(model, opts = {}) {
 
   // ---------- labels, gates, numbers
   const placedLabels = [];
-  const labelObstacles = Object.values(outNodes).map((n) => n.fp);
+  // a shape named underneath is narrower than its name, which leaves room beside it
+  const labelObstacles = Object.values(outNodes).flatMap((n) => (n.m.inside || !n.m.labelH ? [n.fp]
+    : [{ x: n.x, y: n.fp.y, w: n.w, h: n.y + n.h - n.fp.y }, { x: n.fp.x, y: n.y + n.h, w: n.fp.w, h: n.m.labelH }]));
   for (const c of Object.values(outContainers)) {
     labelObstacles.push({ x: c.x, y: c.y - 3, w: c.w, h: 6 }, { x: c.x, y: c.y + c.h - 3, w: c.w, h: 6 },
       { x: c.x - 3, y: c.y, w: 6, h: c.h }, { x: c.x + c.w - 3, y: c.y, w: 6, h: c.h });
@@ -3669,6 +3791,10 @@ function layout(model, opts = {}) {
         // a covered arrowhead hides which way the line goes
         const tip = pts[pts.length - 1];
         if (Math.abs(tip[0] - c[0]) < lb.w / 2 + 10 && Math.abs(tip[1] - c[1]) < lb.h / 2 + 10) sum += 300;
+        // close is not as bad as covered, but the label still looks like someone else's
+        const wide = { x: x - LABEL_GAP, y: y - LABEL_GAP, w: lb.w + 2 * LABEL_GAP, h: lb.h + 2 * LABEL_GAP };
+        for (const p of otherLines) if (pathHits(p, [wide])) sum += 40;
+        for (const q of [...labelObstacles, ...placedLabels]) if (Math.min(wide.x + wide.w, q.x + q.w) > Math.max(wide.x, q.x) && Math.min(wide.y + wide.h, q.y + q.h) > Math.max(wide.y, q.y)) sum += 12;
         for (const p of otherLines) if (pathHits(p, [{ x: x + 2, y: y + 2, w: lb.w - 4, h: lb.h - 4 }])) sum += 600;
         return sum;
       };
@@ -3705,7 +3831,7 @@ function layout(model, opts = {}) {
   }
   outEdges.sort((p, q) => p.connectorIndex - q.connectorIndex);
 
-  return { width: Math.ceil(width), height: Math.ceil(height), view: vf, nodes: outNodes, containers: outContainers, edges: outEdges, band, collapsed: opts.collapsed === true };
+  return { steps, width: Math.ceil(width), height: Math.ceil(height), view: vf, nodes: outNodes, containers: outContainers, edges: outEdges, band, collapsed: opts.collapsed === true };
 }
 
 function pointAlongPath(pts, t) {
@@ -3734,7 +3860,7 @@ return { normView: normView, viewFilter: viewFilter, SIDE_WORD: SIDE_WORD, PROVI
 })();
 
 // ---- src/render/legend.js
-const __m12 = (function () {
+const __m13 = (function () {
 // Automatic legend (key) for a rendered AMN diagram.
 //
 // AMN is a new notation, so every rendered diagram carries a key that shows
@@ -4011,14 +4137,14 @@ return { SAMPLE_W: SAMPLE_W, SAMPLE_H: SAMPLE_H, ITEM_H: ITEM_H, COL_GAP: COL_GA
 })();
 
 // ---- src/render/svg.js
-const __m11 = (function () {
+const __m12 = (function () {
 // Draw a laid-out AMN model as a standalone SVG string.
 
 const AMN_NAME = __m4.AMN_NAME; const GATE_GLYPHS = __m4.GATE_GLYPHS; const SITE_URL = __m4.SITE_URL; const TYPE_GLYPHS = __m4.TYPE_GLYPHS; const gateBy = __m4.gateBy;
 const f = __m6.f; const glyph = __m6.glyph; const rrect = __m6.rrect; const hexa = __m6.hexa; const doc = __m6.doc; const cyl = __m6.cyl; const diamond = __m6.diamond; const octa = __m6.octa; const slab = __m6.slab; const circleEvent = __m6.circleEvent; const esc = __m6.esc; const textWidth = __m6.textWidth; const hookBox = __m6.hookBox; const detMark = __m6.detMark; const warnMark = __m6.warnMark; const KIND_GLYPH = __m6.KIND_GLYPH; const START_GLYPH = __m6.START_GLYPH; const END_GLYPH = __m6.END_GLYPH; const ENV_GLYPH = __m6.ENV_GLYPH; const FAMILY_CLASS = __m6.FAMILY_CLASS; const orderMark = __m6.orderMark;
 const ORDER_STEP = __m7.ORDER_STEP;
 const ROW_ICON = __m3.ROW_ICON; const ROW_MARK = __m3.ROW_MARK; const ROW_SIDE = __m3.ROW_SIDE; const ROW_TEXT_X = __m3.ROW_TEXT_X; const rowLineY = __m3.rowLineY;
-const drawLegend = __m12.drawLegend; const legendWidth = __m12.legendWidth;
+const drawLegend = __m13.drawLegend; const legendWidth = __m13.legendWidth;
 
 /** Glyph for a store or tool, picked by its `type` when it has one. */
 function typedGlyph(kind, el, fallback) {
@@ -4420,7 +4546,7 @@ const __m2 = (function () {
 // AMN renderer: automatic layout and SVG output.
 const bigReason = __m3.bigReason;
 const layout = __m7.layout; const viewFilter = __m7.viewFilter;
-const toSVG = __m11.toSVG;
+const toSVG = __m12.toSVG;
 
 /**
  * Render a model to a standalone SVG string.
@@ -4441,7 +4567,7 @@ return { bigReason: bigReason, layout: layout, viewFilter: viewFilter, render: r
 })();
 
 // ---- src/parse.js
-const __m13 = (function () {
+const __m14 = (function () {
 // @ts-check
 /**
  * AMN text syntax → JSON model, following docs/model.md section 5.
@@ -5334,7 +5460,7 @@ return { AmnSyntaxError: AmnSyntaxError, tokenize: tokenize, parse: parse };
 })();
 
 // ---- src/print.js
-const __m14 = (function () {
+const __m15 = (function () {
 // @ts-check
 /**
  * JSON model → canonical AMN text (docs/model.md, "Printing JSON back to text").
@@ -5897,7 +6023,7 @@ return { quote: quote, print: print };
 })();
 
 // ---- src/drawio.js
-const __m15 = (function () {
+const __m16 = (function () {
 // draw.io (diagrams.net) export: a .drawio file with native, editable shapes.
 //
 // Positions and routes come from the same layout() the SVG renderer uses, so
@@ -5909,9 +6035,9 @@ const __m15 = (function () {
 const GATE_GLYPHS = __m4.GATE_GLYPHS; const familyOf = __m4.familyOf; const gateBy = __m4.gateBy; const SITE_URL = __m4.SITE_URL; const TYPE_GLYPHS = __m4.TYPE_GLYPHS;
 const ENV_GLYPH = __m6.ENV_GLYPH; const GLYPHS = __m6.GLYPHS; const KIND_GLYPH = __m6.KIND_GLYPH; const FAMILY_CLASS = __m6.FAMILY_CLASS; const textWidth = __m6.textWidth; const esc = __m6.esc; const f = __m6.f; const docPath = __m6.docPath;
 const layout = __m7.layout; const ORDER_STEP = __m7.ORDER_STEP;
-const legendItems = __m12.legendItems; const legendWidth = __m12.legendWidth; const keyColumnWidth = __m12.keyColumnWidth; const MAX_KEY_ROWS = __m12.MAX_KEY_ROWS; const SAMPLE_W = __m12.SAMPLE_W; const SAMPLE_H = __m12.SAMPLE_H; const ITEM_H = __m12.ITEM_H; const PAD = __m12.PAD; const TITLE_H = __m12.TITLE_H;
+const legendItems = __m13.legendItems; const legendWidth = __m13.legendWidth; const keyColumnWidth = __m13.keyColumnWidth; const MAX_KEY_ROWS = __m13.MAX_KEY_ROWS; const SAMPLE_W = __m13.SAMPLE_W; const SAMPLE_H = __m13.SAMPLE_H; const ITEM_H = __m13.ITEM_H; const PAD = __m13.PAD; const TITLE_H = __m13.TITLE_H;
 const ROW_ICON = __m3.ROW_ICON; const ROW_MARK = __m3.ROW_MARK; const ROW_SIDE = __m3.ROW_SIDE; const ROW_TEXT_X = __m3.ROW_TEXT_X; const rowLineY = __m3.rowLineY;
-const THEMES = __m11.THEMES; const typedGlyph = __m11.typedGlyph; const eventGlyph = __m11.eventGlyph; const depth = __m11.depth; const pointAlong = __m11.pointAlong; const CREDIT_TEXT = __m11.CREDIT_TEXT; const CREDIT_H = __m11.CREDIT_H; const creditWidth = __m11.creditWidth;
+const THEMES = __m12.THEMES; const typedGlyph = __m12.typedGlyph; const eventGlyph = __m12.eventGlyph; const depth = __m12.depth; const pointAlong = __m12.pointAlong; const CREDIT_TEXT = __m12.CREDIT_TEXT; const CREDIT_H = __m12.CREDIT_H; const creditWidth = __m12.creditWidth;
 
 const T = THEMES.light;
 const INK = T.ink;
@@ -6503,9 +6629,9 @@ const __m1 = (function () {
 // DOM, own styles, no network requests except an explicit `src` URL).
 
 const render = __m2.render; const viewFilter = __m2.viewFilter;
-const parse = __m13.parse;
-const print = __m14.print;
-const toDrawio = __m15.toDrawio;
+const parse = __m14.parse;
+const print = __m15.print;
+const toDrawio = __m16.toDrawio;
 const coreKind = __m5.coreKind; const FAMILY = __m5.FAMILY;
 const displayLabel = __m7.displayLabel;
 
@@ -7159,7 +7285,7 @@ return { availableViews: availableViews, defaultView: defaultView, isLowValueSte
 })();
 
 // ---- src/mermaid.js
-const __m16 = (function () {
+const __m17 = (function () {
 // @ts-check
 /**
  * AMN → Mermaid flowchart export.
@@ -7556,10 +7682,10 @@ const __m0 = (function () {
 // Browser entry point: registers <amn-viewer> and exposes window.AMN.
 
 const AmnViewer = __m1.AmnViewer; const defineViewer = __m1.defineViewer;
-const parse = __m13.parse;
-const print = __m14.print;
-const toMermaid = __m16.toMermaid;
-const toDrawio = __m15.toDrawio;
+const parse = __m14.parse;
+const print = __m15.print;
+const toMermaid = __m17.toMermaid;
+const toDrawio = __m16.toDrawio;
 const lint = __m8.lint;
 const render = __m2.render; const layout = __m2.layout; const viewFilter = __m2.viewFilter;
 
