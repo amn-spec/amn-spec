@@ -134,11 +134,21 @@ A developer types `/fix-issue 1234`. Claude Code reads the issue, sends a subage
 
 Three hooks protect `.env` files, format edits and stop it finishing while tests fail. The issue text is marked untrusted, and the pull request waits for the developer's yes. The skill, hooks and reviewer are things a team adds, not Claude Code defaults. ([text](conformance/valid/15-claude-code.amn))
 
+Any AMN diagram can be drawn in two views. Both come from the same source and state the same facts.
+
+**Exploded view** (the default): every skill, tool, store and hook has its own shape, with a line to each.
+
 <p align="center">
-  <img alt="Claude Code on a developer laptop, drawn in AMN: a slash command starts it, it reads CLAUDE.md, a skill and its memory, delegates to an Explore subagent and a code reviewer subagent, has three hooks, and needs the developer's approval for its plan and for opening a pull request through the GitHub MCP server" src="examples/rendered/15-claude-code.svg" width="100%">
+  <img alt="Exploded view. Claude Code on a developer laptop, drawn in AMN: a slash command starts it, it reads CLAUDE.md, a skill and its memory, delegates to an Explore subagent and a code reviewer subagent, has three hooks, and needs the developer's approval for its plan and for opening a pull request through the GitHub MCP server" src="examples/rendered/15-claude-code.svg" width="100%">
 </p>
 
-**Big diagrams:** the [collapsed view](examples/rendered/15-claude-code-collapsed.svg) lists each agent's skills, tools, stores and hooks inside its box, with nothing left out. Choose it with `--view collapsed`; the default is the exploded view above.
+**Collapsed view**: each agent lists its own prompts, skills, tools, stores and hooks inside its box, so there are fewer lines to follow. It suits big diagrams.
+
+<p align="center">
+  <img alt="Collapsed view of the same Claude Code diagram: the skills, tools, stores and hooks are rows inside each agent's box, while the approval gates, the GitHub MCP server and other systems keep their own shapes" src="examples/rendered/15-claude-code-collapsed.svg" width="100%">
+</p>
+
+Choose with `--view exploded` or `--view collapsed` on the [command line](#getting-started), or with the **Collapse** button in the [playground](https://amn-spec.org/play).
 
 More full-size systems: [six Claude SDK agents run in order by a Python script](examples/rendered/16-sdk-pipeline.svg), [code review agent](examples/rendered/08-code-review.svg), [insurance claims agent](examples/rendered/09-insurance-claims.svg), [Agentforce missing-order agent](examples/rendered/17-agentforce-support.svg), and the [full gallery](https://amn-spec.org/examples/).
 
