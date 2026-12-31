@@ -8,6 +8,8 @@ import { fileURLToPath } from 'node:url';
 import { parse } from '../src/parse.js';
 import { layout } from '../src/render/index.js';
 import { crowding } from '../src/render/crowding.js';
+import { textWidth } from '../src/render/glyphs.js';
+import { segmentsOf } from '../src/render/tidy.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..');
 const DIRS = ['conformance/valid', 'examples/simple', 'site/src/lessons', 'skills/design-with-amn/references/examples',
@@ -87,4 +89,20 @@ test('lines into one shape merge, unless a label says which is which', () => {
   const ends = (label) => new Set(layout(parse(`amn\n  agent a "A"\n  agent b "B"\n  agent c "C"\n  a -> c${label}\n  b -> c\n`)).edges.map((e) => e.points.at(-1).join())).size;
   assert.equal(ends(''), 1);
   assert.equal(ends(' : approved'), 2);
+});
+
+test('no line runs through the caption of a box', () => {
+  for (const f of FILES) {
+    const L = layout(parse(fs.readFileSync(path.join(root, f), 'utf8')));
+    const through = [];
+    for (const c of Object.values(L.containers)) {
+      if (!c.sub) continue;
+      const x0 = c.x + 12, x1 = x0 + textWidth(c.sub, 11.5), y0 = c.y + 14, y1 = c.y + 26;
+      for (const e of L.edges) for (const s of segmentsOf(e.points)) {
+        const [l, r, t, b] = s.h ? [s.a, s.b, s.c, s.c] : [s.c, s.c, s.a, s.b];
+        if (l < x1 && r > x0 && t < y1 && b > y0) through.push(`${name(e)} through "${c.sub}"`);
+      }
+    }
+    assert.deepEqual(through, [], f);
+  }
 });
