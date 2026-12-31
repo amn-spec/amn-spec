@@ -1643,8 +1643,10 @@ function layoutOnce(model, opts, room, busy) {
         starts: () => portsOf(a, ss, [centre(b), ...others(b)], null, false, e.fromRow), ends: () => portsOf(b, ts, [centre(a), ...others(a)], label, true, e.toRow) };
       lines.set(key, line);
     }
-    const obstacles = [...nodeRects, ...tabRects].map((r) => ({ x: r.x - 8, y: r.y - 8, w: r.w + 16, h: r.h + 16 }));
-    steps = tidy({ lines: [...lines.values()], obstacles, bounds: { x0: 0, y0: 0, x1: width, y1: height } });
+    // the caption under a box's tab: a line must not run through its words
+    const captions = Object.values(outContainers).filter((c) => c.sub).map((c) => ({ x: c.x + 12, y: c.y + 14, w: textWidth(c.sub, 11.5), h: 12 }));
+    const obstacles = [...nodeRects, ...tabRects, ...captions].map((r) => ({ x: r.x - 8, y: r.y - 8, w: r.w + 16, h: r.h + 16 }));
+    steps = tidy({ captions, lines: [...lines.values()], obstacles, bounds: { x0: 0, y0: 0, x1: width, y1: height } });
     for (const l of lines.values()) if (l.moved) for (const e of l.all) routed.set(e, { points: l.points, how: routed.get(e).how === 'sat' ? 'sat' : 'tidy' });
   }
 

@@ -1659,6 +1659,7 @@ const SHORT = 30; // for a jog too short to read as a turn
 const HUG = 0.4; // per pixel run right beside a shape
 const HUG_GAP = 9;
 const NO_ROOM = 140; // when the label has no stretch of line to itself
+const THROUGH = 600; // for running through the caption of a box
 const MAX_PASSES = 8;
 // Steps of search allowed for one diagram. Counted, not timed, so the drawing is the same on every machine.
 const MAX_STEPS = 1200000;
@@ -1741,6 +1742,16 @@ function hasRoom(points, label, hs, vs) {
     }
   }
   return false;
+}
+
+/** Cost of running through the words of a caption. */
+function throughCost(captions, points) {
+  let cost = 0;
+  for (const s of segmentsOf(points)) for (const r of captions) {
+    const [x0, x1, y0, y1] = s.h ? [s.a, s.b, s.c, s.c] : [s.c, s.c, s.a, s.b];
+    if (x0 < r.x + r.w && x1 > r.x && y0 < r.y + r.h && y1 > r.y) cost += THROUGH;
+  }
+  return cost;
 }
 
 /** Score of a whole polyline against the other lines. */
@@ -1907,10 +1918,11 @@ function search({ starts, ends, obstacles, borders, hs, vs, bounds, work }) {
  *         and starts and ends are functions returning the ports the line may use,
  *         and label is the size {w, h} of its label, if any
  *  obstacles: [{x, y, w, h}] shapes to go around, already inflated
+ *  captions: [{x, y, w, h}] the words under the tabs of boxes, which no line may run through
  *  bounds: {x0, y0, x1, y1}
  * @returns {number} the steps of search it took
  */
-function tidy({ lines, obstacles, bounds }) {
+function tidy({ lines, obstacles, captions = [], bounds }) {
   const pieces = new Map(lines.map((l) => [l, segmentsOf(l.points)]));
   // The other lines, as l has to treat them. The last stretch of a labelled line is
   // kept free for its label: a line that starts at the same shape must fork before it.
@@ -1946,17 +1958,17 @@ function tidy({ lines, obstacles, bounds }) {
   const work = { steps: 0 };
   const triedAt = new Map();
   for (let pass = 0; pass < MAX_PASSES; pass++) {
-    const queue = lines.map((l, i) => { const { hs, vs } = others(l); return { l, i, bad: clash(l.points, hs, vs, l.label) }; })
+    const queue = lines.map((l, i) => { const { hs, vs } = others(l); return { l, i, bad: clash(l.points, hs, vs, l.label) + throughCost(captions, l.points) }; })
       .filter((q) => q.bad > 20).sort((a, b) => b.bad - a.bad || a.i - b.i);
     let changed = false;
     for (const { l } of queue) {
       if (work.steps > MAX_STEPS) return work.steps;
       const { hs, vs } = others(l);
-      if (triedAt.get(l) === moves || clash(l.points, hs, vs, l.label) <= 20) continue;
+      if (triedAt.get(l) === moves || clash(l.points, hs, vs, l.label) + throughCost(captions, l.points) <= 20) continue;
       const starts = l.starts(), ends = l.ends();
       // the best route, and the best that keeps a straight run into the shape for the label
       const found = (l.label ? [false, true] : [false]).map((own) => search({ starts, ends: ends.filter((p) => !!p.own === own), obstacles, borders: l.borders, hs, vs, bounds, work }));
-      const score = (pts) => pathCost(pts, hs, vs, l.borders, obstacles, l.label) + portCost(starts, pts[0]) + portCost(ends, pts[pts.length - 1]);
+      const score = (pts) => throughCost(captions, pts) + pathCost(pts, hs, vs, l.borders, obstacles, l.label) + portCost(starts, pts[0]) + portCost(ends, pts[pts.length - 1]);
       let best = null, least = score(l.points) - 5;
       for (const f of found) if (f && score(f.points) < least) { least = score(f.points); best = f; }
       if (best) {
@@ -3682,8 +3694,10 @@ function layoutOnce(model, opts, room, busy) {
         starts: () => portsOf(a, ss, [centre(b), ...others(b)], null, false, e.fromRow), ends: () => portsOf(b, ts, [centre(a), ...others(a)], label, true, e.toRow) };
       lines.set(key, line);
     }
-    const obstacles = [...nodeRects, ...tabRects].map((r) => ({ x: r.x - 8, y: r.y - 8, w: r.w + 16, h: r.h + 16 }));
-    steps = tidy({ lines: [...lines.values()], obstacles, bounds: { x0: 0, y0: 0, x1: width, y1: height } });
+    // the caption under a box's tab: a line must not run through its words
+    const captions = Object.values(outContainers).filter((c) => c.sub).map((c) => ({ x: c.x + 12, y: c.y + 14, w: textWidth(c.sub, 11.5), h: 12 }));
+    const obstacles = [...nodeRects, ...tabRects, ...captions].map((r) => ({ x: r.x - 8, y: r.y - 8, w: r.w + 16, h: r.h + 16 }));
+    steps = tidy({ captions, lines: [...lines.values()], obstacles, bounds: { x0: 0, y0: 0, x1: width, y1: height } });
     for (const l of lines.values()) if (l.moved) for (const e of l.all) routed.set(e, { points: l.points, how: routed.get(e).how === 'sat' ? 'sat' : 'tidy' });
   }
 
