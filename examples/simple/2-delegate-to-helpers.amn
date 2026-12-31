@@ -3,8 +3,17 @@ amn "A lead agent with two helpers"
   start human "User asks" via chat
   env self-hosted server "Your server" {
     agent lead "Research lead" on big
-    agent web "Web researcher", docs "Docs researcher" on fast
+      gets="the question"
+      does="Splits it up, then weighs the findings"
+    agent web "Web researcher" on fast
+      gets="a brief"
+      does="Finds and compares public sources"
+      gives="findings, with links"
+    agent docs "Docs researcher" on fast
+      gets="a brief"
+      does="Finds what your own documents say"
+      gives="findings, with page numbers"
   }
   start -> lead
   lead =>[context=brief, order=1] web, docs
-  lead ->[order=2] end artifact "Report"
+  lead ->[order=2] end artifact "Report" gives="the answer, with sources"

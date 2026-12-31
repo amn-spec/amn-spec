@@ -204,6 +204,24 @@ function capText(el) {
   if (!parts.length) return '';
   return `max ${parts.join(' · ')}${el.kind === 'environment' ? ' in total' : ''}`;
 }
+
+/** What an agent says about its job, in reading order: the field and the word drawn beside it. An end can carry `gives` too. */
+const BRIEF_FIELDS = [['gets', 'Gets'], ['does', 'Does'], ['gives', 'Gives']];
+/** Which of those fields each kind can carry. @type {Record<string, string[]>} */
+const BRIEF_KINDS = { agent: ['gets', 'does', 'gives'], end: ['gives'] };
+
+/**
+ * The lines an agent or an end writes about itself, as [word, text] pairs.
+ * @param {Record<string, any>} el
+ * @returns {[string, string][]}
+ */
+function briefOf(el) {
+  const own = Object.prototype.hasOwnProperty.call(BRIEF_KINDS, el.kind) ? BRIEF_KINDS[el.kind] : [];
+  return /** @type {[string, string][]} */ (BRIEF_FIELDS
+    .filter(([f]) => own.includes(f) && typeof el[f] === 'string' && el[f].trim())
+    .map(([f, word]) => [word, el[f].trim()]));
+}
+
 /** How much of its own context a caller passes to the agent it delegates to. */
 const CONTEXT_MODES = ['full', 'brief'];
 /** Connector kinds that can carry `order`, the caller's intended order (a sequence only beside numbered calls). */
@@ -213,7 +231,7 @@ const STEP_STATUSES = ['ok', 'error', 'retried', 'skipped'];
 
 /** The lint rules, in report order. `invalid` is the only error. */
 const RULES = [
-  'invalid', 'flow-complete', 'gate-reject-path', 'unguarded-write', 'direct-store-write',
+  'invalid', 'flow-complete', 'return-stated', 'gate-reject-path', 'unguarded-write', 'direct-store-write',
   'tool-side-effect', 'tool-provider', 'model-stated', 'environment-stated', 'no-internet', 'deterministic-no-model', 'loop-limit',
 ];
 
@@ -401,7 +419,7 @@ function glyphFor(element) {
   return glyph === undefined ? null : glyph;
 }
 
-return { AMN_VERSION: AMN_VERSION, AMN_NAME: AMN_NAME, SITE_URL: SITE_URL, ELEMENT_KINDS: ELEMENT_KINDS, CORE_KINDS: CORE_KINDS, KEYWORD_TO_KIND: KEYWORD_TO_KIND, KIND_TO_KEYWORD: KIND_TO_KEYWORD, SIMPLE_KEYWORDS: SIMPLE_KEYWORDS, ACTOR_KINDS: ACTOR_KINDS, REASONING_KINDS: REASONING_KINDS, CAPABILITY_KINDS: CAPABILITY_KINDS, CONTEXT_KINDS: CONTEXT_KINDS, CONTAINER_KINDS: CONTAINER_KINDS, CONTROL_KINDS: CONTROL_KINDS, EVENT_KINDS: EVENT_KINDS, MODEL_KINDS: MODEL_KINDS, FLOW_KINDS: FLOW_KINDS, CONNECTOR_KINDS: CONNECTOR_KINDS, FLOW_CONNECTORS: FLOW_CONNECTORS, ARROWS: ARROWS, KIND_TO_ARROW: KIND_TO_ARROW, REF_CLAUSES: REF_CLAUSES, CLAUSE_KEYWORDS: CLAUSE_KEYWORDS, START_TRIGGERS: START_TRIGGERS, TRIGGER_ALIASES: TRIGGER_ALIASES, END_OUTCOMES: END_OUTCOMES, OUTCOME_ALIASES: OUTCOME_ALIASES, ENV_KINDS: ENV_KINDS, ENV_ALIASES: ENV_ALIASES, TRUST_LEVELS: TRUST_LEVELS, SIDES: SIDES, TOOL_PROVIDERS: TOOL_PROVIDERS, GATE_BY: GATE_BY, HOOK_EVENTS: HOOK_EVENTS, HOOK_EFFECTS: HOOK_EFFECTS, SIDE_RANK: SIDE_RANK, EGRESS: EGRESS, internetText: internetText, STORE_SCOPES: STORE_SCOPES, STORE_TYPES: STORE_TYPES, TOOL_TYPES: TOOL_TYPES, TYPE_GLYPHS: TYPE_GLYPHS, UNTRUSTED_KINDS: UNTRUSTED_KINDS, CAP_KINDS: CAP_KINDS, capText: capText, CONTEXT_MODES: CONTEXT_MODES, ORDER_KINDS: ORDER_KINDS, MODEL_HOSTING: MODEL_HOSTING, STEP_STATUSES: STEP_STATUSES, RULES: RULES, coreKind: coreKind, effectiveKind: effectiveKind, familyOf: familyOf, isContainerKind: isContainerKind, modelsOf: modelsOf, gatewayPlaces: gatewayPlaces, isDeterministic: isDeterministic, gateBy: gateBy, GATE_GLYPHS: GATE_GLYPHS, TRIGGER_GLYPHS: TRIGGER_GLYPHS, OUTCOME_GLYPHS: OUTCOME_GLYPHS, ENV_GLYPHS: ENV_GLYPHS, glyphFor: glyphFor };
+return { AMN_VERSION: AMN_VERSION, AMN_NAME: AMN_NAME, SITE_URL: SITE_URL, ELEMENT_KINDS: ELEMENT_KINDS, CORE_KINDS: CORE_KINDS, KEYWORD_TO_KIND: KEYWORD_TO_KIND, KIND_TO_KEYWORD: KIND_TO_KEYWORD, SIMPLE_KEYWORDS: SIMPLE_KEYWORDS, ACTOR_KINDS: ACTOR_KINDS, REASONING_KINDS: REASONING_KINDS, CAPABILITY_KINDS: CAPABILITY_KINDS, CONTEXT_KINDS: CONTEXT_KINDS, CONTAINER_KINDS: CONTAINER_KINDS, CONTROL_KINDS: CONTROL_KINDS, EVENT_KINDS: EVENT_KINDS, MODEL_KINDS: MODEL_KINDS, FLOW_KINDS: FLOW_KINDS, CONNECTOR_KINDS: CONNECTOR_KINDS, FLOW_CONNECTORS: FLOW_CONNECTORS, ARROWS: ARROWS, KIND_TO_ARROW: KIND_TO_ARROW, REF_CLAUSES: REF_CLAUSES, CLAUSE_KEYWORDS: CLAUSE_KEYWORDS, START_TRIGGERS: START_TRIGGERS, TRIGGER_ALIASES: TRIGGER_ALIASES, END_OUTCOMES: END_OUTCOMES, OUTCOME_ALIASES: OUTCOME_ALIASES, ENV_KINDS: ENV_KINDS, ENV_ALIASES: ENV_ALIASES, TRUST_LEVELS: TRUST_LEVELS, SIDES: SIDES, TOOL_PROVIDERS: TOOL_PROVIDERS, GATE_BY: GATE_BY, HOOK_EVENTS: HOOK_EVENTS, HOOK_EFFECTS: HOOK_EFFECTS, SIDE_RANK: SIDE_RANK, EGRESS: EGRESS, internetText: internetText, STORE_SCOPES: STORE_SCOPES, STORE_TYPES: STORE_TYPES, TOOL_TYPES: TOOL_TYPES, TYPE_GLYPHS: TYPE_GLYPHS, UNTRUSTED_KINDS: UNTRUSTED_KINDS, CAP_KINDS: CAP_KINDS, capText: capText, BRIEF_FIELDS: BRIEF_FIELDS, BRIEF_KINDS: BRIEF_KINDS, briefOf: briefOf, CONTEXT_MODES: CONTEXT_MODES, ORDER_KINDS: ORDER_KINDS, MODEL_HOSTING: MODEL_HOSTING, STEP_STATUSES: STEP_STATUSES, RULES: RULES, coreKind: coreKind, effectiveKind: effectiveKind, familyOf: familyOf, isContainerKind: isContainerKind, modelsOf: modelsOf, gatewayPlaces: gatewayPlaces, isDeterministic: isDeterministic, gateBy: gateBy, GATE_GLYPHS: GATE_GLYPHS, TRIGGER_GLYPHS: TRIGGER_GLYPHS, OUTCOME_GLYPHS: OUTCOME_GLYPHS, ENV_GLYPHS: ENV_GLYPHS, glyphFor: glyphFor };
 })();
 
 // ---- src/render/kinds.js
@@ -852,17 +870,17 @@ return { ROW_MARK: ROW_MARK, BIG: BIG, bigReason: bigReason, collapse: collapse,
 const __m8 = (function () {
 // @ts-check
 /**
- * The AMN linter: one structural rule, `invalid` (an error), and eleven named
+ * The AMN linter: one structural rule, `invalid` (an error), and twelve named
  * warnings, exactly as docs/model.md section 5 defines them.
  *
  * @module lint
  */
 
-const TOOL_PROVIDERS = __m4.TOOL_PROVIDERS; const AMN_VERSION = __m4.AMN_VERSION; const CORE_KINDS = __m4.CORE_KINDS; const CONNECTOR_KINDS = __m4.CONNECTOR_KINDS; const ACTOR_KINDS = __m4.ACTOR_KINDS; const REASONING_KINDS = __m4.REASONING_KINDS; const CAPABILITY_KINDS = __m4.CAPABILITY_KINDS; const CONTEXT_KINDS = __m4.CONTEXT_KINDS; const CONTAINER_KINDS = __m4.CONTAINER_KINDS; const FLOW_KINDS = __m4.FLOW_KINDS; const FLOW_CONNECTORS = __m4.FLOW_CONNECTORS; const START_TRIGGERS = __m4.START_TRIGGERS; const END_OUTCOMES = __m4.END_OUTCOMES; const ENV_KINDS = __m4.ENV_KINDS; const EGRESS = __m4.EGRESS; const TRUST_LEVELS = __m4.TRUST_LEVELS; const STORE_SCOPES = __m4.STORE_SCOPES; const STORE_TYPES = __m4.STORE_TYPES; const TOOL_TYPES = __m4.TOOL_TYPES; const GATE_BY = __m4.GATE_BY; const CONTEXT_MODES = __m4.CONTEXT_MODES; const ORDER_KINDS = __m4.ORDER_KINDS; const UNTRUSTED_KINDS = __m4.UNTRUSTED_KINDS; const CAP_KINDS = __m4.CAP_KINDS; const SIDES = __m4.SIDES; const SIDE_RANK = __m4.SIDE_RANK; const STEP_STATUSES = __m4.STEP_STATUSES; const KIND_TO_ARROW = __m4.KIND_TO_ARROW; const RULES = __m4.RULES; const modelsOf = __m4.modelsOf; const isDeterministic = __m4.isDeterministic; const gateBy = __m4.gateBy;
+const TOOL_PROVIDERS = __m4.TOOL_PROVIDERS; const AMN_VERSION = __m4.AMN_VERSION; const CORE_KINDS = __m4.CORE_KINDS; const CONNECTOR_KINDS = __m4.CONNECTOR_KINDS; const ACTOR_KINDS = __m4.ACTOR_KINDS; const REASONING_KINDS = __m4.REASONING_KINDS; const CAPABILITY_KINDS = __m4.CAPABILITY_KINDS; const CONTEXT_KINDS = __m4.CONTEXT_KINDS; const CONTAINER_KINDS = __m4.CONTAINER_KINDS; const FLOW_KINDS = __m4.FLOW_KINDS; const FLOW_CONNECTORS = __m4.FLOW_CONNECTORS; const START_TRIGGERS = __m4.START_TRIGGERS; const END_OUTCOMES = __m4.END_OUTCOMES; const ENV_KINDS = __m4.ENV_KINDS; const EGRESS = __m4.EGRESS; const TRUST_LEVELS = __m4.TRUST_LEVELS; const STORE_SCOPES = __m4.STORE_SCOPES; const STORE_TYPES = __m4.STORE_TYPES; const TOOL_TYPES = __m4.TOOL_TYPES; const GATE_BY = __m4.GATE_BY; const CONTEXT_MODES = __m4.CONTEXT_MODES; const ORDER_KINDS = __m4.ORDER_KINDS; const UNTRUSTED_KINDS = __m4.UNTRUSTED_KINDS; const CAP_KINDS = __m4.CAP_KINDS; const BRIEF_KINDS = __m4.BRIEF_KINDS; const briefOf = __m4.briefOf; const SIDES = __m4.SIDES; const SIDE_RANK = __m4.SIDE_RANK; const STEP_STATUSES = __m4.STEP_STATUSES; const KIND_TO_ARROW = __m4.KIND_TO_ARROW; const RULES = __m4.RULES; const modelsOf = __m4.modelsOf; const isDeterministic = __m4.isDeterministic; const gateBy = __m4.gateBy;
 
 /**
  * @typedef {object} Finding
- * @property {string} rule  `invalid` or one of the eleven warning names
+ * @property {string} rule  `invalid` or one of the twelve warning names
  * @property {'error'|'warning'} severity
  * @property {string} message
  * @property {string} [element]  id of the element the finding is about
@@ -1002,6 +1020,11 @@ function lint(model) {
         if (el.maxTurns !== undefined && !(Number.isInteger(el.maxTurns) && el.maxTurns >= 1)) bad('"maxTurns" must be a whole number from 1', { element: i });
         if (el.budget !== undefined && typeof el.budget !== 'string') bad('"budget" must be text with its unit, such as "$5" or "200k tokens"', { element: i });
       }
+    }
+    for (const f of ['gets', 'does', 'gives']) {
+      if (el[f] === undefined) continue;
+      if (CORE_KINDS.includes(el.kind) && !(BRIEF_KINDS[el.kind] || []).includes(f)) bad(`"${f}" belongs on ${f === 'gives' ? 'an agent or an end' : 'an agent'}`, { element: i });
+      else if (typeof el[f] !== 'string') bad(`"${f}" must be a string`, { element: i });
     }
     if (el.sites !== undefined) {
       if (CORE_KINDS.includes(el.kind) && el.kind !== 'environment') bad('"sites" belongs on an environment', { element: i });
@@ -1175,6 +1198,14 @@ function lint(model) {
         report('flow-complete', `${label(id)} cannot be reached from a start event`, { element: /** @type {number} */ (indexOf.get(id)) });
       }
     }
+  }
+
+  // -- return-stated -------------------------------------------------------------------
+  for (const id of ids) {
+    const el = /** @type {Record<string, any>} */ (byId.get(id));
+    if (kind(id) !== 'end' || el.outcome !== 'returned' || el.label || briefOf(el).length) continue;
+    report('return-stated', `${label(id)} does not say what comes back: name it (end returned "Refund confirmed") or add gives="…"`,
+      { element: /** @type {number} */ (indexOf.get(id)) });
   }
 
   // -- gate-reject-path ------------------------------------------------------------------
@@ -2057,7 +2088,7 @@ const __m7 = (function () {
 // and orthogonal connector routing. Pure and deterministic.
 
 const FAMILY = __m5.FAMILY; const CONTAINER_KINDS = __m5.CONTAINER_KINDS; const CONTEXT_KINDS = __m5.CONTEXT_KINDS; const CAPABILITY_KINDS = __m5.CAPABILITY_KINDS; const FLOW_CONNECTORS = __m5.FLOW_CONNECTORS; const coreKind = __m5.coreKind;
-const modelsOf = __m4.modelsOf; const gatewayPlaces = __m4.gatewayPlaces; const gateBy = __m4.gateBy; const capText = __m4.capText; const internetText = __m4.internetText; const ORDER_KINDS = __m4.ORDER_KINDS;
+const modelsOf = __m4.modelsOf; const gatewayPlaces = __m4.gatewayPlaces; const gateBy = __m4.gateBy; const capText = __m4.capText; const briefOf = __m4.briefOf; const internetText = __m4.internetText; const ORDER_KINDS = __m4.ORDER_KINDS;
 const unguardedWrites = __m8.unguardedWrites;
 const textWidth = __m6.textWidth; const wrapText = __m6.wrapText;
 const astar = __m9.astar; const occupy = __m9.occupy; const simplify = __m9.simplify; const pathHits = __m9.pathHits;
@@ -2313,6 +2344,22 @@ function shapeOf(kind) {
   return 'act';
 }
 
+const BRIEF = { x: 14, textX: 54, line: 14 }; // the labelled lines of an agent: word, text, line height
+
+/** Put what an agent gets, does and gives under its name, and make the box fit. */
+function placeBrief(m, brief) {
+  m.nameH = m.h;
+  let y = m.h + 6;
+  m.brief = brief.map(([word, text]) => {
+    const lines = wrapText(text, 230, 11.5);
+    const row = { word, lines, y };
+    y += lines.length * BRIEF.line + 5;
+    m.w = Math.max(m.w, Math.ceil(BRIEF.textX + Math.max(...lines.map((l) => textWidth(l, 11.5))) + 14));
+    return row;
+  });
+  m.h = y + 3;
+}
+
 function metrics(el, kind, extra) {
   const shape = shapeOf(kind);
   const label = displayLabel(el);
@@ -2323,17 +2370,23 @@ function metrics(el, kind, extra) {
     const maxText = 210;
     m.lines = wrapText(label, maxText, 13, true).slice(0, 3);
     m.sub = sub ? wrapText(sub, maxText + 20, 11.5).slice(0, 2) : [];
+    // an agent that only says what it does gets a plain line under its name; more than that gets labelled lines
+    const brief = briefOf(el);
+    const plain = brief.length === 1 && brief[0][0] === 'Does';
+    if (plain) m.sub = [...wrapText(brief[0][1], maxText + 20, 11.5), ...m.sub];
     const tw = Math.max(...m.lines.map((l) => textWidth(l, 13, true)), ...m.sub.map((l) => textWidth(l, 11.5)), 0);
     m.w = Math.max(d.min, Math.ceil(d.tx + tw + (shape === 'cap' ? 24 : shape === 'slab' ? 28 : 16)));
     const nl = m.lines.length + m.sub.length;
     m.h = d.h + Math.max(0, nl - 2) * 14;
     m.inside = true;
     m.tx = d.tx;
+    if (brief.length && !plain) placeBrief(m, brief);
   } else {
     const size = shape === 'ev' ? 38 : 54;
     m.w = size; m.h = size;
     m.lines = label ? wrapText(label, 130, 13, true) : [];
-    m.sub = sub ? wrapText(sub, 140, 11.5) : [];
+    const gives = briefOf(el).map(([word, text]) => `${word} ${text}`).join(' ');
+    m.sub = [...(sub ? wrapText(sub, 140, 11.5) : []), ...(gives ? wrapText(gives, 140, 11.5) : [])];
     m.inside = false;
     const lw = Math.max(0, ...m.lines.map((l) => textWidth(l, 13, true)), ...m.sub.map((l) => textWidth(l, 11.5)));
     const n = m.lines.length + m.sub.length;
@@ -2343,13 +2396,14 @@ function metrics(el, kind, extra) {
     m.fp.l = ext; m.fp.r = ext;
   }
   if (extra.rows) {
-    // the name keeps the height of a plain box; the rows go under it, clear of a loop badge
+    // the name (and what the agent gets, does and gives) keeps its height; the rows go under it, clear of a loop badge
     m.head = m.h;
     m.rows = extra.rows;
     const list = placeRows(m.rows, m.head);
     m.w = Math.max(m.w, list.w);
-    m.h = list.bottom + (extra.loop ? 6 : 0);
+    m.h = list.bottom;
   }
+  if ((m.rows || m.brief) && extra.loop) m.h += m.rows ? 6 : 8;
   // badges
   if (extra.badge) {
     m.badge = extra.badge;
@@ -3870,7 +3924,7 @@ function labelBox(text, context = '') {
   return { w: Math.ceil(w), h: 15 * lines.length + 4, lines };
 }
 
-return { normView: normView, viewFilter: viewFilter, SIDE_WORD: SIDE_WORD, PROVIDER_WORD: PROVIDER_WORD, TOOL_TYPE_WORD: TOOL_TYPE_WORD, STORE_TYPE_WORD: STORE_TYPE_WORD, transportWord: transportWord, HOOK_EVENT_WORD: HOOK_EVENT_WORD, HOOK_EFFECT_WORD: HOOK_EFFECT_WORD, isDeterministic: isDeterministic, ORDER_STEP: ORDER_STEP, CONTEXT_WORD: CONTEXT_WORD, loopLimits: loopLimits, isOutside: isOutside, displayLabel: displayLabel, containerSub: containerSub, layout: layout, pointAlongPath: pointAlongPath, labelBox: labelBox };
+return { normView: normView, viewFilter: viewFilter, SIDE_WORD: SIDE_WORD, PROVIDER_WORD: PROVIDER_WORD, TOOL_TYPE_WORD: TOOL_TYPE_WORD, STORE_TYPE_WORD: STORE_TYPE_WORD, transportWord: transportWord, HOOK_EVENT_WORD: HOOK_EVENT_WORD, HOOK_EFFECT_WORD: HOOK_EFFECT_WORD, isDeterministic: isDeterministic, ORDER_STEP: ORDER_STEP, CONTEXT_WORD: CONTEXT_WORD, loopLimits: loopLimits, isOutside: isOutside, displayLabel: displayLabel, containerSub: containerSub, BRIEF: BRIEF, layout: layout, pointAlongPath: pointAlongPath, labelBox: labelBox };
 })();
 
 // ---- src/render/legend.js
@@ -4156,7 +4210,7 @@ const __m12 = (function () {
 
 const AMN_NAME = __m4.AMN_NAME; const GATE_GLYPHS = __m4.GATE_GLYPHS; const SITE_URL = __m4.SITE_URL; const TYPE_GLYPHS = __m4.TYPE_GLYPHS; const gateBy = __m4.gateBy;
 const f = __m6.f; const glyph = __m6.glyph; const rrect = __m6.rrect; const hexa = __m6.hexa; const doc = __m6.doc; const cyl = __m6.cyl; const diamond = __m6.diamond; const octa = __m6.octa; const slab = __m6.slab; const circleEvent = __m6.circleEvent; const esc = __m6.esc; const textWidth = __m6.textWidth; const hookBox = __m6.hookBox; const detMark = __m6.detMark; const warnMark = __m6.warnMark; const KIND_GLYPH = __m6.KIND_GLYPH; const START_GLYPH = __m6.START_GLYPH; const END_GLYPH = __m6.END_GLYPH; const ENV_GLYPH = __m6.ENV_GLYPH; const FAMILY_CLASS = __m6.FAMILY_CLASS; const orderMark = __m6.orderMark;
-const ORDER_STEP = __m7.ORDER_STEP;
+const BRIEF = __m7.BRIEF; const ORDER_STEP = __m7.ORDER_STEP;
 const ROW_ICON = __m3.ROW_ICON; const ROW_MARK = __m3.ROW_MARK; const ROW_SIDE = __m3.ROW_SIDE; const ROW_TEXT_X = __m3.ROW_TEXT_X; const rowLineY = __m3.rowLineY;
 const drawLegend = __m13.drawLegend; const legendWidth = __m13.legendWidth;
 
@@ -4357,7 +4411,7 @@ function drawRow(n, r) {
 
 function drawNode(n) {
   const { x, y, w, h, kind, m } = n;
-  const cx = x + w / 2, cy = y + (m.rows ? m.head : h) / 2;
+  const cx = x + w / 2, cy = y + (m.nameH || (m.rows ? m.head : h)) / 2;
   const inferred = !!n.el.inferred;
   const dash = inferred ? '4 3' : null;
   const fc = FAMILY_CLASS[n.family] || 'f-actor';
@@ -4415,7 +4469,19 @@ function drawNode(n) {
   } else {
     let ly = y + h + 15;
     for (const l of m.lines) { s += `<text x="${f(cx)}" y="${f(ly)}" text-anchor="middle" class="nl b">${esc(l)}</text>`; ly += 15; }
-    for (const l of m.sub) { s += `<text x="${f(cx)}" y="${f(ly)}" text-anchor="middle" class="nl s">${esc(l)}</text>`; ly += 15; }
+    for (const l of m.sub) {
+      // what an end gives is part of the diagram's message, so it is drawn in full ink
+      const text = kind === 'end' ? esc(l).replace(/^Gives /, '<tspan class="b">Gives</tspan> ') : esc(l);
+      s += `<text x="${f(cx)}" y="${f(ly)}" text-anchor="middle" class="${kind === 'end' ? 'el' : 'nl s'}">${text}</text>`;
+      ly += 15;
+    }
+  }
+  if (m.brief) {
+    s += `<path d="M${f(x)} ${f(y + m.nameH)}H${f(x + w)}" stroke="currentColor" stroke-width="1" opacity=".35"/>`;
+    for (const r of m.brief) {
+      s += `<text x="${f(x + BRIEF.x)}" y="${f(y + r.y + 11)}" class="el b">${r.word}</text>`;
+      r.lines.forEach((l, i) => { s += `<text x="${f(x + BRIEF.textX)}" y="${f(y + r.y + 11 + i * BRIEF.line)}" class="el">${esc(l)}</text>`; });
+    }
   }
   if (m.rows) s += `<path d="M${f(x)} ${f(y + m.head)}H${f(x + w)}" stroke="currentColor" stroke-width="1" opacity=".35"/>` + m.rows.map((r) => drawRow(n, r)).join('');
   if (m.badge) {
@@ -4589,7 +4655,7 @@ const __m14 = (function () {
  * @module parse
  */
 
-const AMN_VERSION = __m4.AMN_VERSION; const ARROWS = __m4.ARROWS; const CLAUSE_KEYWORDS = __m4.CLAUSE_KEYWORDS; const REF_CLAUSES = __m4.REF_CLAUSES; const SIMPLE_KEYWORDS = __m4.SIMPLE_KEYWORDS; const KEYWORD_TO_KIND = __m4.KEYWORD_TO_KIND; const ELEMENT_KINDS = __m4.ELEMENT_KINDS; const START_TRIGGERS = __m4.START_TRIGGERS; const TRIGGER_ALIASES = __m4.TRIGGER_ALIASES; const END_OUTCOMES = __m4.END_OUTCOMES; const OUTCOME_ALIASES = __m4.OUTCOME_ALIASES; const ENV_KINDS = __m4.ENV_KINDS; const ENV_ALIASES = __m4.ENV_ALIASES; const TRUST_LEVELS = __m4.TRUST_LEVELS; const SIDES = __m4.SIDES; const CONTEXT_KINDS = __m4.CONTEXT_KINDS; const CONTEXT_MODES = __m4.CONTEXT_MODES; const ORDER_KINDS = __m4.ORDER_KINDS; const coreKind = __m4.coreKind; const effectiveKind = __m4.effectiveKind;
+const AMN_VERSION = __m4.AMN_VERSION; const ARROWS = __m4.ARROWS; const CLAUSE_KEYWORDS = __m4.CLAUSE_KEYWORDS; const REF_CLAUSES = __m4.REF_CLAUSES; const SIMPLE_KEYWORDS = __m4.SIMPLE_KEYWORDS; const BRIEF_FIELDS = __m4.BRIEF_FIELDS; const KEYWORD_TO_KIND = __m4.KEYWORD_TO_KIND; const ELEMENT_KINDS = __m4.ELEMENT_KINDS; const START_TRIGGERS = __m4.START_TRIGGERS; const TRIGGER_ALIASES = __m4.TRIGGER_ALIASES; const END_OUTCOMES = __m4.END_OUTCOMES; const OUTCOME_ALIASES = __m4.OUTCOME_ALIASES; const ENV_KINDS = __m4.ENV_KINDS; const ENV_ALIASES = __m4.ENV_ALIASES; const TRUST_LEVELS = __m4.TRUST_LEVELS; const SIDES = __m4.SIDES; const CONTEXT_KINDS = __m4.CONTEXT_KINDS; const CONTEXT_MODES = __m4.CONTEXT_MODES; const ORDER_KINDS = __m4.ORDER_KINDS; const coreKind = __m4.coreKind; const effectiveKind = __m4.effectiveKind;
 
 /** A syntax error in AMN text, with a 1-based line and column. */
 class AmnSyntaxError extends SyntaxError {
@@ -4614,6 +4680,7 @@ class AmnSyntaxError extends SyntaxError {
  * @property {number} line
  * @property {number} col
  * @property {boolean} [quoted]  for `value` tokens: written as a string
+ * @property {boolean} [startsLine]  a `gets`, `does` or `gives` that starts a continuation line
  */
 
 const ARROW_TOKENS = ['->', '=>>', '=>', '~>', '..>'];
@@ -4631,7 +4698,7 @@ const isIdentChar = (c) => isLetter(c) || isDigit(c) || c === '_' || c === '-';
 /**
  * Split AMN text into tokens. Statement ends (line breaks and `;`) become `nl`
  * tokens, except a line break before a line that starts with a clause keyword
- * (that line continues the declaration before it).
+ * or with `gets=`, `does=` or `gives=` (that line continues the declaration before it).
  *
  * @param {string} text
  * @returns {Token[]}
@@ -4743,7 +4810,7 @@ function tokenize(text) {
   }
   tokens.push({ type: 'eof', value: '', line: lines.length, col: (lines[lines.length - 1] || '').length + 1 });
 
-  // Join continuation lines: drop line breaks before a line starting with a clause keyword.
+  // Join continuation lines: drop line breaks before a line starting with a clause keyword, or with what an agent gets, does or gives.
   /** @type {Token[]} */
   const out = [];
   for (let k = 0; k < tokens.length; k++) {
@@ -4753,8 +4820,11 @@ function tokenize(text) {
       while (tokens[m].type === 'nl' && tokens[m].value === '\n') m++;
       const first = tokens[m];
       const after = tokens[m + 1];
-      if (first.type === 'word' && CLAUSE_KEYWORDS.includes(first.value) && !(after && after.type === 'punct' && after.value === '=')
+      const attr = !!after && after.type === 'punct' && after.value === '=';
+      const brief = attr && BRIEF_FIELDS.some(([f]) => f === first.value);
+      if (first.type === 'word' && (brief || (CLAUSE_KEYWORDS.includes(first.value) && !attr))
         && out.length && out[out.length - 1].type !== 'nl') {
+        if (brief) first.startsLine = true;
         k = m - 1;
         continue;
       }
@@ -5263,6 +5333,7 @@ class Parser {
         const key = camel(t.value);
         if (key === 'id' || (key === 'kind' && !opts.allowKind)) this.fail(`'${key}' cannot be set with an attribute`, t);
         const attr = { key, value: convertValue(v), tok: t };
+        if (t.startsLine) attrSink = null; // on its own line it is about the element, not the clause above
         if (attrSink) attrSink.push(attr);
         else clauses.push({ type: 'attr', ...attr });
         continue;
@@ -5495,7 +5566,7 @@ const __m15 = (function () {
  * @module print
  */
 
-const KIND_TO_KEYWORD = __m4.KIND_TO_KEYWORD; const KIND_TO_ARROW = __m4.KIND_TO_ARROW; const ENV_KINDS = __m4.ENV_KINDS; const TRUST_LEVELS = __m4.TRUST_LEVELS; const SIDES = __m4.SIDES; const CONTEXT_KINDS = __m4.CONTEXT_KINDS; const CONTEXT_MODES = __m4.CONTEXT_MODES; const ORDER_KINDS = __m4.ORDER_KINDS; const START_TRIGGERS = __m4.START_TRIGGERS; const END_OUTCOMES = __m4.END_OUTCOMES; const ELEMENT_KINDS = __m4.ELEMENT_KINDS; const effectiveKind = __m4.effectiveKind; const CLAUSE_KEYWORDS = __m4.CLAUSE_KEYWORDS;
+const KIND_TO_KEYWORD = __m4.KIND_TO_KEYWORD; const KIND_TO_ARROW = __m4.KIND_TO_ARROW; const ENV_KINDS = __m4.ENV_KINDS; const TRUST_LEVELS = __m4.TRUST_LEVELS; const SIDES = __m4.SIDES; const CONTEXT_KINDS = __m4.CONTEXT_KINDS; const CONTEXT_MODES = __m4.CONTEXT_MODES; const ORDER_KINDS = __m4.ORDER_KINDS; const START_TRIGGERS = __m4.START_TRIGGERS; const END_OUTCOMES = __m4.END_OUTCOMES; const ELEMENT_KINDS = __m4.ELEMENT_KINDS; const effectiveKind = __m4.effectiveKind; const CLAUSE_KEYWORDS = __m4.CLAUSE_KEYWORDS; const briefOf = __m4.briefOf;
 
 const IDENT = /^[A-Za-z][A-Za-z0-9_-]*$/;
 const ELEMENT_ID = /^[A-Za-z][A-Za-z0-9_-]*(\.[A-Za-z][A-Za-z0-9_-]*)?$/;
@@ -5527,6 +5598,10 @@ function formatAttrs(obj, skip) {
   }
   return out;
 }
+
+/** Two or three of an agent's `gets`, `does` and `gives` go on lines of their own. @param {Record<string, any>} e */
+const briefLines = (e) => (e.kind === 'agent' && briefOf(e).length > 1
+  ? ['gets', 'does', 'gives'].filter((k) => typeof e[k] === 'string').map((k) => `${k}=${quote(e[k])}`) : []);
 
 /** A word that can be written as a bare identifier. @param {unknown} s */
 const isWord = (s) => typeof s === 'string' && IDENT.test(s) && !CLAUSE_KEYWORDS.includes(s);
@@ -5884,7 +5959,7 @@ class Printer {
   writeDeclaration(head, e, tail) {
     const parts = [head];
     parts.push(...this.toolsClause(e));
-    const clauses = this.takeClauses(e);
+    const clauses = [...briefLines(e), ...this.takeClauses(e)];
     if (e.loop && typeof e.loop === 'object' && !Array.isArray(e.loop)) {
       parts.push(['loop', ...formatAttrs(e.loop, new Set())].join(' '));
     }
@@ -5945,6 +6020,7 @@ class Printer {
   headFor(e, needIn) {
     const kind = e.kind;
     const skip = new Set(['id', 'kind', 'label', 'in', 'loop']);
+    if (briefLines(e).length) for (const k of ['gets', 'does', 'gives']) skip.add(k);
     const parts = [];
     const label = typeof e.label === 'string' ? quote(e.label) : undefined;
     /** @param {string} base */
@@ -6048,7 +6124,7 @@ const __m16 = (function () {
 
 const GATE_GLYPHS = __m4.GATE_GLYPHS; const familyOf = __m4.familyOf; const gateBy = __m4.gateBy; const SITE_URL = __m4.SITE_URL; const TYPE_GLYPHS = __m4.TYPE_GLYPHS;
 const ENV_GLYPH = __m6.ENV_GLYPH; const GLYPHS = __m6.GLYPHS; const KIND_GLYPH = __m6.KIND_GLYPH; const FAMILY_CLASS = __m6.FAMILY_CLASS; const textWidth = __m6.textWidth; const esc = __m6.esc; const f = __m6.f; const docPath = __m6.docPath;
-const layout = __m7.layout; const ORDER_STEP = __m7.ORDER_STEP;
+const BRIEF = __m7.BRIEF; const layout = __m7.layout; const ORDER_STEP = __m7.ORDER_STEP;
 const legendItems = __m13.legendItems; const legendWidth = __m13.legendWidth; const keyColumnWidth = __m13.keyColumnWidth; const MAX_KEY_ROWS = __m13.MAX_KEY_ROWS; const SAMPLE_W = __m13.SAMPLE_W; const SAMPLE_H = __m13.SAMPLE_H; const ITEM_H = __m13.ITEM_H; const PAD = __m13.PAD; const TITLE_H = __m13.TITLE_H;
 const ROW_ICON = __m3.ROW_ICON; const ROW_MARK = __m3.ROW_MARK; const ROW_SIDE = __m3.ROW_SIDE; const ROW_TEXT_X = __m3.ROW_TEXT_X; const rowLineY = __m3.rowLineY;
 const THEMES = __m12.THEMES; const typedGlyph = __m12.typedGlyph; const eventGlyph = __m12.eventGlyph; const depth = __m12.depth; const pointAlong = __m12.pointAlong; const CREDIT_TEXT = __m12.CREDIT_TEXT; const CREDIT_H = __m12.CREDIT_H; const creditWidth = __m12.creditWidth;
@@ -6336,9 +6412,9 @@ function drawNode(C, n, id, parent, ox, oy, tinted) {
   let style = o.style + FONT + `fontSize=13;fontColor=${INK};strokeColor=${INK};fillColor=${tint(n.family, kind, tinted)};recursiveResize=0;`;
   if (el.inferred) style += 'opacity=55;textOpacity=55;';
   if (m.inside) {
-    style += `whiteSpace=nowrap;align=left;verticalAlign=${m.rows ? 'top' : 'middle'};spacing=0;spacingLeft=${f(m.tx)};`;
+    style += `whiteSpace=nowrap;align=left;verticalAlign=${m.rows || m.brief ? 'top' : 'middle'};spacing=0;spacingLeft=${f(m.tx)};`;
     if (m.shape === 'cyl') style += 'spacingTop=9;';
-    if (m.rows) style += `spacingTop=${f((m.head - 16 * m.lines.length - 14 * m.sub.length) / 2 - 5)};`;
+    if (m.rows || m.brief) style += `spacingTop=${f(((m.nameH || m.head) - 16 * m.lines.length - 14 * m.sub.length) / 2 - 5)};`;
     if (n.y > by) style += `spacingTop=${f(n.y - by)};`; // the MCP server's second hexagon
   } else {
     style += 'whiteSpace=nowrap;verticalLabelPosition=bottom;labelPosition=center;align=center;verticalAlign=top;spacingTop=2;';
@@ -6347,7 +6423,7 @@ function drawNode(C, n, id, parent, ox, oy, tinted) {
     props: { amn: libraryName(kind, el, n.delegated), amnId: n.id, tooltip: esc(el.description || '') } });
 
   // everything below sits on the shape: positions from svg.js, made relative to it
-  const x = n.x - bx, y = n.y - by, cx = x + n.w / 2, cy = y + (m.rows ? m.head : n.h) / 2;
+  const x = n.x - bx, y = n.y - by, cx = x + n.w / 2, cy = y + (m.nameH || (m.rows ? m.head : n.h)) / 2;
   const { w, h } = n;
   switch (m.shape) {
     case 'act': C.glyph(KIND_GLYPH[kind] || 'spark', x + 24, cy, 18, 1.75, id); break;
@@ -6359,6 +6435,14 @@ function drawNode(C, n, id, parent, ox, oy, tinted) {
     case 'oct': C.glyph(GATE_GLYPHS[gateBy(el)], cx, cy, 18, 1.75, id); break;
     case 'ev': C.glyph(eventGlyph(n), cx, cy, kind === 'end' ? 15 : 16, 1.75, id); break;
     default:
+  }
+  if (m.brief) {
+    C.part(`line;strokeColor=${INK};strokeWidth=1;opacity=35;`, x, y + m.nameH - 5, w, 10, id);
+    const fade = el.inferred ? 'textOpacity=55;' : '';
+    for (const r of m.brief) {
+      C.text(`<b>${r.word}</b>`, x + BRIEF.x, y + r.y - 1, BRIEF.textX - BRIEF.x, 16, id, `fontSize=11.5;${fade}`);
+      C.text(r.lines.map(esc).join('<br>'), x + BRIEF.textX, y + r.y - 1, w - BRIEF.textX, BRIEF.line * r.lines.length + 2, id, `fontSize=11.5;${fade}`);
+    }
   }
   if (m.rows) {
     C.part(`line;strokeColor=${INK};strokeWidth=1;opacity=35;`, x, y + m.head - 5, w, 10, id);
@@ -7322,7 +7406,7 @@ const __m17 = (function () {
  * dotted, and invoke is thin.
  */
 
-const AMN_NAME = __m4.AMN_NAME; const SITE_URL = __m4.SITE_URL; const effectiveKind = __m4.effectiveKind; const familyOf = __m4.familyOf; const CONTAINER_KINDS = __m4.CONTAINER_KINDS; const modelsOf = __m4.modelsOf; const gatewayPlaces = __m4.gatewayPlaces; const isDeterministic = __m4.isDeterministic; const gateBy = __m4.gateBy; const capText = __m4.capText; const internetText = __m4.internetText;
+const AMN_NAME = __m4.AMN_NAME; const SITE_URL = __m4.SITE_URL; const effectiveKind = __m4.effectiveKind; const familyOf = __m4.familyOf; const CONTAINER_KINDS = __m4.CONTAINER_KINDS; const modelsOf = __m4.modelsOf; const gatewayPlaces = __m4.gatewayPlaces; const isDeterministic = __m4.isDeterministic; const gateBy = __m4.gateBy; const capText = __m4.capText; const briefOf = __m4.briefOf; const internetText = __m4.internetText;
 
 /** @typedef {{ direction?: 'LR'|'TB', modelLayer?: boolean, legend?: boolean }} MermaidOptions */
 
@@ -7432,6 +7516,7 @@ function nodeText(el, toolsByServer, byId, places) {
   }
   const runsIn = places.get(el.id)?.runsIn;
   if (runsIn) label = `${label}<br/>runs in ${runsIn.label ?? runsIn.id}`;
+  for (const [word, text] of briefOf(el)) label = `${label}<br/>${word}: ${text}`;
   if (kind === 'agent' && capText(el)) label = `${label}<br/>${capText(el)}`;
   if (el.loop && typeof el.loop === 'object') {
     const l = el.loop;

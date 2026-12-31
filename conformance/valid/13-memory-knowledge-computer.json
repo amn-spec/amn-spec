@@ -28,7 +28,9 @@
       "kind": "agent",
       "label": "Research assistant",
       "in": "box",
-      "model": "main"
+      "model": "main",
+      "gets": "the question and notes from past chats",
+      "does": "Decides where to look and which sources to trust"
     },
     {
       "id": "remember",
@@ -85,7 +87,8 @@
       "id": "end-returned",
       "kind": "end",
       "label": "Answer",
-      "outcome": "returned"
+      "outcome": "returned",
+      "gives": "the answer, with its sources"
     }
   ],
   "connectors": [

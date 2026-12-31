@@ -48,14 +48,14 @@ You can sketch AMN on a whiteboard, write it as text, or have an agent draw its 
 
 ## Examples
 
-**1. An agent with two tools.** The badge on the agent names its model. The warning triangle marks **untrusted input**: a web page can say anything, including instructions meant to mislead the agent.
+**1. An agent with two tools.** The badge on the agent names its model, and the lines under its name say what it **gets**, **does** and **gives**. The warning triangle marks **untrusted input**: a web page can say anything, including instructions meant to mislead the agent.
 
 ```text
 amn "An agent with two tools"
   models { model main "General model" }
   start human "User asks" via chat
   env self-hosted server "Your server" {
-    agent helper "Helper agent" on main
+    agent helper "Helper agent" on main does="Decides whether to search, then writes the answer"
     tool search "Web search" side=read provider=builtin untrusted=true
     mcp mail "Email server" transport=stdio tools send(write)
   }
@@ -75,11 +75,20 @@ amn "A lead agent with two helpers"
   start human "User asks" via chat
   env self-hosted server "Your server" {
     agent lead "Research lead" on big
-    agent web "Web researcher", docs "Docs researcher" on fast
+      gets="the question"
+      does="Splits it up, then weighs the findings"
+    agent web "Web researcher" on fast
+      gets="a brief"
+      does="Finds and compares public sources"
+      gives="findings, with links"
+    agent docs "Docs researcher" on fast
+      gets="a brief"
+      does="Finds what your own documents say"
+      gives="findings, with page numbers"
   }
   start -> lead
   lead =>[context=brief, order=1] web, docs
-  lead ->[order=2] end artifact "Report"
+  lead ->[order=2] end artifact "Report" gives="the answer, with sources"
 ```
 
 <p align="center"><img alt="A lead agent delegating to two helper agents, drawn in AMN, with its key" src="examples/simple/2-delegate-to-helpers.svg" width="70%"></p>
@@ -92,6 +101,9 @@ amn "Ask a person before an irreversible action"
   start human "Customer asks for a refund" via chat untrusted=true
   env self-hosted server "Your server" {
     agent support "Support agent" on main
+      gets="the refund request"
+      does="Judges whether the refund is fair"
+      gives="the amount and the reason"
   }
   gate ok "Team lead approves"
   env third-party {
@@ -102,7 +114,7 @@ amn "Ask a person before an irreversible action"
   ok -> support : approved
   ok -> end escalated "Lead takes over" : rejected
   support ~> refund
-  support -> end returned "Refund confirmed"
+  support -> end returned "Refund confirmed" gives="amount and date"
 ```
 
 <p align="center"><img alt="A support agent that needs a team lead's approval before an irreversible refund, drawn in AMN, with its key" src="examples/simple/3-approval-before-irreversible.svg" width="80%"></p>
@@ -191,17 +203,18 @@ Line style carries the relation and the arrowhead carries direction.
 | `=>[context=brief]` | pass on only the task (or `full`) | | `untrusted=true` | outsiders' text gets in here |
 | `~>[order=1]` | number a call to show order; same number, same time | | | |
 | `loop max=30 budget=$5` | repeat, up to these limits | | `reads`, `writes` | on a tool, the stores it reaches; on an agent, `reads` is context it was given |
-| `max-turns=20 budget="200k tokens"` | caps on an agent, or on a box for all inside | | | |
+| `max-turns=20 budget="200k tokens"` | caps on an agent, or on a box for all inside | | `gets=`, `does=`, `gives=` | what an agent takes in, decides and hands on; `gives` on an end too |
 
 The text maps one-to-one onto a **JSON model**, the source of truth. Layout is optional: the renderer does it for you. Add `amn run` and `step` lines to record one execution, and the viewer replays it step by step. See the [grammar](spec/amn-spec-v0.2.md#text-syntax), the [JSON model](docs/model.md), and one example as [text](conformance/valid/01-support-agent.amn) and [JSON](conformance/valid/01-support-agent.json).
 
 ## The linter
 
-A malformed document is an error (`invalid`). Eleven warnings flag diagrams that are valid but likely to mislead ([exact checks](docs/model.md#6-linter-rules-precisely)):
+A malformed document is an error (`invalid`). Twelve warnings flag diagrams that are valid but likely to mislead ([exact checks](docs/model.md#6-linter-rules-precisely)):
 
 | Rule | Checks that |
 | --- | --- |
 | `flow-complete` | there is a start and an end, and every step can be reached |
+| `return-stated` | an end that returns a result says what comes back |
 | `gate-reject-path` | a person's approval gate shows what happens on "no" |
 | `unguarded-write` | a write or irreversible call into another environment has a gate or blocking hook before it |
 | `direct-store-write` | an agent changes a store only by calling a tool |

@@ -3,10 +3,11 @@ amn "Single agent with tools"
   start human "User asks" via cli
   env developer-machine laptop "Developer laptop" {
     agent coder "Coding agent" on main loop until=done max=50
+      does="Plans the change, writes it and checks it works"
     tool shell "Shell" side=write provider=builtin
     mcp docs "Docs search" transport=stdio tools search(read)
   }
   start -> coder
   coder ~> shell
   coder ~> docs.search
-  coder -> end returned
+  coder -> end returned "Change made" gives="what changed and the test results"

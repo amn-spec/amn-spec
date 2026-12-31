@@ -37,7 +37,9 @@
       "kind": "agent",
       "label": "Booking agent",
       "in": "svc",
-      "model": "main"
+      "model": "main",
+      "gets": "dates and guest details",
+      "does": "Picks the option that best fits the request"
     },
     {
       "id": "book",
@@ -50,7 +52,9 @@
     {
       "id": "end-returned",
       "kind": "end",
-      "outcome": "returned"
+      "label": "Booked",
+      "outcome": "returned",
+      "gives": "booking number and price"
     }
   ],
   "connectors": [

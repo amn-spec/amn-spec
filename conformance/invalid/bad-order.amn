@@ -4,4 +4,4 @@ amn
   prompt p "Instructions"
   start -> a
   p ..>[order=1] a
-  a -> end returned
+  a -> end returned "Done"

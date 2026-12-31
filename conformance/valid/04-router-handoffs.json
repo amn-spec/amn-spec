@@ -33,31 +33,39 @@
       "kind": "agent",
       "label": "Triage",
       "in": "server",
-      "model": "small"
+      "model": "small",
+      "does": "Decides who should handle the message"
     },
     {
       "id": "billing",
       "kind": "agent",
       "label": "Billing agent",
       "in": "server",
-      "model": "main"
+      "model": "main",
+      "gets": "the billing question",
+      "does": "Explains the charge and what to do next"
     },
     {
       "id": "tech",
       "kind": "agent",
       "label": "Tech support agent",
       "in": "server",
-      "model": "main"
+      "model": "main",
+      "gets": "the technical issue",
+      "does": "Narrows down the cause"
     },
     {
       "id": "end-returned",
       "kind": "end",
+      "label": "Question answered",
       "outcome": "returned"
     },
     {
       "id": "end-escalated",
       "kind": "end",
-      "outcome": "escalated"
+      "label": "Engineer takes over",
+      "outcome": "escalated",
+      "gives": "the likely cause"
     }
   ],
   "connectors": [

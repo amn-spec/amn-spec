@@ -2,9 +2,9 @@ amn "A support agent"
   models { model main "General model" }
   start human "Customer writes" via chat
   env vendor-hosted host "Support platform" {
-    agent support "Support agent" on main
+    agent support "Support agent" on main does="Works out what the customer needs"
     tool lookup "Look up order" side=read provider=custom
   }
   start -> support
   support ~> lookup
-  support -> end returned
+  support -> end returned "Reply sent"

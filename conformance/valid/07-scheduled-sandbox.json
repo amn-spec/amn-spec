@@ -29,7 +29,9 @@
       "kind": "agent",
       "label": "Dependency updater",
       "in": "ci",
-      "model": "main"
+      "model": "main",
+      "does": "Decides which updates are safe, and fixes what they break",
+      "gives": "a pull request"
     },
     {
       "id": "tests",

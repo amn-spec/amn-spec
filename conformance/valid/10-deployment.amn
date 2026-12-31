@@ -5,14 +5,19 @@ amn "Local coding agent calling a hosted reviewer"
   }
   start human "Developer asks" via cli
   env developer-machine laptop "Developer laptop" os=macos permission-mode=ask {
-    agent coder "Coding agent" on big
+    agent coder "Coding agent" on big does="Writes the change and acts on the review"
     tool shell "Shell" side=write provider=builtin
   }
   env vendor-hosted cloud "Review service" vendor=acme region=us {
     start a2a reviewin "Review request" protocol=a2a
     agent reviewer "Review agent" on big
+      gets="the change to review"
+      does="Judges whether the change is safe to merge"
     env sandbox box "Review sandbox" isolation=microVM egress=none {
       agent checker "Test runner agent" on quick
+        gets="the code and its tests"
+        does="Runs the tests and explains failures"
+        gives="test results"
     }
   }
   start -> coder
@@ -20,5 +25,5 @@ amn "Local coding agent calling a hosted reviewer"
   coder -> reviewin : review request
   reviewin -> reviewer
   reviewer => checker
-  reviewer -> end returned "Review sent back"
-  coder -> end returned
+  reviewer -> end returned "Review sent back" gives="a verdict and what to fix"
+  coder -> end returned "Change ready"

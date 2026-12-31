@@ -12,8 +12,8 @@ amn
   }
   start -> a -> gate ok "Approve" -> b
   ok -> end failed : rejected
-  b -> end returned
-  start -> c -> end returned
+  b -> end returned "Done"
+  start -> c -> end returned "Done"
   a ~> pay
   b ~> pay
   c ~> pay

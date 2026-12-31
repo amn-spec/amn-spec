@@ -1,4 +1,4 @@
-"""Linter: one structural rule, ``invalid`` (an error), and eleven named warnings,
+"""Linter: one structural rule, ``invalid`` (an error), and twelve named warnings,
 exactly as ``docs/model.md`` defines them. Mirrors ``packages/js/src/lint.js``.
 
 ``lint(model)`` returns findings::
@@ -235,6 +235,13 @@ def lint(model: Any) -> List[Finding]:
                     bad('"maxTurns" must be a whole number from 1', element=i)
                 if "budget" in el and not isinstance(el["budget"], str):
                     bad('"budget" must be text with its unit, such as "$5" or "200k tokens"', element=i)
+        for f in ("gets", "does", "gives"):
+            if f not in el:
+                continue
+            if el.get("kind") in cat.ELEMENT_KINDS and f not in cat.BRIEF_KINDS.get(el["kind"], ()):
+                bad(f'"{f}" belongs on {"an agent or an end" if f == "gives" else "an agent"}', element=i)
+            elif not isinstance(el[f], str):
+                bad(f'"{f}" must be a string', element=i)
         if "sites" in el:
             if el.get("kind") in cat.ELEMENT_KINDS and el["kind"] != "environment":
                 bad('"sites" belongs on an environment', element=i)
@@ -462,6 +469,17 @@ def lint(model: Any) -> List[Finding]:
                     (c["from"] == id_ or c["to"] == id_) and c["kind"] in cat.FLOW_CONNECTORS for _, c in conns):
                 continue
             report("flow-complete", f"{label(id_)} cannot be reached from a start event", element=index_of[id_])
+
+    # -- return-stated ----------------------------------------------------------------
+    for id_ in ids:
+        el = by_id[id_]
+        if kind(id_) != "end" or el.get("outcome") != "returned" or el.get("label"):
+            continue
+        if isinstance(el.get("gives"), str) and el["gives"].strip():
+            continue
+        report("return-stated",
+               f'{label(id_)} does not say what comes back: name it (end returned "Refund confirmed") or add gives="…"',
+               element=index_of[id_])
 
     # -- gate-reject-path -------------------------------------------------------------
     for id_ in ids:

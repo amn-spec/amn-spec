@@ -9,8 +9,21 @@ amn "Code review agent"
     start human ask "/review" via chat
     gate scan "Injection + secret scan" by=code
     agent lead "Review lead" on large loop max=3 budget=$2
+      gets="the diff and team conventions"
+      does="Decides what to check, then writes the review"
       reads prompt:sys, skill:checklist
-    agent sec "Security", cor "Correctness", sty "Style + tests" on fast
+    agent sec "Security" on fast
+      gets="a brief"
+      does="Looks for ways the change could be attacked"
+      gives="risks, with advisories"
+    agent cor "Correctness" on fast
+      gets="a brief"
+      does="Judges whether the code does what it claims"
+      gives="bugs, with failing tests"
+    agent sty "Style + tests" on fast
+      gets="a brief"
+      does="Checks style and what the tests miss"
+      gives="style and test gaps"
     tool remember "Memory tool" side=write provider=builtin
       readwrites store:conventions type=memory scope=project
     tool adv "Advisory search" side=read provider=custom
@@ -30,6 +43,6 @@ amn "Code review agent"
   sty ~> lint
   sec, cor, sty -> judge_step -> decision verdict "Verdict"
   lead ~> gh.post_review : post review
-  verdict -> end artifact "Request changes" : blocking issues
+  verdict -> end artifact "Request changes" gives="what to fix, most serious first" : blocking issues
   verdict -> end artifact "Approve" : clean
-  verdict -> end escalated "Maintainer decides" : unsure
+  verdict -> end escalated "Maintainer decides" gives="the open questions" : unsure

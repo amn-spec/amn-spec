@@ -8,8 +8,9 @@ Use this as a checklist for yourself, not a form to send. Skip what you already 
 | --- | --- |
 | What starts it: a person, an event, a schedule, another agent? More than one? | `start`, one per trigger |
 | Can outsiders write what comes in? | `untrusted=true` on that start, tool or store |
-| What does it produce, and for whom? How else can it finish? | `end`, one per outcome |
+| What does it produce, and for whom? How else can it finish? | `end`, one per outcome; `gives` for what is handed over |
 | Which steps need judgement, and which are fixed rules? | `agent` or `modelcall` for judgement; `gate by=code` or `decision` for rules |
+| What does each agent start with, decide and hand on? | `gets`, `does` and `gives` on the agent |
 | Is one agent enough? If not, who leads and what does each helper get told? | `agent`, `=>`, `context=brief` or `full` |
 
 ## What it can touch

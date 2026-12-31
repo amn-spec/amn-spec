@@ -299,11 +299,16 @@ class _Parser:
         out: List[Tuple[Any, ...]] = []
         while True:
             t = self.peek()
-            if t.type == NEWLINE and not inline:
+            if t.type == NEWLINE:
                 j = self.pos
                 while self.toks[j].type == NEWLINE:
                     j += 1
                 cont = self.toks[j]
+                if cont.type == ATTR and cont.key in ("gets", "does", "gives"):
+                    self.pos = j
+                    continue
+                if inline:
+                    return out
                 after = self.toks[j + 1] if j + 1 < len(self.toks) else cont
                 if cont.type == WORD and cont.value in cat.CONTINUATION_KEYWORDS and after.type != ARROW:
                     self.pos = j

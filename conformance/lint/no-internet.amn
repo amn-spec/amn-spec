@@ -16,7 +16,7 @@ amn "A box with no internet that calls out"
     mcp git "Git host" transport=http tools read_file(read)
   }
   system bank "Bank"
-  start -> a -> b -> end returned
+  start -> a -> b -> end returned "Done"
   a ~> shell
   a ~> pay
   a ~> cache

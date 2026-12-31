@@ -28,6 +28,7 @@ Everything you need is in this folder. It needs Python 3.9+ and nothing else, ex
 ## Rules
 
 - **Honesty over polish.** Mark anything you did not directly observe with `"inferred": true` (elements, connectors or run steps). The viewer draws inferred items faded. Never invent tools, models or steps.
+- **What each agent does.** Give yourself and every agent you delegated to a `does`: the judgement it makes, in under about ten words, not its name again. Add `gets` (what it starts with) and `gives` (what it hands on) where the arrows don't already say it. Describe the job, never your private reasoning. On the end, say what was handed over with `label` or `gives`.
 - **Side effects.** Give every tool a `side`: `read`, `write` or `irreversible`.
 - **Where tools come from.** Give every tool a `provider`: `builtin` for your harness's own tools (Read, Write, Bash, web fetch), `api` with `system` naming the `external-system` it calls, or `custom`. Put MCP tools under their `mcp-server` and set its `transport` (`stdio` for a local server, `http` for a remote one).
 - **Reach things through tools.** Connect stores you used to the tool that read or wrote them, not to yourself. Draw a direct `read` line to yourself only for context you were given, such as a system prompt or a memory file loaded at startup.
@@ -70,7 +71,7 @@ amn "Fixing the login bug"
   models { model main "My model" }
   start human "User asks" via cli
   env developer-machine laptop "Developer laptop" {
-    agent me "Coding agent" on main
+    agent me "Coding agent" on main does="Finds the cause and writes the fix"
     tool shell "Shell" side=write provider=builtin
   }
   start -> me

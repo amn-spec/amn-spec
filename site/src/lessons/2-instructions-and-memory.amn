@@ -2,7 +2,7 @@ amn "A support agent with instructions and memory"
   models { model main "General model" }
   start human "Customer writes" via chat
   env vendor-hosted host "Support platform" {
-    agent support "Support agent" on main
+    agent support "Support agent" on main does="Works out what the customer needs"
       reads prompt:support-policy
     tool history "Look up, add notes" side=write provider=custom
       readwrites store:customer-history scope=user
@@ -11,4 +11,4 @@ amn "A support agent with instructions and memory"
   start -> support
   support ~> history
   support ~> lookup
-  support -> end returned
+  support -> end returned "Reply sent"

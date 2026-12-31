@@ -5,6 +5,8 @@ amn "Agentforce agent handles a missing order"
   start human "Customer: my order never arrived" via chat untrusted=true
   env vendor-hosted salesforce "Salesforce org" {
     agent service "Agentforce service agent" on gpt
+      gets="the message and support instructions"
+      does="Works out where the order is and whether to open a case"
       reads prompt:instructions
     prompt instructions "Order support instructions"
     tool lookup "Get order" side=read provider=builtin
@@ -24,4 +26,4 @@ amn "Agentforce agent handles a missing order"
   service ~>[order=2] shipping.get_proof_of_delivery
   service ~>[order=3] case
   service ->[order=4] end returned "Delivery update or case number"
-  service -> end escalated "Service rep takes over" : customer asks
+  service -> end escalated "Service rep takes over" gives="the chat and what was found" : customer asks

@@ -2,7 +2,9 @@ amn "Supplier invoice checking"
   models { model main "Model to be chosen" inferred=true description="Undecided: which model. To be tested on past invoices" }
   start event mail "Invoice arrives" source=inbox untrusted=true
   env self-hosted cloud "Company cloud" {
-    agent checker "Invoice checker" on main max-turns=10 description="Reads the invoice, finds the purchase order and compares them"
+    agent checker "Invoice checker" on main max-turns=10
+      gets="the invoice and purchasing policy"
+      does="Finds the matching order and compares the two"
       reads prompt:policy
     prompt policy "Purchasing policy"
     tool find "Find purchase order" side=read provider=custom reads store:orders
@@ -17,10 +19,10 @@ amn "Supplier invoice checking"
   mail -> checker
   checker ~> find
   checker -> limit : invoice and order
-  checker -> end escalated "Purchasing team" : no matching order
+  checker -> end escalated "Purchasing team" gives="the invoice and why nothing matched" : no matching order
   limit -> pay : yes
   limit -> finance : no
   finance -> pay : approved
   finance -> end returned "Query sent to supplier" : rejected
   finance -> end escalated "Nobody answers" inferred=true description="Undecided: who picks this up after 48 hours" : timed out
-  pay -> end returned "Payment scheduled"
+  pay -> end returned "Payment scheduled" gives="payment date and reference"

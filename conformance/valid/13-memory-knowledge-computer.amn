@@ -3,6 +3,8 @@ amn "Research assistant with memory, a knowledge base and computer use"
   start human "User asks" via chat
   env sandbox box "Sandbox VM" egress=open {
     agent helper "Research assistant" on main
+      gets="the question and notes from past chats"
+      does="Decides where to look and which sources to trust"
     tool remember "Memory tool" side=write provider=builtin
       readwrites store:notes type=memory scope=user
     tool search "Search docs" side=read provider=custom
@@ -15,4 +17,4 @@ amn "Research assistant with memory, a knowledge base and computer use"
   helper ~> search
   helper ~> run
   helper ~> browse
-  helper -> end returned "Answer"
+  helper -> end returned "Answer" gives="the answer, with its sources"

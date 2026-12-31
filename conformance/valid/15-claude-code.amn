@@ -6,10 +6,17 @@ amn "Claude Code fixes a GitHub issue"
   start human "/fix-issue 1234" via cli
   env developer-machine laptop "Developer laptop" {
     agent claude "Claude Code" on opus loop until="issue fixed, tests pass"
+      gets="the issue and project rules"
+      does="Plans the fix, writes it and proves it works"
       reads prompt:claudemd, skill:fixissue, store:memory type=memory scope=project
     gate plan "Developer approves plan"
     agent explore "Explore subagent" on opus
+      does="Traces the bug to its cause"
+      gives="the cause and the files involved"
     agent reviewer "Code reviewer subagent" on sonnet max-turns=15
+      gets="the diff"
+      does="Judges whether the fix is correct and complete"
+      gives="problems, most serious first"
     tool search "Read, Grep, Glob" side=read provider=builtin
     tool edit "Edit, Write" side=write provider=builtin writes memory
     tool bash "Bash: tests, git" type=code side=write provider=builtin
@@ -38,4 +45,4 @@ amn "Claude Code fixes a GitHub issue"
   claude -> allow
   allow -> github.create_pull_request : approved
   allow -> claude : rejected
-  github.create_pull_request -> end artifact "Pull request"
+  github.create_pull_request -> end artifact "Pull request" gives="the fix, its tests and a summary"

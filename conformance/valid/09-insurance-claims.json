@@ -75,7 +75,10 @@
       "model": "large",
       "loop": {
         "max": 5
-      }
+      },
+      "gets": "the claim, with personal data removed",
+      "does": "Decides which checks this claim needs",
+      "gives": "a short brief for each helper"
     },
     {
       "id": "wording",
@@ -112,21 +115,30 @@
       "kind": "agent",
       "label": "Document reader",
       "in": "insurer",
-      "model": "vision"
+      "model": "vision",
+      "gets": "a brief and the uploaded documents",
+      "does": "Works out which facts matter",
+      "gives": "the facts, each with its page"
     },
     {
       "id": "coverage",
       "kind": "agent",
       "label": "Coverage check",
       "in": "insurer",
-      "model": "large"
+      "model": "large",
+      "gets": "a brief and the policy number",
+      "does": "Judges whether the policy covers the loss",
+      "gives": "covered or not, and the clause"
     },
     {
       "id": "fraud",
       "kind": "agent",
       "label": "Fraud screen",
       "in": "insurer",
-      "model": "large"
+      "model": "large",
+      "gets": "a brief and past claims",
+      "does": "Weighs up signs the claim is not genuine",
+      "gives": "a risk level and the reasons"
     },
     {
       "id": "extract",
@@ -203,25 +215,29 @@
       "id": "end-handoff",
       "kind": "end",
       "label": "SIU agent",
-      "outcome": "handoff"
+      "outcome": "handoff",
+      "gives": "the claim and the fraud reasons"
     },
     {
       "id": "end-artifact",
       "kind": "end",
       "label": "Decline letter",
-      "outcome": "artifact"
+      "outcome": "artifact",
+      "gives": "the reason and how to appeal"
     },
     {
       "id": "end-escalated",
       "kind": "end",
       "label": "Senior adjuster",
-      "outcome": "escalated"
+      "outcome": "escalated",
+      "gives": "the claim and every check so far"
     },
     {
       "id": "end-returned",
       "kind": "end",
       "label": "Decision sent",
-      "outcome": "returned"
+      "outcome": "returned",
+      "gives": "amount paid and claim number"
     }
   ],
   "connectors": [

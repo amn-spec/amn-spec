@@ -205,12 +205,12 @@ class _Printer:
             parts.append(f"{key}={val}")
         return [" ".join(parts)]
 
-    def write_decl(self, head: str, clauses: List[str], lost: List[str], what: str) -> None:
+    def write_decl(self, head: str, clauses: List[str], lost: List[str], what: str, wrap: bool = False) -> None:
         """Write one declaration, wrapping clauses onto continuation lines if long."""
         if lost:
             self.note(f"{what}: fields not representable in text: {', '.join(lost)}")
         line = " ".join([head] + clauses)
-        if len(self.indent() + line) <= _WRAP_AT or not clauses:
+        if not clauses or (not wrap and len(self.indent() + line) <= _WRAP_AT):
             self.emit(line)
             return
         self.emit(head)
@@ -451,15 +451,20 @@ class _Printer:
             skip.add("model")
         else:
             on_part = []
+        # two or three of what an agent gets, does and gives go on lines of their own
+        brief = [k for k in ("gets", "does", "gives") if isinstance(el.get(k), str) and el[k].strip()]
+        if kind != "agent" or len(brief) < 2:
+            brief = []
+        skip.update(brief)
         attrs, lost = self.attrs(el, skip, explicit_in)
         self.emitted.add(id_)
-        clauses = []
+        clauses = [f"{k}={quote(el[k])}" for k in brief]
         if tools:
             clauses.append("tools " + ", ".join(tools))
         more, j = self.take_clauses(el, j) if not inline_end else ([], j)
         clauses += more
         clauses += self.loop_part(el, lost)
-        self.write_decl(" ".join(head + label_part + tail + attrs + on_part), clauses, lost, what)
+        self.write_decl(" ".join(head + label_part + tail + attrs + on_part), clauses, lost, what, wrap=bool(brief))
         return i + 1 + consumed, j
 
     def tool_entries(self, server: Dict[str, Any], i: int) -> Tuple[List[str], int]:

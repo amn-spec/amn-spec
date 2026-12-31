@@ -4,4 +4,4 @@ amn
   agent b "Helper" badge="any"
   start -> a
   a =>[context=some] b
-  a -> end returned
+  a -> end returned "Done"

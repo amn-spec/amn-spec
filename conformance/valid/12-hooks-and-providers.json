@@ -36,7 +36,10 @@
       "kind": "agent",
       "label": "Coding agent",
       "in": "laptop",
-      "model": "main"
+      "model": "main",
+      "gets": "the prompt and team rules",
+      "does": "Plans the change, edits the code and commits it",
+      "gives": "a commit to scan"
     },
     {
       "id": "read",
@@ -153,7 +156,8 @@
       "id": "end-escalated",
       "kind": "end",
       "label": "Developer review",
-      "outcome": "escalated"
+      "outcome": "escalated",
+      "gives": "where the secret was found"
     },
     {
       "id": "end-returned",

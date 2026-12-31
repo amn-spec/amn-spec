@@ -3,7 +3,12 @@ amn "A team working from one shared task list"
   start human "User sets a goal" via chat
   env self-hosted server "Your server" {
     agent lead "Team lead" on big
+      gets="the goal"
+      does="Splits the goal into tasks and joins up the results"
     agent worker "Worker" on fast loop until="no open tasks" max=30 budget=$5
+      gets="a brief"
+      does="Takes the next open task and does it"
+      gives="the finished task"
     store tasks "Task list" type=database scope=shared
     tool list "Task tools" side=write provider=builtin readwrites tasks
   }

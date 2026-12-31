@@ -8,5 +8,5 @@ amn
   gate filter "Policy filter" by=code
   start -> a -> ok
   ok -> filter : approved
-  filter -> end returned
+  filter -> end returned "Done"
   ok -> end failed : rejected

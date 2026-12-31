@@ -11,4 +11,4 @@ amn "Gateway used wrongly"
   }
   start -> helper
   helper ~> proxy
-  helper -> end returned
+  helper -> end returned "Done"

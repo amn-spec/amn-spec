@@ -6,7 +6,7 @@ import {
   FAMILY, CONTAINER_KINDS, CONTEXT_KINDS, CAPABILITY_KINDS,
   FLOW_CONNECTORS, coreKind,
 } from './kinds.js';
-import { modelsOf, gatewayPlaces, gateBy, capText, internetText, ORDER_KINDS } from '../catalogue.js';
+import { modelsOf, gatewayPlaces, gateBy, capText, briefOf, internetText, ORDER_KINDS } from '../catalogue.js';
 import { unguardedWrites } from '../lint.js';
 import { textWidth, wrapText } from './glyphs.js';
 import { astar, occupy, simplify, pathHits } from './route.js';
@@ -262,6 +262,22 @@ function shapeOf(kind) {
   return 'act';
 }
 
+export const BRIEF = { x: 14, textX: 54, line: 14 }; // the labelled lines of an agent: word, text, line height
+
+/** Put what an agent gets, does and gives under its name, and make the box fit. */
+function placeBrief(m, brief) {
+  m.nameH = m.h;
+  let y = m.h + 6;
+  m.brief = brief.map(([word, text]) => {
+    const lines = wrapText(text, 230, 11.5);
+    const row = { word, lines, y };
+    y += lines.length * BRIEF.line + 5;
+    m.w = Math.max(m.w, Math.ceil(BRIEF.textX + Math.max(...lines.map((l) => textWidth(l, 11.5))) + 14));
+    return row;
+  });
+  m.h = y + 3;
+}
+
 function metrics(el, kind, extra) {
   const shape = shapeOf(kind);
   const label = displayLabel(el);
@@ -272,17 +288,23 @@ function metrics(el, kind, extra) {
     const maxText = 210;
     m.lines = wrapText(label, maxText, 13, true).slice(0, 3);
     m.sub = sub ? wrapText(sub, maxText + 20, 11.5).slice(0, 2) : [];
+    // an agent that only says what it does gets a plain line under its name; more than that gets labelled lines
+    const brief = briefOf(el);
+    const plain = brief.length === 1 && brief[0][0] === 'Does';
+    if (plain) m.sub = [...wrapText(brief[0][1], maxText + 20, 11.5), ...m.sub];
     const tw = Math.max(...m.lines.map((l) => textWidth(l, 13, true)), ...m.sub.map((l) => textWidth(l, 11.5)), 0);
     m.w = Math.max(d.min, Math.ceil(d.tx + tw + (shape === 'cap' ? 24 : shape === 'slab' ? 28 : 16)));
     const nl = m.lines.length + m.sub.length;
     m.h = d.h + Math.max(0, nl - 2) * 14;
     m.inside = true;
     m.tx = d.tx;
+    if (brief.length && !plain) placeBrief(m, brief);
   } else {
     const size = shape === 'ev' ? 38 : 54;
     m.w = size; m.h = size;
     m.lines = label ? wrapText(label, 130, 13, true) : [];
-    m.sub = sub ? wrapText(sub, 140, 11.5) : [];
+    const gives = briefOf(el).map(([word, text]) => `${word} ${text}`).join(' ');
+    m.sub = [...(sub ? wrapText(sub, 140, 11.5) : []), ...(gives ? wrapText(gives, 140, 11.5) : [])];
     m.inside = false;
     const lw = Math.max(0, ...m.lines.map((l) => textWidth(l, 13, true)), ...m.sub.map((l) => textWidth(l, 11.5)));
     const n = m.lines.length + m.sub.length;
@@ -292,13 +314,14 @@ function metrics(el, kind, extra) {
     m.fp.l = ext; m.fp.r = ext;
   }
   if (extra.rows) {
-    // the name keeps the height of a plain box; the rows go under it, clear of a loop badge
+    // the name (and what the agent gets, does and gives) keeps its height; the rows go under it, clear of a loop badge
     m.head = m.h;
     m.rows = extra.rows;
     const list = placeRows(m.rows, m.head);
     m.w = Math.max(m.w, list.w);
-    m.h = list.bottom + (extra.loop ? 6 : 0);
+    m.h = list.bottom;
   }
+  if ((m.rows || m.brief) && extra.loop) m.h += m.rows ? 6 : 8;
   // badges
   if (extra.badge) {
     m.badge = extra.badge;

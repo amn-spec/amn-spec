@@ -155,6 +155,9 @@ UNTRUSTED_KINDS: FrozenSet[str] = frozenset({"start", "tool", "mcp-server", "sto
 
 #: Kinds that can carry a cap on turns (``maxTurns``) and on spend (``budget``).
 CAP_KINDS: FrozenSet[str] = frozenset({"agent", "environment"})
+
+# What an agent or an end says about itself (``gets``, ``does``, ``gives``), by the kinds that can carry it.
+BRIEF_KINDS: Dict[str, Tuple[str, ...]] = {"agent": ("gets", "does", "gives"), "end": ("gives",)}
 # How much of its own context a caller passes to the agent it delegates to.
 CONTEXT_MODES: Tuple[str, ...] = ("full", "brief")
 #: Connector kinds that can carry ``order``, the caller's intended order (a sequence only beside numbered calls).
@@ -215,7 +218,7 @@ READ_SOURCE_KINDS: FrozenSet[str] = CONTEXT_KINDS
 
 #: The lint rules, in report order. ``invalid`` is the only error.
 RULES: Tuple[str, ...] = (
-    "invalid", "flow-complete", "gate-reject-path", "unguarded-write", "direct-store-write",
+    "invalid", "flow-complete", "return-stated", "gate-reject-path", "unguarded-write", "direct-store-write",
     "tool-side-effect", "tool-provider", "model-stated", "environment-stated", "no-internet",
     "deterministic-no-model", "loop-limit",
 )

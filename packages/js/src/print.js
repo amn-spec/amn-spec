@@ -22,6 +22,7 @@ import {
   KIND_TO_KEYWORD, KIND_TO_ARROW, ENV_KINDS, TRUST_LEVELS, SIDES, CONTEXT_KINDS, CONTEXT_MODES, ORDER_KINDS,
   START_TRIGGERS, END_OUTCOMES, ELEMENT_KINDS, effectiveKind,
   CLAUSE_KEYWORDS,
+  briefOf,
 } from './catalogue.js';
 
 const IDENT = /^[A-Za-z][A-Za-z0-9_-]*$/;
@@ -54,6 +55,10 @@ function formatAttrs(obj, skip) {
   }
   return out;
 }
+
+/** Two or three of an agent's `gets`, `does` and `gives` go on lines of their own. @param {Record<string, any>} e */
+const briefLines = (e) => (e.kind === 'agent' && briefOf(e).length > 1
+  ? ['gets', 'does', 'gives'].filter((k) => typeof e[k] === 'string').map((k) => `${k}=${quote(e[k])}`) : []);
 
 /** A word that can be written as a bare identifier. @param {unknown} s */
 const isWord = (s) => typeof s === 'string' && IDENT.test(s) && !CLAUSE_KEYWORDS.includes(s);
@@ -411,7 +416,7 @@ class Printer {
   writeDeclaration(head, e, tail) {
     const parts = [head];
     parts.push(...this.toolsClause(e));
-    const clauses = this.takeClauses(e);
+    const clauses = [...briefLines(e), ...this.takeClauses(e)];
     if (e.loop && typeof e.loop === 'object' && !Array.isArray(e.loop)) {
       parts.push(['loop', ...formatAttrs(e.loop, new Set())].join(' '));
     }
@@ -472,6 +477,7 @@ class Printer {
   headFor(e, needIn) {
     const kind = e.kind;
     const skip = new Set(['id', 'kind', 'label', 'in', 'loop']);
+    if (briefLines(e).length) for (const k of ['gets', 'does', 'gives']) skip.add(k);
     const parts = [];
     const label = typeof e.label === 'string' ? quote(e.label) : undefined;
     /** @param {string} base */

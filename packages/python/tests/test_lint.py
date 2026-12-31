@@ -1,4 +1,4 @@
-"""Linter tests: the structural rule ``invalid`` and the eleven named warnings."""
+"""Linter tests: the structural rule ``invalid`` and the twelve named warnings."""
 
 import unittest
 
@@ -19,7 +19,7 @@ def rules(text, keep_provider=False):
 
 class Lint(unittest.TestCase):
     def test_clean_flow(self):
-        self.assertEqual(rules(f'amn\n{M}\nstart api\nagent a "A" on m\nstart -> a -> end returned'), [])
+        self.assertEqual(rules(f'amn\n{M}\nstart api\nagent a "A" on m\nstart -> a -> end returned gives=x'), [])
         self.assertFalse(has_errors([]))
 
     def test_invalid_schema_essentials(self):
@@ -54,7 +54,7 @@ class Lint(unittest.TestCase):
         ok = parse('amn\nmodels { model m "M" }\nstart api\nenv sandbox box {\nagent a "A" on m reads store:n, store:k\n'
                    'store n "N" type=memory\nstore k "K" type=knowledge\n'
                    'tool c "C" type=code side=write provider=builtin\ntool w "W" type=computer side=write provider=builtin\n}\n'
-                   'start -> a -> end returned\na ~> c\na ~> w')
+                   'start -> a -> end returned gives=x\na ~> c\na ~> w')
         self.assertEqual(lint(ok), [])
         bad = lint({"amn": "0.2", "elements": [{"id": "s", "kind": "store", "type": "vector"},
                                                  {"id": "t", "kind": "tool", "type": "robot", "side": "read", "provider": "custom"}],
@@ -75,32 +75,32 @@ class Lint(unittest.TestCase):
 
     def test_flow_complete(self):
         self.assertEqual(rules(f'amn\n{M}\nagent a "A" on m'), ["flow-complete", "flow-complete"])
-        ok = f'amn\n{M}\nstart api\nagent a "A" on m\nhuman h "Ops"\nstart -> a -> end returned'
+        ok = f'amn\n{M}\nstart api\nagent a "A" on m\nhuman h "Ops"\nstart -> a -> end returned gives=x'
         self.assertEqual(rules(ok), [])
         self.assertEqual(rules(ok + '\nagent lost "Lost" on m'), ["flow-complete"])
         self.assertEqual(rules(ok + '\nagent w "Worker" on m\na => w'), [])
 
     def test_gate_reject_path(self):
         head = f'amn\n{M}\nstart api\nagent a "A" on m\nstart -> a -> gate ok "OK"'
-        self.assertEqual(rules(head + "\nok -> end returned\nok -> end failed : Declined"), [])
-        self.assertEqual(rules(head + "\nok -> end returned\nok -> end failed"), ["gate-reject-path"])
-        self.assertEqual(rules(head + " timeout=1h\nok -> end returned : APPROVED\nok -> end failed : Deny\n"
+        self.assertEqual(rules(head + "\nok -> end returned gives=x\nok -> end failed : Declined"), [])
+        self.assertEqual(rules(head + "\nok -> end returned gives=x\nok -> end failed"), ["gate-reject-path"])
+        self.assertEqual(rules(head + " timeout=1h\nok -> end returned gives=x : APPROVED\nok -> end failed : Deny\n"
                                       "ok -> end silent : Timed out"), [])
-        self.assertEqual(rules(f'amn\n{M}\nstart api\nagent a "A" on m\nstart -> a -> gate c "Check" by=code -> end returned'), [])
+        self.assertEqual(rules(f'amn\n{M}\nstart api\nagent a "A" on m\nstart -> a -> gate c "Check" by=code -> end returned gives=x'), [])
 
     def test_unguarded_write(self):
         head = f'amn\n{M}\nstart api\nenv sandbox box {{ agent a "A" on m }}\nmcp srv "S" tools look(read), send(write)'
-        self.assertEqual(rules(head + "\nstart -> a -> end returned\na ~> srv"), ["unguarded-write"])
-        self.assertEqual(rules(head + "\nstart -> a -> end returned\na ~> srv.look"), [])
-        self.assertEqual(rules(head + '\nstart -> gate g "G" by=code -> a -> end returned\na ~> srv.send'), [])
-        self.assertEqual(rules(head + '\nhook h "H" at a event=pre-tool effect=block\nstart -> a -> end returned\na ~> srv.send'), [])
+        self.assertEqual(rules(head + "\nstart -> a -> end returned gives=x\na ~> srv"), ["unguarded-write"])
+        self.assertEqual(rules(head + "\nstart -> a -> end returned gives=x\na ~> srv.look"), [])
+        self.assertEqual(rules(head + '\nstart -> gate g "G" by=code -> a -> end returned gives=x\na ~> srv.send'), [])
+        self.assertEqual(rules(head + '\nhook h "H" at a event=pre-tool effect=block\nstart -> a -> end returned gives=x\na ~> srv.send'), [])
         self.assertEqual(rules(f'amn\n{M}\nstart api\nenv sandbox box {{ agent a "A" on m; tool t "T" side=write }}\n'
-                               "start -> a -> end returned\na ~> t"), [])
-        model = parse(head + "\nstart -> a -> end returned\na ~> srv.send")
+                               "start -> a -> end returned gives=x\na ~> t"), [])
+        model = parse(head + "\nstart -> a -> end returned gives=x\na ~> srv.send")
         self.assertEqual([(x["from"], x["to"], x["side"]) for x in unguarded_writes(model)], [("a", "srv.send", "write")])
 
     def test_tools_reach_stores_artifacts_and_systems(self):
-        head = f'amn\n{M}\nstart api\nagent a "A" on m\nstart -> a -> end returned\n'
+        head = f'amn\n{M}\nstart api\nagent a "A" on m\nstart -> a -> end returned gives=x\n'
         for ok in ('tool t "T" side=read provider=builtin reads store:s\na ~> t',
                    'tool t "T" side=write provider=custom writes artifact:f readwrites store:s\na ~> t',
                    'mcp x "X" tools find(read), save(write) readwrites store:s\na ~> x',
@@ -111,36 +111,36 @@ class Lint(unittest.TestCase):
             self.assertEqual(rules(head + f'tool t "T" side=read provider=builtin reads {given}\na ~> t'), ["invalid"])
 
     def test_direct_store_write(self):
-        head = f'amn\n{M}\nstart api\nagent a "A" on m\nstart -> a -> end returned\n'
+        head = f'amn\n{M}\nstart api\nagent a "A" on m\nstart -> a -> end returned gives=x\n'
         self.assertEqual(rules(head + 'a ..> store s "S"'), ["direct-store-write"])
         self.assertEqual(rules(head + 'agent b "B" on m readwrites store:s\na => b'), ["direct-store-write"])
-        self.assertEqual(rules(f'amn\n{M}\nstart api\nmodelcall c "C" on m writes store:s\nstart -> c -> end returned'),
+        self.assertEqual(rules(f'amn\n{M}\nstart api\nmodelcall c "C" on m writes store:s\nstart -> c -> end returned gives=x'),
                          ["direct-store-write"])
         self.assertEqual(rules(head + 'store s "S"\ns ..> a'), [])
         self.assertEqual(rules(head + 'a ..> artifact f "F"'), [])
         self.assertEqual(rules(head + 'human h "Clerk" writes store:s'), [])
 
     def test_tool_rules(self):
-        self.assertEqual(rules(f'amn\n{M}\nstart api\nagent a "A" on m\nstart -> a -> end returned\n'
+        self.assertEqual(rules(f'amn\n{M}\nstart api\nagent a "A" on m\nstart -> a -> end returned gives=x\n'
                                'tool t "T" provider=builtin\na ~> t'), ["tool-side-effect"])
-        r = rules(f'amn\n{M}\nstart api\nagent a "A" on m\nstart -> a -> end returned\ntool t "T" side=read\n'
+        r = rules(f'amn\n{M}\nstart api\nagent a "A" on m\nstart -> a -> end returned gives=x\ntool t "T" side=read\n'
                   'tool b "B" side=read provider=builtin\ntool c "C" side=read provider=api\nsystem s "S"\n'
                   'tool d "D" side=read provider=api system=s\nmcp x "X" tools y(read)\n'
                   "a ~> t\na ~> b\na ~> c\na ~> d\na ~> x.y", keep_provider=True)
         self.assertEqual(r, ["tool-provider", "tool-provider"])
 
     def test_model_rules(self):
-        self.assertEqual(rules(f'amn\n{M}\nstart api\nagent a "A"\nstart -> a -> end returned'), ["model-stated"])
-        self.assertEqual(rules(f'amn\n{M}\nstart api\nagent a "A" on m\nstart -> a -> gate g "G" by=model -> end returned'),
+        self.assertEqual(rules(f'amn\n{M}\nstart api\nagent a "A"\nstart -> a -> end returned gives=x'), ["model-stated"])
+        self.assertEqual(rules(f'amn\n{M}\nstart api\nagent a "A" on m\nstart -> a -> gate g "G" by=model -> end returned gives=x'),
                          ["model-stated"])
-        self.assertEqual(rules(f'amn\n{M}\nstart api\nagent a "A" on m\nstart -> a -> gate g "G" by=code on m -> end returned'),
+        self.assertEqual(rules(f'amn\n{M}\nstart api\nagent a "A" on m\nstart -> a -> gate g "G" by=code on m -> end returned gives=x'),
                          ["deterministic-no-model"])
         self.assertEqual(rules(f'amn\n{M}\nstart api\nagent a "A" on m\nhook h "H" at a event=pre-tool effect=block\n'
-                               "start -> a -> end returned"), [])
+                               "start -> a -> end returned gives=x"), [])
 
     def test_environment_stated(self):
         def where(decl):
-            f = lint(parse(f"amn\n{M}\nstart api\n{decl}\nstart -> a -> end returned"))
+            f = lint(parse(f"amn\n{M}\nstart api\n{decl}\nstart -> a -> end returned gives=x"))
             return [x["element"] for x in f if x["rule"] == "environment-stated"]
         self.assertEqual(where('agent a "A" on m'), ["a"])
         self.assertEqual(where('env box "Box" { agent a "A" on m }'), ["a"])
@@ -152,7 +152,7 @@ class Lint(unittest.TestCase):
     def test_no_internet(self):
         def at(inside, rest, egress="none"):
             f = lint(parse(f'amn\n{M}\nstart api\nenv sandbox box egress={egress} {{\nagent a "A" on m\n{inside}\n}}\n'
-                           f"start -> a -> end returned\n{rest}"))
+                           f"start -> a -> end returned gives=x\n{rest}"))
             return [x.get("element", x.get("connector")) for x in f if x["rule"] == "no-internet"]
         host = 'env third-party { mcp x "X" transport=http tools look(read) }\n'
         store = 'env third-party { store s "S" }\n'
@@ -167,9 +167,9 @@ class Lint(unittest.TestCase):
         self.assertEqual(at("", 'env self-hosted h { tool t "T" side=read provider=custom }\na ~> t'), [])
 
     def test_loop_limit(self):
-        self.assertEqual(rules(f'amn\n{M}\nstart api\nagent a "A" on m loop\nstart -> a -> end returned'), ["loop-limit"])
-        self.assertEqual(rules(f'amn\n{M}\nstart api\nagent a "A" on m loop max=5\nstart -> a -> end returned'), [])
-        self.assertEqual(rules(f'amn\n{M}\nstart api\nagent a "A" on m loop budget=$5\nstart -> a -> end returned'), [])
+        self.assertEqual(rules(f'amn\n{M}\nstart api\nagent a "A" on m loop\nstart -> a -> end returned gives=x'), ["loop-limit"])
+        self.assertEqual(rules(f'amn\n{M}\nstart api\nagent a "A" on m loop max=5\nstart -> a -> end returned gives=x'), [])
+        self.assertEqual(rules(f'amn\n{M}\nstart api\nagent a "A" on m loop budget=$5\nstart -> a -> end returned gives=x'), [])
 
     def test_findings_are_sorted_by_rule_order(self):
         f = lint(parse('amn\ntool t "T" provider=builtin\nagent a "A" loop\nagent s "S"\na ~> s\nt ~> a'))

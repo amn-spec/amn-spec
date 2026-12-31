@@ -40,6 +40,7 @@ Every element has `id` (unique; a letter, then letters, digits, `-` or `_`, with
 | `badge` | Short text for the top-right badge (by default the name of the model in `model`) |
 | `loop` | `{ "until": "…", "max": n, "budget": "$5" }`: the element repeats. `max` is a number of rounds; `budget` is text with its unit (`"$5"`, `"200k tokens"`). Renderers write `max` and `budget` on the loop badge |
 | `maxTurns`, `budget` | Caps, only on `agent` and `environment`. `maxTurns` is a whole number of turns; `budget` is text with its unit (`"$5"`, `"200k tokens"`). On an agent they cap one run of it, drawn under its name ("max 20 turns · 200k tokens"). On an environment they cap everything that runs inside, added together ("max $10 in total"). Separate from `loop.max` and `loop.budget`, which cap the repeats |
+| `gets`, `does`, `gives` | What an agent takes in, the judgement it makes and what it hands on: three short texts, all optional. All three only on `agent`; `gives` also on `end`, where it says what the run hands over. `does` alone is drawn as a plain line under the name; otherwise each is a labelled line in the box. On an end, `gives` is drawn under the label |
 | `side` | `read`, `write` or `irreversible`: what a call does to the world |
 | `deterministic` | `true` when the element is plain code: code decides what happens, not a model. The result can still vary, for example when a script calls an API. Drawn as a solid square on the top-left corner. Implied for `hook` and for a gate with `by: "code"`. On an `environment`, plain code such as a script runs the steps inside it, in the order of the arrows; the agents inside still use their models |
 | `untrusted` | `true` where text written by outsiders gets in: an inbound email, a web page, a file someone uploaded. Only on `start`, `tool`, `mcp-server`, `store` and `external-system`. Drawn as a warning triangle. An MCP server also carries the mark when one of its tools has it. This is not the same as an environment's `trust`, which says who owns a place |
@@ -52,7 +53,7 @@ Any other attribute is kept as a plain field (`"isolation": "microVM"`).
 
 | Family | `kind` | Text keyword | Kind-specific fields |
 | --- | --- | --- | --- |
-| Actor | `agent` | `agent` | `maxTurns`, `budget` |
+| Actor | `agent` | `agent` | `gets`, `does`, `gives`, `maxTurns`, `budget` |
 | Actor | `human` | `human` | `role` |
 | Actor | `external-system` | `system` | `owner` |
 | Capability | `tool` | `tool` | `side`, `provider` (`builtin`, `mcp`, `api`, `custom`), `type` (`code`: runs code the model wrote; `computer`: drives a screen or browser; absent for any other tool), `server` (id of the MCP server that exposes it), `system` (id of the `external-system` the tool reaches; required for `api`) |
@@ -66,7 +67,7 @@ Any other attribute is kept as a plain field (`"isolation": "microVM"`).
 | Control | `gate` | `gate` | `by` (`human`, the default; `code`; `model`), `timeout`, `default` |
 | Control | `hook` | `hook` | `attachedTo` (required: the agent it runs for; text `at <id>`), `event`, `matcher`, `effect` |
 | Event | `start` | `start` | `trigger` (required), `channel`, `protocol`, `caller` |
-| Event | `end` | `end` | `outcome` (required) |
+| Event | `end` | `end` | `outcome` (required), `gives` |
 | Environment | `environment` | `env` (container) | `env`, `trust` (`internal`, the default; `third-party`; `untrusted`), `isolation`, `egress` (`open`, `allowlist`, `none`: what can be reached on the internet from inside), `sites` (the approved sites, as text: `"github.com, npm"`; only with `egress: "allowlist"`), `lifetime`, `persistence`, `vendor`, `region`, `maxTurns`, `budget` |
 | Model | `gateway` | `gateway` | `vendor` |
 | Model | `model` | `model` (inside `models { }`) | `provider`, `modelId`, `hosting` (`vendor-api`, `cloud-marketplace`, `local`), `gateway` (id of the `gateway` it is reached through) |
@@ -137,7 +138,7 @@ Each step names its acting element (`from`) and, optionally, its target (`to`) a
 
 ### Lines and tokens
 
-- A statement ends at a line break. `;` also ends a statement. A line that starts with a clause keyword (`on`, `reads`, `writes`, `readwrites`, `tools`, `loop`, `via`) continues the declaration on the line before it, so long declarations can wrap. `#` starts a comment to the end of the line (outside strings).
+- A statement ends at a line break. `;` also ends a statement. A line that starts with a clause keyword (`on`, `reads`, `writes`, `readwrites`, `tools`, `loop`, `via`) continues the declaration on the line before it, so long declarations can wrap. So does a line that starts with `gets=`, `does=` or `gives=`; those attributes always go on the declared element, even after `loop` or a ref list. `#` starts a comment to the end of the line (outside strings).
 - `{` opens a block and `}` closes it, on the same line as other tokens or on their own.
 - Strings are in double quotes; `\"` and `\\` escape inside them.
 - `ident` is a letter followed by letters, digits, `-` or `_`.
@@ -167,7 +168,7 @@ Clauses:
 | `at <id>` | On `hook`: `attachedTo` |
 | `key=value` | A field on the element |
 
-A `key=value` written after a `loop` clause goes into the loop, after a ref list (`reads`, `writes`, `readwrites`) onto the referenced elements, and anywhere else onto the declared element.
+A `key=value` written after a `loop` clause goes into the loop, after a ref list (`reads`, `writes`, `readwrites`) onto the referenced elements, and anywhere else onto the declared element. `gets`, `does` and `gives` at the start of a line go onto the declared element whatever comes before them.
 
 A **ref** `k:id` names an element. If no element with that id exists by the end of parsing, one is created with the kind from `k` (any element keyword: `prompt`, `skill`, `store`, `artifact`, `tool`, …), `label` equal to its id, and the same `in` as the element whose clause created it.
 
@@ -209,11 +210,11 @@ Parsers emit elements in the order they are first declared or referenced (a refe
 
 ### Printing JSON back to text
 
-Printers produce canonical text that parses back to an equal model (except key order). Elements nest inside their environments, models go in a `models { }` block, `model` is printed as an `on` clause, `read`, `write` and `read-write` connectors are printed as clauses where possible, and the rest as one flow statement per connector.
+Printers produce canonical text that parses back to an equal model (except key order). Elements nest inside their environments, models go in a `models { }` block, `model` is printed as an `on` clause, `read`, `write` and `read-write` connectors are printed as clauses where possible, and the rest as one flow statement per connector. When an agent has more than one of `gets`, `does` and `gives`, each goes on its own line under the declaration.
 
 ## 6. Linter rules, precisely
 
-There is one error rule, `invalid`, and eleven named warnings. A finding is `{ "rule": "unguarded-write", "severity": "warning", "message": "…", "connector": 3 }`, with `"element": "id"` for an element finding, `"connector": index` for a connector, `"step": index` for a run step, and none of these for the whole document. Indexes count from 0.
+There is one error rule, `invalid`, and twelve named warnings. A finding is `{ "rule": "unguarded-write", "severity": "warning", "message": "…", "connector": 3 }`, with `"element": "id"` for an element finding, `"connector": index` for a connector, `"step": index` for a run step, and none of these for the whole document. Indexes count from 0.
 
 Terms used below:
 
@@ -227,8 +228,9 @@ Terms used below:
 
 | Rule | Severity | Check |
 | --- | --- | --- |
-| `invalid` | error | `amn` is `"0.2"`; `elements` and `connectors` are arrays; `mode`, when present, is `"run"`. Every element has a valid unique `id` and a core `kind`; enum fields hold allowed values (`side`, `trigger`, `outcome`, `provider`, `by`, `env`, `trust`, `egress`, `scope`); `start` has `trigger`, `end` has `outcome`, `hook` has `attachedTo` naming an agent. `gateway` appears only on a `model` and names a `gateway`. `in`, `server`, `system`, `attachedTo` and every id in `model` name existing elements (`model` ids name models, `server` an MCP server, `in` an environment, and the `in` chain does not loop). Every connector has a core kind and existing ends; `returns`, `count`, `async` and `context` appear only on `delegate`, and `context` is `full` or `brief`. `order` is a whole number from 1 and appears only on `delegate`, `invoke`, or a `sequence` whose `from` also has a `delegate` or `invoke` with `order`. `untrusted` is a boolean and appears only on the kinds listed in section 2; `loop.max` is a number and `loop.budget` a string. `maxTurns` (a whole number from 1) and `budget` (a string) appear only on an `agent` or `environment`. `sites` is a string and appears only on an `environment` with `egress: "allowlist"`. Connector ends match the table in section 3. Every run step's `from` and `to` exist. |
+| `invalid` | error | `amn` is `"0.2"`; `elements` and `connectors` are arrays; `mode`, when present, is `"run"`. Every element has a valid unique `id` and a core `kind`; enum fields hold allowed values (`side`, `trigger`, `outcome`, `provider`, `by`, `env`, `trust`, `egress`, `scope`); `start` has `trigger`, `end` has `outcome`, `hook` has `attachedTo` naming an agent. `gateway` appears only on a `model` and names a `gateway`. `in`, `server`, `system`, `attachedTo` and every id in `model` name existing elements (`model` ids name models, `server` an MCP server, `in` an environment, and the `in` chain does not loop). Every connector has a core kind and existing ends; `returns`, `count`, `async` and `context` appear only on `delegate`, and `context` is `full` or `brief`. `order` is a whole number from 1 and appears only on `delegate`, `invoke`, or a `sequence` whose `from` also has a `delegate` or `invoke` with `order`. `untrusted` is a boolean and appears only on the kinds listed in section 2; `loop.max` is a number and `loop.budget` a string. `maxTurns` (a whole number from 1) and `budget` (a string) appear only on an `agent` or `environment`. `gets`, `does` and `gives` are strings; `gets` and `does` appear only on an `agent`, and `gives` only on an `agent` or `end`. `sites` is a string and appears only on an `environment` with `egress: "allowlist"`. Connector ends match the table in section 3. Every run step's `from` and `to` exist. |
 | `flow-complete` | warning | There is at least one `start` and one `end`, and every flow node is reachable from a start along flow connectors. A human or external system with no flow connectors is exempt (it is called, not stepped through). |
+| `return-stated` | warning | An `end` with `outcome` `returned` has neither a `label` nor `gives`. |
 | `gate-reject-path` | warning | A gate decided by a person (`by` absent or `human`) has an approved branch and a rejected branch among its outgoing `sequence` connectors, and a timed-out branch when it has `timeout`. Labels match case-insensitively: containing `approv` → approved; `reject`, `declin` or `deny` → rejected; `time` → timed out. If exactly one outgoing connector has no label, it counts as approved. |
 | `unguarded-write` | warning | An `invoke` whose target side is `write` or `irreversible` and that crosses an environment edge, where no gate reaches the caller along flow connectors (walking backwards any distance; a caller that is itself a gate counts) and no hook with `effect` `block` or `modify` is attached to the caller. |
 | `direct-store-write` | warning | A `write` or `read-write` connector goes from an `agent` or `model-call` to a `store`. Call a tool that writes the store instead. |

@@ -403,5 +403,15 @@ class Steps(unittest.TestCase):
         self.assertNotIn("run", parse("amn run"))
 
 
+class BriefTests(unittest.TestCase):
+    def test_lines_belong_to_the_agent_after_a_loop_or_a_reference(self):
+        model = parse('amn\n  agent a loop max=3\n    gets="x"\n    reads prompt:p version=2\n    does="y"\n')
+        by_id = {e["id"]: e for e in model["elements"]}
+        self.assertEqual((by_id["a"]["gets"], by_id["a"]["does"]), ("x", "y"))
+        self.assertEqual(by_id["a"]["loop"], {"max": 3})
+        self.assertEqual(by_id["p"].get("version"), 2)
+        self.assertNotIn("does", by_id["p"])
+
+
 if __name__ == "__main__":
     unittest.main()

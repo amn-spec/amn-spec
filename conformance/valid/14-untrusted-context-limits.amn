@@ -6,11 +6,20 @@ amn "Inbox assistant with untrusted input, passed context and loop limits"
     tool search "Web search" side=read provider=builtin untrusted=true
     tool posts "Read forum posts" side=read provider=api system=forum
     agent lead "Inbox lead" on main loop until="inbox empty" max=20 budget=$5
+      gets="new emails and uploads"
+      does="Decides which emails need a reply"
       reads uploads
     agent sorter "Sorter" on small loop budget="200k tokens"
+      does="Sorts emails by urgency"
+      gives="a sorted list"
     agent reader "Reader" on small
+      gets="one email"
+      does="Works out what is being asked"
+      gives="the request, in one line"
     agent critic "Critic" on main
-    agent writer "Reply writer" on main
+      does="Looks for mistakes and the wrong tone"
+      gives="what to fix"
+    agent writer "Reply writer" on main does="Writes the reply and acts on the criticism"
   }
   system forum "Public forum" untrusted=true
   start human ask "Ask by hand" via chat

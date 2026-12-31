@@ -2,7 +2,7 @@ amn "An agent with two tools"
   models { model main "General model" }
   start human "User asks" via chat
   env self-hosted server "Your server" {
-    agent helper "Helper agent" on main
+    agent helper "Helper agent" on main does="Decides whether to search, then writes the answer"
     tool search "Web search" side=read provider=builtin untrusted=true
     mcp mail "Email server" transport=stdio tools send(write)
   }
