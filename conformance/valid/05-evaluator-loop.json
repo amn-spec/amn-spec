@@ -31,7 +31,10 @@
       "kind": "agent",
       "label": "Writer",
       "in": "server",
-      "model": "main"
+      "model": "main",
+      "gets": "the task and accepted drafts",
+      "does": "Writes a draft, then fixes what the score marked down",
+      "gives": "a draft"
     },
     {
       "id": "accepted-drafts",
@@ -56,7 +59,9 @@
     {
       "id": "end-returned",
       "kind": "end",
-      "outcome": "returned"
+      "label": "Accepted draft",
+      "outcome": "returned",
+      "gives": "the draft and its score"
     }
   ],
   "connectors": [

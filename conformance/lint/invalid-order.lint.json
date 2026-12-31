@@ -13,5 +13,10 @@
     "rule": "invalid",
     "severity": "error",
     "connector": 2
+  },
+  {
+    "rule": "return-stated",
+    "severity": "warning",
+    "element": "end-returned"
   }
 ]

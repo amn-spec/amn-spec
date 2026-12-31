@@ -32,7 +32,9 @@
       "kind": "agent",
       "label": "Lead agent",
       "in": "cloud",
-      "model": "large"
+      "model": "large",
+      "gets": "the request and the spec",
+      "does": "Splits the build and brings the parts together"
     },
     {
       "id": "brief",
@@ -51,28 +53,36 @@
       "kind": "agent",
       "label": "JS core",
       "in": "cloud",
-      "model": "large"
+      "model": "large",
+      "does": "Writes the parser, printer and linter",
+      "gives": "tested JavaScript"
     },
     {
       "id": "py",
       "kind": "agent",
       "label": "Python core",
       "in": "cloud",
-      "model": "large"
+      "model": "large",
+      "does": "Ports them to Python",
+      "gives": "tested Python"
     },
     {
       "id": "rend",
       "kind": "agent",
       "label": "Renderer and viewer",
       "in": "cloud",
-      "model": "large"
+      "model": "large",
+      "does": "Works out layout and drawing",
+      "gives": "renderer and viewer"
     },
     {
       "id": "libs",
       "kind": "agent",
       "label": "Editor libraries",
       "in": "cloud",
-      "model": "large"
+      "model": "large",
+      "does": "Turns the icons into editor shapes",
+      "gives": "shape libraries"
     },
     {
       "id": "shell",

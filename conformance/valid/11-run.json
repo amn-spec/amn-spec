@@ -67,7 +67,9 @@
       ],
       "loop": {
         "max": 10
-      }
+      },
+      "gets": "the question and the team handbook",
+      "does": "Finds the answer and checks it against the handbook"
     },
     {
       "id": "answer",
@@ -78,6 +80,7 @@
     {
       "id": "end-returned",
       "kind": "end",
+      "label": "Answer sent",
       "outcome": "returned"
     }
   ],

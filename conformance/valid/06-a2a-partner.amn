@@ -4,8 +4,10 @@ amn "Agent called by another organisation over A2A"
   env self-hosted svc "Bookings service" {
     gate check "Injection and policy check" by=model on main
     agent booker "Booking agent" on main
+      gets="dates and guest details"
+      does="Picks the option that best fits the request"
     tool book "create_booking" side=irreversible provider=custom
   }
   start -> check -> booker
   booker ~> book
-  booker -> end returned
+  booker -> end returned "Booked" gives="booking number and price"

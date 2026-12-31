@@ -18,5 +18,10 @@
     "rule": "invalid",
     "severity": "error",
     "element": "a"
+  },
+  {
+    "rule": "return-stated",
+    "severity": "warning",
+    "element": "end-returned"
   }
 ]

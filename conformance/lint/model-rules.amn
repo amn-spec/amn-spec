@@ -9,5 +9,5 @@ amn "Model and loop warnings"
   gate j "Judge" by=model
   modelcall mc "Summarise"
   tool x "Script" side=read provider=custom deterministic=true on m
-  start -> a -> g -> j -> mc -> end returned
+  start -> a -> g -> j -> mc -> end returned "Done"
   a ~> x

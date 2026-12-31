@@ -15,5 +15,5 @@ amn "Where agents run"
     agent partner "On someone else's system" on m
   }
   tool calc "Calculator" side=read provider=builtin
-  start -> nowhere -> vague -> placed -> nested -> partner -> end returned
+  start -> nowhere -> vague -> placed -> nested -> partner -> end returned "Done"
   placed ~> calc

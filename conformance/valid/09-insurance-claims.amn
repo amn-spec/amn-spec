@@ -10,12 +10,25 @@ amn "Insurance claim processing agent"
     start a2a broker "Broker agent" protocol=a2a caller=broker untrusted=true
     gate pii "PII redaction" by=code
     agent orch "Claims orchestrator" on large loop max=5
+      gets="the claim, with personal data removed"
+      does="Decides which checks this claim needs"
+      gives="a short brief for each helper"
     tool wording "Search policy wording" side=read provider=custom
       reads store:policy type=knowledge
     tool record "Claim record" side=write provider=custom
       readwrites store:history scope=project
     agent reader "Document reader" on vision
-    agent coverage "Coverage check", fraud "Fraud screen" on large
+      gets="a brief and the uploaded documents"
+      does="Works out which facts matter"
+      gives="the facts, each with its page"
+    agent coverage "Coverage check" on large
+      gets="a brief and the policy number"
+      does="Judges whether the policy covers the loss"
+      gives="covered or not, and the clause"
+    agent fraud "Fraud screen" on large
+      gets="a brief and past claims"
+      does="Weighs up signs the claim is not genuine"
+      gives="a risk level and the reasons"
     modelcall extract "Extract fields" on vision
     system pas "Policy admin API" owner=insurer
     tool lookup "Policy lookup" side=read provider=api system=pas
@@ -37,10 +50,10 @@ amn "Insurance claim processing agent"
   fraud ~> classify
   coverage ~> lookup
   reader, coverage, fraud -> score -> route
-  route -> end handoff "SIU agent" : fraud signal
+  route -> end handoff "SIU agent" gives="the claim and the fraud reasons" : fraud signal
   route -> pay : auto, >= 0.9 and < 5000 GBP
   route -> handler : refer
   handler -> pay : approved
-  handler -> end artifact "Decline letter" : rejected
-  handler -> end escalated "Senior adjuster" : timed out
-  pay -> end returned "Decision sent"
+  handler -> end artifact "Decline letter" gives="the reason and how to appeal" : rejected
+  handler -> end escalated "Senior adjuster" gives="the claim and every check so far" : timed out
+  pay -> end returned "Decision sent" gives="amount paid and claim number"

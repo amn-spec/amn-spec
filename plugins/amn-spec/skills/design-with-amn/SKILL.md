@@ -59,6 +59,9 @@ amn "Refund assistant (draft)"
   start human "Customer emails" via email untrusted=true
   env self-hosted cloud "Company cloud" inferred=true description="Assumed: runs in your own cloud account" {
     agent assistant "Refund assistant" on main
+      gets="the email and the order"
+      does="Judges whether the refund is fair"
+      gives="the amount and the reason"
     tool lookup "Look up order" side=read provider=custom inferred=true description="Assumed: your own code reads the orders"
     gate check "Lead approves refund" inferred=true description="Assumed: a person approves every refund"
   }
@@ -80,6 +83,8 @@ amn "Refund assistant (draft)"
 - The `amn` title line takes no description. Pass it with `--summary`.
 - `env third-party { … }` takes no id. The other kinds do: `env sandbox box "Sandbox" { … }`.
 - When several paths share one ending, declare it on its own line with an id, `end returned done "List ready"`, then point to it: `a -> done`. An `end` written inside an arrow takes no id.
+- Say what each agent is for with `does="Judges whether the refund is fair"`, plus `gets` and `gives` when they help. These show in the picture; `description` shows only when someone selects the element.
+- `gets`, `does` and `gives` can each go on a line of their own under the agent. Other attributes stay on the agent's line.
 - A loop goes on the agent: `agent a "Checker" on main loop until="all checked" max=50`.
 - For work repeated per item, put those steps in a box named for it, such as `env self-hosted each "For each appointment" deterministic=true { … }` when a script does the repeating, and keep what happens once outside it.
 

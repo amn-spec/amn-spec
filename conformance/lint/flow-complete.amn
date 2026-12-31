@@ -5,5 +5,5 @@ amn
     agent a "Agent" on m
     agent b "Island" on m
   }
-  start -> a -> end returned
+  start -> a -> end returned "Done"
   b -> end failed

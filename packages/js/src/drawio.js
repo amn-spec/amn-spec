@@ -8,7 +8,7 @@
 
 import { GATE_GLYPHS, familyOf, gateBy, SITE_URL, TYPE_GLYPHS } from './catalogue.js';
 import { ENV_GLYPH, GLYPHS, KIND_GLYPH, FAMILY_CLASS, textWidth, esc, f, docPath } from './render/glyphs.js';
-import { layout, ORDER_STEP } from './render/layout.js';
+import { BRIEF, layout, ORDER_STEP } from './render/layout.js';
 import {
   legendItems, legendWidth, keyColumnWidth, MAX_KEY_ROWS, SAMPLE_W, SAMPLE_H, ITEM_H, PAD, TITLE_H,
 } from './render/legend.js';
@@ -298,9 +298,9 @@ function drawNode(C, n, id, parent, ox, oy, tinted) {
   let style = o.style + FONT + `fontSize=13;fontColor=${INK};strokeColor=${INK};fillColor=${tint(n.family, kind, tinted)};recursiveResize=0;`;
   if (el.inferred) style += 'opacity=55;textOpacity=55;';
   if (m.inside) {
-    style += `whiteSpace=nowrap;align=left;verticalAlign=${m.rows ? 'top' : 'middle'};spacing=0;spacingLeft=${f(m.tx)};`;
+    style += `whiteSpace=nowrap;align=left;verticalAlign=${m.rows || m.brief ? 'top' : 'middle'};spacing=0;spacingLeft=${f(m.tx)};`;
     if (m.shape === 'cyl') style += 'spacingTop=9;';
-    if (m.rows) style += `spacingTop=${f((m.head - 16 * m.lines.length - 14 * m.sub.length) / 2 - 5)};`;
+    if (m.rows || m.brief) style += `spacingTop=${f(((m.nameH || m.head) - 16 * m.lines.length - 14 * m.sub.length) / 2 - 5)};`;
     if (n.y > by) style += `spacingTop=${f(n.y - by)};`; // the MCP server's second hexagon
   } else {
     style += 'whiteSpace=nowrap;verticalLabelPosition=bottom;labelPosition=center;align=center;verticalAlign=top;spacingTop=2;';
@@ -309,7 +309,7 @@ function drawNode(C, n, id, parent, ox, oy, tinted) {
     props: { amn: libraryName(kind, el, n.delegated), amnId: n.id, tooltip: esc(el.description || '') } });
 
   // everything below sits on the shape: positions from svg.js, made relative to it
-  const x = n.x - bx, y = n.y - by, cx = x + n.w / 2, cy = y + (m.rows ? m.head : n.h) / 2;
+  const x = n.x - bx, y = n.y - by, cx = x + n.w / 2, cy = y + (m.nameH || (m.rows ? m.head : n.h)) / 2;
   const { w, h } = n;
   switch (m.shape) {
     case 'act': C.glyph(KIND_GLYPH[kind] || 'spark', x + 24, cy, 18, 1.75, id); break;
@@ -321,6 +321,14 @@ function drawNode(C, n, id, parent, ox, oy, tinted) {
     case 'oct': C.glyph(GATE_GLYPHS[gateBy(el)], cx, cy, 18, 1.75, id); break;
     case 'ev': C.glyph(eventGlyph(n), cx, cy, kind === 'end' ? 15 : 16, 1.75, id); break;
     default:
+  }
+  if (m.brief) {
+    C.part(`line;strokeColor=${INK};strokeWidth=1;opacity=35;`, x, y + m.nameH - 5, w, 10, id);
+    const fade = el.inferred ? 'textOpacity=55;' : '';
+    for (const r of m.brief) {
+      C.text(`<b>${r.word}</b>`, x + BRIEF.x, y + r.y - 1, BRIEF.textX - BRIEF.x, 16, id, `fontSize=11.5;${fade}`);
+      C.text(r.lines.map(esc).join('<br>'), x + BRIEF.textX, y + r.y - 1, w - BRIEF.textX, BRIEF.line * r.lines.length + 2, id, `fontSize=11.5;${fade}`);
+    }
   }
   if (m.rows) {
     C.part(`line;strokeColor=${INK};strokeWidth=1;opacity=35;`, x, y + m.head - 5, w, 10, id);

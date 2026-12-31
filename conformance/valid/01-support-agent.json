@@ -28,7 +28,9 @@
       "kind": "agent",
       "label": "Support agent",
       "in": "host",
-      "model": "main"
+      "model": "main",
+      "gets": "the customer's message and past notes",
+      "does": "Works out what the customer needs and whether a refund is fair"
     },
     {
       "id": "support-policy",
@@ -93,12 +95,16 @@
     {
       "id": "end-returned",
       "kind": "end",
-      "outcome": "returned"
+      "label": "Reply sent",
+      "outcome": "returned",
+      "gives": "an answer, or the refund amount"
     },
     {
       "id": "end-escalated-2",
       "kind": "end",
-      "outcome": "escalated"
+      "label": "Person takes over",
+      "outcome": "escalated",
+      "gives": "the conversation so far"
     }
   ],
   "connectors": [

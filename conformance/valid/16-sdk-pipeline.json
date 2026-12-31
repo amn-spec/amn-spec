@@ -36,7 +36,8 @@
       "in": "driver",
       "model": "opus",
       "maxTurns": 5,
-      "budget": "50k tokens"
+      "budget": "50k tokens",
+      "does": "Breaks the topic into questions"
     },
     {
       "id": "research",
@@ -45,7 +46,8 @@
       "in": "driver",
       "model": "sonnet",
       "maxTurns": 40,
-      "budget": "400k tokens"
+      "budget": "400k tokens",
+      "does": "Finds sources that answer each question"
     },
     {
       "id": "analyse",
@@ -54,7 +56,8 @@
       "in": "driver",
       "model": "opus",
       "maxTurns": 15,
-      "budget": "200k tokens"
+      "budget": "200k tokens",
+      "does": "Works out what the sources agree on"
     },
     {
       "id": "draft",
@@ -63,7 +66,8 @@
       "in": "driver",
       "model": "opus",
       "maxTurns": 10,
-      "budget": "150k tokens"
+      "budget": "150k tokens",
+      "does": "Turns the findings into a report"
     },
     {
       "id": "check",
@@ -72,7 +76,9 @@
       "in": "driver",
       "model": "sonnet",
       "maxTurns": 30,
-      "budget": "300k tokens"
+      "budget": "300k tokens",
+      "does": "Checks each claim against its source",
+      "gives": "each claim, sourced or not"
     },
     {
       "id": "ok",
@@ -88,7 +94,8 @@
       "in": "driver",
       "model": "opus",
       "maxTurns": 10,
-      "budget": "100k tokens"
+      "budget": "100k tokens",
+      "does": "Tightens the writing without changing facts"
     },
     {
       "id": "web",
@@ -112,13 +119,15 @@
       "id": "end-failed",
       "kind": "end",
       "label": "Stops the run",
-      "outcome": "failed"
+      "outcome": "failed",
+      "gives": "the unsourced claims"
     },
     {
       "id": "end-artifact",
       "kind": "end",
       "label": "Report",
-      "outcome": "artifact"
+      "outcome": "artifact",
+      "gives": "the report, every claim sourced"
     }
   ],
   "connectors": [

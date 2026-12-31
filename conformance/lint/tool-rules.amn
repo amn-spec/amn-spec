@@ -8,7 +8,7 @@ amn "Tool warnings"
     tool v "No side" provider=custom
   }
   mcp s "Server" tools ok(read)
-  start -> a -> end returned
+  start -> a -> end returned "Done"
   a ~> t
   a ~> u
   a ~> v

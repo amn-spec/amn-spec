@@ -3,6 +3,9 @@ amn "Ask a person before an irreversible action"
   start human "Customer asks for a refund" via chat untrusted=true
   env self-hosted server "Your server" {
     agent support "Support agent" on main
+      gets="the refund request"
+      does="Judges whether the refund is fair"
+      gives="the amount and the reason"
   }
   gate ok "Team lead approves"
   env third-party {
@@ -13,4 +16,4 @@ amn "Ask a person before an irreversible action"
   ok -> support : approved
   ok -> end escalated "Lead takes over" : rejected
   support ~> refund
-  support -> end returned "Refund confirmed"
+  support -> end returned "Refund confirmed" gives="amount and date"

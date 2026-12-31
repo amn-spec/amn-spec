@@ -20,7 +20,7 @@
  * dotted, and invoke is thin.
  */
 
-import { AMN_NAME, SITE_URL, effectiveKind, familyOf, CONTAINER_KINDS, modelsOf, gatewayPlaces, isDeterministic, gateBy, capText, internetText } from './catalogue.js';
+import { AMN_NAME, SITE_URL, effectiveKind, familyOf, CONTAINER_KINDS, modelsOf, gatewayPlaces, isDeterministic, gateBy, capText, briefOf, internetText } from './catalogue.js';
 
 /** @typedef {{ direction?: 'LR'|'TB', modelLayer?: boolean, legend?: boolean }} MermaidOptions */
 
@@ -130,6 +130,7 @@ function nodeText(el, toolsByServer, byId, places) {
   }
   const runsIn = places.get(el.id)?.runsIn;
   if (runsIn) label = `${label}<br/>runs in ${runsIn.label ?? runsIn.id}`;
+  for (const [word, text] of briefOf(el)) label = `${label}<br/>${word}: ${text}`;
   if (kind === 'agent' && capText(el)) label = `${label}<br/>${capText(el)}`;
   if (el.loop && typeof el.loop === 'object') {
     const l = el.loop;

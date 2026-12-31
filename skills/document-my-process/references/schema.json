@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/amn-spec/amn-spec/spec/schema/amn-0.2.schema.json",
   "title": "AMN document (Agent Modelling Notation) v0.2",
-  "description": "Structural schema for an AMN JSON model. The linter checks references, connector endpoints and the eleven warnings; this schema checks shape only. See docs/model.md.",
+  "description": "Structural schema for an AMN JSON model. The linter checks references, connector endpoints and the twelve warnings; this schema checks shape only. See docs/model.md.",
   "type": "object",
   "required": [
     "amn",
@@ -149,6 +149,18 @@
         "budget": {
           "type": "string",
           "description": "On an agent or environment: a spend cap with its unit, such as \"$5\" or \"200k tokens\""
+        },
+        "gets": {
+          "type": "string",
+          "description": "On an agent: what it starts with, in a few words"
+        },
+        "does": {
+          "type": "string",
+          "description": "On an agent: the judgement it makes, in a few words"
+        },
+        "gives": {
+          "type": "string",
+          "description": "On an agent: what it hands on. On an end: what the run hands over"
         },
         "deterministic": {
           "type": "boolean",

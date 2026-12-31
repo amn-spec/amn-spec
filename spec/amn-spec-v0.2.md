@@ -7,7 +7,7 @@ AMN (Agent Modelling Notation) is an open notation for drawing agentic AI system
 The six facts are the things a reviewer needs and an ordinary flowchart leaves out:
 
 1. **How it starts**: who or what invoked the run (a person, another agent, a schedule, an API call, …).
-2. **How it ends**: what came out (a result, an artifact, a handoff, an escalation, a failure).
+2. **How it ends**: how it finished and what it handed over (a result, an artifact, a handoff, an escalation, a failure).
 3. **Which model** each reasoning step uses.
 4. **Where each agent runs**: a developer machine, a sandbox, a vendor's platform, or someone else's system.
 5. **What each tool does and who provides it**: read, write or irreversible; built into the harness, an MCP server, an outside API or your own code.
@@ -65,6 +65,30 @@ env self-hosted driver "Python driver" deterministic=true budget=$10 {       # "
 
 Draw only caps that something enforces.
 
+### What an agent gets, does and gives
+
+A name such as "Triage" doesn't say what the agent decides. Three optional lines inside the box do:
+
+| Line | Says | Example |
+| --- | --- | --- |
+| `gets` | What it starts with | the claim form and photos |
+| `does` | The judgement it makes, starting with a verb | Decides whether the policy covers it |
+| `gives` | What it hands on | covered or not, with the clause |
+
+```amn
+agent triage "Claims triage" on main
+  gets="the claim form and photos"
+  does="Decides whether the policy covers it"
+  gives="covered or not, with the clause"
+```
+
+- **Start with `does`.** On its own it is drawn as one plain line under the name, which is enough for most agents. With `gets` or `gives`, each line is labelled.
+- **Say what the name doesn't.** "Reviews code" under "Code reviewer" adds nothing. "Decides which findings are real" does.
+- **Keep each line under about ten words.**
+- **They describe the job, not the model's thinking.** What happened in one execution goes in a [run](#the-diagram).
+
+Longer notes go in `description`, which viewers show when you select the element.
+
 ### Starts and ends
 
 The marker in a start event says who invoked the run; the marker in an end event says how it finished. These are two of the six facts, so they are never optional.
@@ -78,6 +102,14 @@ The marker in a start event says who invoked the run; the marker in an end event
 | `schedule` | A timer or cron job | `failed` | It stopped with an error |
 | `event` | A webhook or system event | `silent` | It finished with no output |
 | `api` | An API or SDK call | | |
+
+The outcome says how the run finished. The label or `gives` says what is handed over:
+
+```amn
+support -> end returned "Refund confirmed" gives="amount and date"
+```
+
+A `returned` end needs a label or `gives`, or the linter warns `return-stated`. When the last agent's output is the result, write it on the end and leave `gives` off the agent, so it is said once.
 
 ### Gates
 
@@ -239,12 +271,13 @@ A number is drawn in an open circle on the line, near the arrowhead.
 
 ## The linter
 
-One error and eleven warnings, each with a name you can search for. The exact checks are in [`docs/model.md`](../docs/model.md#6-linter-rules-precisely).
+One error and twelve warnings, each with a name you can search for. The exact checks are in [`docs/model.md`](../docs/model.md#6-linter-rules-precisely).
 
 | Rule | Says |
 | --- | --- |
 | `invalid` (error) | The document is malformed: an unknown kind, a missing reference, a connector between the wrong kinds |
 | `flow-complete` | There is no start or end, or a step cannot be reached from a start |
+| `return-stated` | A `returned` end has no label and no `gives`, so nobody can tell what comes back |
 | `gate-reject-path` | A person's gate has no rejected (or timed-out) branch |
 | `unguarded-write` | A write or irreversible call crosses into another environment with no gate before it and no blocking hook |
 | `direct-store-write` | An agent or model call writes straight to a store instead of calling a tool |
@@ -258,14 +291,14 @@ One error and eleven warnings, each with a name you can search for. The exact ch
 
 ## The diagram
 
-There is one diagram. It shows the flow from the start events to the end events, the capabilities and context each actor uses, the environments around them, and a badge naming each element's model. A gate mark appears only on calls that the `unguarded-write` rule would flag.
+There is one diagram. It shows the flow from the start events to the end events, the capabilities and context each actor uses, the environments around them, a badge naming each element's model, and what each agent gets, does and gives. A gate mark appears only on calls that the `unguarded-write` rule would flag.
 
 **Two views.** The same model can be drawn in either of two views. Whoever makes the diagram chooses; the text does not change.
 
 - **Exploded** (the default) draws every element as its own shape, with a line to each.
 - **Collapsed** lists an agent's prompts, skills, stores, tools and hooks as rows inside its box. It suits large diagrams: more than about 30 elements, 4 skills or 4 subagents.
 
-A renderer that offers the collapsed view must not lose anything the exploded view states. An element keeps its own shape and lines when it is in another environment than the agent, when the flow passes through it, or when it is a store that more than one agent uses. External systems, MCP servers and artifacts always keep theirs. A tool's row names the store only that agent uses (`→` writes, `←` reads, `↔` both). An element several agents share is listed under each, marked "used by" and the number. Lines to a drawn element start at the tool's row, and the key covers the symbols on rows.
+The lines for what an agent gets, does and gives stay in its box in both views. A renderer that offers the collapsed view must not lose anything the exploded view states. An element keeps its own shape and lines when it is in another environment than the agent, when the flow passes through it, or when it is a store that more than one agent uses. External systems, MCP servers and artifacts always keep theirs. A tool's row names the store only that agent uses (`→` writes, `←` reads, `↔` both). An element several agents share is listed under each, marked "used by" and the number. Lines to a drawn element start at the tool's row, and the key covers the symbols on rows.
 
 ![The Claude Code example in the collapsed view](../examples/rendered/15-claude-code-collapsed.svg)
 
@@ -277,11 +310,13 @@ amn run "Answering one question"
   start human "User asks" via chat
   env self-hosted server "Your server" {
     agent helper "Helper agent" on main
+      gets="the question"
+      does="Searches for the answer and explains it"
     mcp kb "Knowledge server" transport=stdio tools search(read)
   }
   start -> helper
   helper ~> kb.search
-  helper -> end returned
+  helper -> end returned "Answer sent"
   step start -> helper "Question received"
   step helper ~> kb.search "Searched the knowledge base" durationMs=640
   step helper -> end-returned "Answer sent"
@@ -298,7 +333,7 @@ amn "An agent with two tools"
   models { model main "General model" }
   start human "User asks" via chat
   env self-hosted server "Your server" {
-    agent helper "Helper agent" on main
+    agent helper "Helper agent" on main does="Decides whether to search, then writes the answer"
     tool search "Web search" side=read provider=builtin untrusted=true
     mcp mail "Email server" transport=stdio tools send(write)
   }
@@ -316,6 +351,9 @@ amn "Ask a person before an irreversible action"
   start human "Customer asks for a refund" via chat untrusted=true
   env self-hosted server "Your server" {
     agent support "Support agent" on main
+      gets="the refund request"
+      does="Judges whether the refund is fair"
+      gives="the amount and the reason"
   }
   gate ok "Team lead approves"
   env third-party {
@@ -326,7 +364,7 @@ amn "Ask a person before an irreversible action"
   ok -> support : approved
   ok -> end escalated "Lead takes over" : rejected
   support ~> refund
-  support -> end returned "Refund confirmed"
+  support -> end returned "Refund confirmed" gives="amount and date"
 ```
 
 ### A router that hands off
@@ -336,15 +374,19 @@ amn "Router with handoffs"
   models { model main "General model"; model small "Small model" }
   start human "Customer writes" via chat untrusted=true
   env self-hosted server "Your server" {
-    agent triage "Triage" on small
+    agent triage "Triage" on small does="Decides who should handle the message"
     agent billing "Billing agent" on main
+      gets="the billing question"
+      does="Explains the charge and what to do next"
     agent tech "Tech support agent" on main
+      gets="the technical issue"
+      does="Narrows down the cause"
   }
   start -> triage
   triage =>> billing : billing question
   triage =>> tech : technical issue
-  billing -> end returned
-  tech -> end escalated
+  billing -> end returned "Question answered"
+  tech -> end escalated "Engineer takes over" gives="the likely cause"
 ```
 
 ### A model judges, then a decision loops
@@ -354,13 +396,17 @@ amn "Evaluator-optimizer loop"
   models { model main "General model"; model judge "Judge model" }
   start parent "Spawned by planner"
   env self-hosted server "Your server" {
-    agent writer "Writer" on main reads prompt:accepted-drafts
+    agent writer "Writer" on main
+      gets="the task and accepted drafts"
+      does="Writes a draft, then fixes what the score marked down"
+      gives="a draft"
+      reads prompt:accepted-drafts
     modelcall score "Quality score" on judge purpose=rubric
     decision good "Score at least 0.8?"
   }
   start -> writer -> score -> good
   good -> writer : no, max=3
-  good -> end returned : yes
+  good -> end returned "Accepted draft" gives="the draft and its score" : yes
 ```
 
 ### A coding agent with hooks, in a sandbox
@@ -370,7 +416,7 @@ amn "A coding agent with a hook, and where its tools come from"
   models { model main "Coding model" }
   start human "Developer asks" via cli
   env developer-machine laptop "Developer laptop" {
-    agent coder "Coding agent" on main
+    agent coder "Coding agent" on main does="Finds the bug and fixes it"
     tool bash "Bash" type=code side=write provider=builtin
     mcp git "Git server" transport=stdio tools commit(write)
     hook nopush "Block force push" at coder event=pre-tool matcher="Bash(git push --force*)" effect=block
@@ -395,7 +441,12 @@ amn "A team working from one shared task list"
   start human "User sets a goal" via chat
   env self-hosted server "Your server" {
     agent lead "Team lead" on big
+      gets="the goal"
+      does="Splits the goal into tasks and joins up the results"
     agent worker "Worker" on fast loop until="no open tasks" max=30 budget=$5
+      gets="a brief"
+      does="Takes the next open task and does it"
+      gives="the finished task"
     store tasks "Task list" type=database scope=shared
     tool list "Task tools" side=write provider=builtin readwrites tasks
   }
@@ -415,7 +466,12 @@ amn "A long job, one session at a time"
   start human "Project brief" via cli
   env developer-machine laptop "Developer laptop" {
     agent setup "Setup session" on main
+      gets="the project brief"
+      does="Turns the brief into an ordered plan"
+      gives="the plan"
     agent work "Work session" on main loop until="every task done" max=20 budget=$50
+      gets="the plan and progress so far"
+      does="Does the next piece and records progress"
     store notes "Plan and progress" type=files scope=project
     tool files "Read, Write" side=write provider=builtin readwrites notes
   }
@@ -427,7 +483,7 @@ amn "A long job, one session at a time"
 
 ## Text syntax
 
-A file starts with `amn ["Title"]` (or `amn run ["Title"]`). Each following line is a declaration, a flow statement, a `models { }` block, an `env … { }` block or a `step`. `#` starts a comment.
+A file starts with `amn ["Title"]` (or `amn run ["Title"]`). Each following line is a declaration, a flow statement, a `models { }` block, an `env … { }` block or a `step`. `#` starts a comment. A line that starts with a clause word, `gets=`, `does=` or `gives=` continues the declaration above it.
 
 ```text
 document    := header line*

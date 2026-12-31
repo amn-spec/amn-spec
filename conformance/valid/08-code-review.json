@@ -67,7 +67,9 @@
       "loop": {
         "max": 3,
         "budget": "$2"
-      }
+      },
+      "gets": "the diff and team conventions",
+      "does": "Decides what to check, then writes the review"
     },
     {
       "id": "sys",
@@ -86,21 +88,30 @@
       "kind": "agent",
       "label": "Security",
       "in": "ci",
-      "model": "fast"
+      "model": "fast",
+      "gets": "a brief",
+      "does": "Looks for ways the change could be attacked",
+      "gives": "risks, with advisories"
     },
     {
       "id": "cor",
       "kind": "agent",
       "label": "Correctness",
       "in": "ci",
-      "model": "fast"
+      "model": "fast",
+      "gets": "a brief",
+      "does": "Judges whether the code does what it claims",
+      "gives": "bugs, with failing tests"
     },
     {
       "id": "sty",
       "kind": "agent",
       "label": "Style + tests",
       "in": "ci",
-      "model": "fast"
+      "model": "fast",
+      "gets": "a brief",
+      "does": "Checks style and what the tests miss",
+      "gives": "style and test gaps"
     },
     {
       "id": "remember",
@@ -187,7 +198,8 @@
       "id": "end-artifact",
       "kind": "end",
       "label": "Request changes",
-      "outcome": "artifact"
+      "outcome": "artifact",
+      "gives": "what to fix, most serious first"
     },
     {
       "id": "end-artifact-2",
@@ -199,7 +211,8 @@
       "id": "end-escalated",
       "kind": "end",
       "label": "Maintainer decides",
-      "outcome": "escalated"
+      "outcome": "escalated",
+      "gives": "the open questions"
     }
   ],
   "connectors": [

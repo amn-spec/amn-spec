@@ -6,11 +6,11 @@
 const FIRST_LINES = [
   ['start human "Customer writes" via chat', 'The <strong>start</strong> circle says who sets the agent off: a person, in a chat.'],
   ['env vendor-hosted host "Support platform" {', 'The <strong>environment</strong>, a box around everything that runs in one place. <code>vendor-hosted</code> says what kind of place: here, a company\'s support platform.'],
-  ['agent support "Support agent" on main', 'The <strong>agent</strong>, a rounded box. <code>support</code> is its name in this file, the quoted words appear in the picture, and <code>on main</code> is its model.'],
+  ['agent support "Support agent" on main does="Works out what the customer needs"', 'The <strong>agent</strong>, a rounded box. <code>support</code> is its name in this file, the quoted words appear in the picture, and <code>on main</code> is its model. <code>does</code> says what it decides, in a few words.'],
   ['tool lookup "Look up order" side=read provider=custom', 'A <strong>tool</strong>, a hexagon. <code>side=read</code> means it changes nothing. <code>provider=custom</code> means it is your own code.'],
   ['start -> support', '<code>-&gt;</code> means "then".'],
   ['support ~> lookup', '<code>~&gt;</code> means "calls".'],
-  ['support -> end returned', 'The <strong>end</strong> circle has a thicker line. <code>returned</code> means the answer goes back to whoever asked.'],
+  ['support -> end returned "Reply sent"', 'The <strong>end</strong> circle has a thicker line. <code>returned</code> means the answer goes back to whoever asked, and the quoted words say what they get.'],
 ];
 
 // Stage 2: the same agent, one idea at a time.
@@ -46,16 +46,16 @@ const TOUR = [
     ['start human "/fix-issue 1234" via cli']],
   ['See where things run', 'Almost everything runs on the developer\'s laptop. GitHub is outside, with a warning triangle because anyone can write an issue.',
     ['env developer-machine laptop "Developer laptop" {', 'mcp github "GitHub MCP" transport=http untrusted=true tools issue_read(read), create_pull_request(write)']],
-  ['Find the main agent', 'Claude Code reads its instructions (<code>CLAUDE.md</code>) and its memory when it starts, and saves to that memory with its Edit and Write tools. A <strong>skill</strong> is a packaged set of instructions for one kind of job. The round arrow is a <strong>loop</strong>: it keeps going until the issue is fixed and the tests pass.',
-    ['agent claude "Claude Code" on opus loop until="issue fixed, tests pass"', 'reads prompt:claudemd, skill:fixissue, store:memory type=memory scope=project']],
+  ['Find the main agent', 'Claude Code reads its instructions (<code>CLAUDE.md</code>) and its memory when it starts, and saves to that memory with its Edit and Write tools. A <strong>skill</strong> is a packaged set of instructions for one kind of job. The round arrow is a <strong>loop</strong>: it keeps going until the issue is fixed and the tests pass. The lines under its name say what it <strong>gets</strong> and <strong>does</strong>.',
+    ['agent claude "Claude Code" on opus loop until="issue fixed, tests pass"', 'does="Plans the fix, writes it and proves it works"', 'reads prompt:claudemd, skill:fixissue, store:memory type=memory scope=project']],
   ['Follow the work it hands out', '<code>=&gt;</code> means <strong>delegates</strong>: it gives a task to another agent and waits for the result. Those agents have dashed borders. <code>context=brief</code> means they see only their task, not the whole conversation.',
     ['claude =>[context=brief] explore : find the cause', 'claude =>[context=brief] reviewer : review the diff']],
   ['Spot the automatic checks', 'A <strong>hook</strong> is a script that always runs at a set moment, such as just before a file is edited. The black square means code decides what happens, not a model.',
     ['hook protect "Protect .env files" at claude event=pre-tool matcher="Edit|Write" effect=block']],
   ['Find where a person says yes', 'The developer approves the plan before any code changes, and the pull request before it is opened.',
     ['gate plan "Developer approves plan"', 'gate allow "Developer allows PR"']],
-  ['Finish at the right', 'The run delivers a pull request, so the end says <code>artifact</code>, not <code>returned</code>.',
-    ['github.create_pull_request -> end artifact "Pull request"']],
+  ['Finish at the right', 'The run delivers a pull request, so the end says <code>artifact</code>, not <code>returned</code>. <code>gives</code> says what is in it.',
+    ['github.create_pull_request -> end artifact "Pull request" gives="the fix, its tests and a summary"']],
 ];
 
 // The optional extras on /learn/more, by example slug, in order.
@@ -65,7 +65,7 @@ const NOTES = {
     p: [
       '<code>=&gt;</code> delegates: the caller hands a task to another agent. <code>context=brief</code> says the helper starts with only the task it is given. <code>async</code> would mean the lead does not wait, and <code>=&gt;&gt;</code> hands the work over for good. Agents that run because of a delegate get a dashed border.',
       'The numbers show the intended order, set with <code>order=1</code>. The same number means at the same time: both helpers work together, then the lead writes the report itself.',
-      'Several elements can share one line, and clauses like <code>on fast</code> apply to each.',
+      '<code>gets</code>, <code>does</code> and <code>gives</code> say what an agent starts with, decides and hands on. All three are optional, and <code>does</code> on its own is often enough.',
     ],
   },
   'hooks-and-tool-providers': {

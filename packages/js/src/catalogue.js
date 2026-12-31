@@ -199,6 +199,24 @@ export function capText(el) {
   if (!parts.length) return '';
   return `max ${parts.join(' · ')}${el.kind === 'environment' ? ' in total' : ''}`;
 }
+
+/** What an agent says about its job, in reading order: the field and the word drawn beside it. An end can carry `gives` too. */
+export const BRIEF_FIELDS = [['gets', 'Gets'], ['does', 'Does'], ['gives', 'Gives']];
+/** Which of those fields each kind can carry. @type {Record<string, string[]>} */
+export const BRIEF_KINDS = { agent: ['gets', 'does', 'gives'], end: ['gives'] };
+
+/**
+ * The lines an agent or an end writes about itself, as [word, text] pairs.
+ * @param {Record<string, any>} el
+ * @returns {[string, string][]}
+ */
+export function briefOf(el) {
+  const own = Object.prototype.hasOwnProperty.call(BRIEF_KINDS, el.kind) ? BRIEF_KINDS[el.kind] : [];
+  return /** @type {[string, string][]} */ (BRIEF_FIELDS
+    .filter(([f]) => own.includes(f) && typeof el[f] === 'string' && el[f].trim())
+    .map(([f, word]) => [word, el[f].trim()]));
+}
+
 /** How much of its own context a caller passes to the agent it delegates to. */
 export const CONTEXT_MODES = ['full', 'brief'];
 /** Connector kinds that can carry `order`, the caller's intended order (a sequence only beside numbered calls). */
@@ -208,7 +226,7 @@ export const STEP_STATUSES = ['ok', 'error', 'retried', 'skipped'];
 
 /** The lint rules, in report order. `invalid` is the only error. */
 export const RULES = [
-  'invalid', 'flow-complete', 'gate-reject-path', 'unguarded-write', 'direct-store-write',
+  'invalid', 'flow-complete', 'return-stated', 'gate-reject-path', 'unguarded-write', 'direct-store-write',
   'tool-side-effect', 'tool-provider', 'model-stated', 'environment-stated', 'no-internet', 'deterministic-no-model', 'loop-limit',
 ];
 

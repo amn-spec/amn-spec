@@ -9,4 +9,4 @@ amn
   start -> a -> d
   d ~> t
   t => a
-  d -> end returned
+  d -> end returned "Done"

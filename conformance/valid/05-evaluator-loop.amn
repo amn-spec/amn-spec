@@ -2,10 +2,14 @@ amn "Evaluator-optimizer loop"
   models { model main "General model"; model judge "Judge model" }
   start parent "Spawned by planner"
   env self-hosted server "Your server" {
-    agent writer "Writer" on main reads prompt:accepted-drafts
+    agent writer "Writer" on main
+      gets="the task and accepted drafts"
+      does="Writes a draft, then fixes what the score marked down"
+      gives="a draft"
+      reads prompt:accepted-drafts
     modelcall score "Quality score" on judge purpose=rubric
     decision good "Score at least 0.8?"
   }
   start -> writer -> score -> good
   good -> writer : no, max=3
-  good -> end returned : yes
+  good -> end returned "Accepted draft" gives="the draft and its score" : yes

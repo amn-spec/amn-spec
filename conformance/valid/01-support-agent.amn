@@ -3,6 +3,8 @@ amn "Support agent"
   start human "Customer writes" via chat untrusted=true
   env vendor-hosted host "Support platform" {
     agent support "Support agent" on main
+      gets="the customer's message and past notes"
+      does="Works out what the customer needs and whether a refund is fair"
       reads prompt:support-policy
     tool history "Look up, add notes" side=write provider=custom
       readwrites store:customer-history scope=user
@@ -15,5 +17,5 @@ amn "Support agent"
   support ~> orders.lookup_order
   support -> gate refund_ok "Agent lead approves" -> support ~> orders.issue_refund
   refund_ok -> end escalated "Lead takes over" : rejected
-  support -> end returned
-  support -> end escalated
+  support -> end returned "Reply sent" gives="an answer, or the refund amount"
+  support -> end escalated "Person takes over" gives="the conversation so far"

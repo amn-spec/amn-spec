@@ -6,7 +6,7 @@
  */
 
 import {
-  AMN_VERSION, ARROWS, CLAUSE_KEYWORDS, REF_CLAUSES, SIMPLE_KEYWORDS,
+  AMN_VERSION, ARROWS, CLAUSE_KEYWORDS, REF_CLAUSES, SIMPLE_KEYWORDS, BRIEF_FIELDS,
   KEYWORD_TO_KIND, ELEMENT_KINDS, START_TRIGGERS, TRIGGER_ALIASES,
   END_OUTCOMES, OUTCOME_ALIASES, ENV_KINDS, ENV_ALIASES, TRUST_LEVELS, SIDES,
   CONTEXT_KINDS, CONTEXT_MODES, ORDER_KINDS, coreKind, effectiveKind,
@@ -35,6 +35,7 @@ export class AmnSyntaxError extends SyntaxError {
  * @property {number} line
  * @property {number} col
  * @property {boolean} [quoted]  for `value` tokens: written as a string
+ * @property {boolean} [startsLine]  a `gets`, `does` or `gives` that starts a continuation line
  */
 
 const ARROW_TOKENS = ['->', '=>>', '=>', '~>', '..>'];
@@ -52,7 +53,7 @@ const isIdentChar = (c) => isLetter(c) || isDigit(c) || c === '_' || c === '-';
 /**
  * Split AMN text into tokens. Statement ends (line breaks and `;`) become `nl`
  * tokens, except a line break before a line that starts with a clause keyword
- * (that line continues the declaration before it).
+ * or with `gets=`, `does=` or `gives=` (that line continues the declaration before it).
  *
  * @param {string} text
  * @returns {Token[]}
@@ -164,7 +165,7 @@ export function tokenize(text) {
   }
   tokens.push({ type: 'eof', value: '', line: lines.length, col: (lines[lines.length - 1] || '').length + 1 });
 
-  // Join continuation lines: drop line breaks before a line starting with a clause keyword.
+  // Join continuation lines: drop line breaks before a line starting with a clause keyword, or with what an agent gets, does or gives.
   /** @type {Token[]} */
   const out = [];
   for (let k = 0; k < tokens.length; k++) {
@@ -174,8 +175,11 @@ export function tokenize(text) {
       while (tokens[m].type === 'nl' && tokens[m].value === '\n') m++;
       const first = tokens[m];
       const after = tokens[m + 1];
-      if (first.type === 'word' && CLAUSE_KEYWORDS.includes(first.value) && !(after && after.type === 'punct' && after.value === '=')
+      const attr = !!after && after.type === 'punct' && after.value === '=';
+      const brief = attr && BRIEF_FIELDS.some(([f]) => f === first.value);
+      if (first.type === 'word' && (brief || (CLAUSE_KEYWORDS.includes(first.value) && !attr))
         && out.length && out[out.length - 1].type !== 'nl') {
+        if (brief) first.startsLine = true;
         k = m - 1;
         continue;
       }
@@ -684,6 +688,7 @@ class Parser {
         const key = camel(t.value);
         if (key === 'id' || (key === 'kind' && !opts.allowKind)) this.fail(`'${key}' cannot be set with an attribute`, t);
         const attr = { key, value: convertValue(v), tok: t };
+        if (t.startsLine) attrSink = null; // on its own line it is about the element, not the clause above
         if (attrSink) attrSink.push(attr);
         else clauses.push({ type: 'attr', ...attr });
         continue;

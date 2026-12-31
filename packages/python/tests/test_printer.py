@@ -7,6 +7,9 @@ from . import _support  # noqa: F401
 from amn import parse, print_text
 
 ROUND_TRIP_SAMPLES = {
+    "gets, does, gives": 'amn\n  start api\n  agent a "A" loop max=2\n    gets="x & y"\n    does="Sorts"\n'
+                         '    gives="z"\n    reads prompt:p\n  agent b does="Checks"\n'
+                         '  start -> a -> b -> end returned gives="z"',
     "multi-declaration": 'amn "X"\n  models { model m "M" }\n'
                          '  agent a, b "B" on m writes artifact:r loop max=2\n  start api -> a\n  a -> b -> end returned',
     "env trust dedupe": "amn\n  env third-party { tool x side=write }\n"
@@ -120,6 +123,11 @@ class FromJson(unittest.TestCase):
                               {"id": "y", "kind": "agent", "in": "g"}],
                  "connectors": []}
         self.assertEqual(parse(print_text(model))["elements"], model["elements"])
+
+    def test_gets_does_gives_take_a_line_each(self):
+        text = print_text(parse('amn\n  agent a gets="x" does="y"\n  agent b does="z"\n'))
+        self.assertRegex(text, r'agent a\n +gets="?x"?\n +does="?y"?\n')
+        self.assertRegex(text, r'agent b does="?z"?\n')
 
 
 if __name__ == "__main__":

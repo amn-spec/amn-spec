@@ -39,7 +39,9 @@
       "model": "opus",
       "loop": {
         "until": "issue fixed, tests pass"
-      }
+      },
+      "gets": "the issue and project rules",
+      "does": "Plans the fix, writes it and proves it works"
     },
     {
       "id": "claudemd",
@@ -76,7 +78,9 @@
       "kind": "agent",
       "label": "Explore subagent",
       "in": "laptop",
-      "model": "opus"
+      "model": "opus",
+      "does": "Traces the bug to its cause",
+      "gives": "the cause and the files involved"
     },
     {
       "id": "reviewer",
@@ -84,7 +88,10 @@
       "label": "Code reviewer subagent",
       "in": "laptop",
       "model": "sonnet",
-      "maxTurns": 15
+      "maxTurns": 15,
+      "gets": "the diff",
+      "does": "Judges whether the fix is correct and complete",
+      "gives": "problems, most serious first"
     },
     {
       "id": "search",
@@ -179,7 +186,8 @@
       "id": "end-artifact",
       "kind": "end",
       "label": "Pull request",
-      "outcome": "artifact"
+      "outcome": "artifact",
+      "gives": "the fix, its tests and a summary"
     }
   ],
   "connectors": [

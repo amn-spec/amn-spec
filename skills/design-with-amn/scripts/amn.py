@@ -217,6 +217,7 @@ def skeleton(which: str) -> Dict[str, Any]:
         {"id": "box", "kind": "environment", "label": "Developer machine", "env": "developer-machine",
          "description": "Where you run: developer-machine, sandbox, vendor-hosted, self-hosted or client-device"},
         {"id": "me", "kind": "agent", "label": "Coding agent", "in": "box", "model": "main",
+         "gets": "What you started with", "does": "The judgement you make, in a few words",
          "description": "You. One sentence on your role"},
         {"id": "sys", "kind": "prompt", "label": "System prompt", "in": "box",
          "description": "Summarised, never pasted"},
@@ -233,6 +234,7 @@ def skeleton(which: str) -> Dict[str, Any]:
         {"id": "srv", "kind": "mcp-server", "label": "An MCP server", "transport": "http", "in": "third-party"},
         {"id": "srv.search", "kind": "tool", "label": "search", "side": "read", "server": "srv", "in": "third-party"},
         {"id": "helper", "kind": "agent", "label": "A helper agent you delegated to", "in": "box", "model": "main",
+         "does": "What it decided or worked out", "gives": "What it handed back",
          "inferred": True, "description": "Mark inferred: true for anything you did not observe directly"},
     ]
     connectors: List[Dict[str, Any]] = [
@@ -253,7 +255,8 @@ def skeleton(which: str) -> Dict[str, Any]:
         "connectors": connectors,
     }
     elements.append({"id": "result", "kind": "artifact", "label": "Result", "format": "patch", "in": "box"})
-    elements.append({"id": "end-returned", "kind": "end", "label": "Result returned", "outcome": "returned"})
+    elements.append({"id": "end-returned", "kind": "end", "label": "Result returned", "outcome": "returned",
+                     "gives": "What the user received"})
     connectors.append({"from": "me", "to": "result", "kind": "write"})
     connectors.append({"from": "me", "to": "end-returned", "kind": "sequence"})
     if which == "run":

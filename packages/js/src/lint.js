@@ -1,6 +1,6 @@
 // @ts-check
 /**
- * The AMN linter: one structural rule, `invalid` (an error), and eleven named
+ * The AMN linter: one structural rule, `invalid` (an error), and twelve named
  * warnings, exactly as docs/model.md section 5 defines them.
  *
  * @module lint
@@ -10,12 +10,12 @@ import {
   TOOL_PROVIDERS, AMN_VERSION, CORE_KINDS, CONNECTOR_KINDS, ACTOR_KINDS, REASONING_KINDS,
   CAPABILITY_KINDS, CONTEXT_KINDS, CONTAINER_KINDS, FLOW_KINDS, FLOW_CONNECTORS,
   START_TRIGGERS, END_OUTCOMES, ENV_KINDS, EGRESS, TRUST_LEVELS, STORE_SCOPES, STORE_TYPES, TOOL_TYPES, GATE_BY,
-  CONTEXT_MODES, ORDER_KINDS, UNTRUSTED_KINDS, CAP_KINDS, SIDES, SIDE_RANK, STEP_STATUSES, KIND_TO_ARROW, RULES, modelsOf, isDeterministic, gateBy,
+  CONTEXT_MODES, ORDER_KINDS, UNTRUSTED_KINDS, CAP_KINDS, BRIEF_KINDS, briefOf, SIDES, SIDE_RANK, STEP_STATUSES, KIND_TO_ARROW, RULES, modelsOf, isDeterministic, gateBy,
 } from './catalogue.js';
 
 /**
  * @typedef {object} Finding
- * @property {string} rule  `invalid` or one of the eleven warning names
+ * @property {string} rule  `invalid` or one of the twelve warning names
  * @property {'error'|'warning'} severity
  * @property {string} message
  * @property {string} [element]  id of the element the finding is about
@@ -155,6 +155,11 @@ export function lint(model) {
         if (el.maxTurns !== undefined && !(Number.isInteger(el.maxTurns) && el.maxTurns >= 1)) bad('"maxTurns" must be a whole number from 1', { element: i });
         if (el.budget !== undefined && typeof el.budget !== 'string') bad('"budget" must be text with its unit, such as "$5" or "200k tokens"', { element: i });
       }
+    }
+    for (const f of ['gets', 'does', 'gives']) {
+      if (el[f] === undefined) continue;
+      if (CORE_KINDS.includes(el.kind) && !(BRIEF_KINDS[el.kind] || []).includes(f)) bad(`"${f}" belongs on ${f === 'gives' ? 'an agent or an end' : 'an agent'}`, { element: i });
+      else if (typeof el[f] !== 'string') bad(`"${f}" must be a string`, { element: i });
     }
     if (el.sites !== undefined) {
       if (CORE_KINDS.includes(el.kind) && el.kind !== 'environment') bad('"sites" belongs on an environment', { element: i });
@@ -328,6 +333,14 @@ export function lint(model) {
         report('flow-complete', `${label(id)} cannot be reached from a start event`, { element: /** @type {number} */ (indexOf.get(id)) });
       }
     }
+  }
+
+  // -- return-stated -------------------------------------------------------------------
+  for (const id of ids) {
+    const el = /** @type {Record<string, any>} */ (byId.get(id));
+    if (kind(id) !== 'end' || el.outcome !== 'returned' || el.label || briefOf(el).length) continue;
+    report('return-stated', `${label(id)} does not say what comes back: name it (end returned "Refund confirmed") or add gives="…"`,
+      { element: /** @type {number} */ (indexOf.get(id)) });
   }
 
   // -- gate-reject-path ------------------------------------------------------------------

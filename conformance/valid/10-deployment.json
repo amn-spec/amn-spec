@@ -36,7 +36,8 @@
       "kind": "agent",
       "label": "Coding agent",
       "in": "laptop",
-      "model": "big"
+      "model": "big",
+      "does": "Writes the change and acts on the review"
     },
     {
       "id": "shell",
@@ -67,7 +68,9 @@
       "kind": "agent",
       "label": "Review agent",
       "in": "cloud",
-      "model": "big"
+      "model": "big",
+      "gets": "the change to review",
+      "does": "Judges whether the change is safe to merge"
     },
     {
       "id": "box",
@@ -83,17 +86,22 @@
       "kind": "agent",
       "label": "Test runner agent",
       "in": "box",
-      "model": "quick"
+      "model": "quick",
+      "gets": "the code and its tests",
+      "does": "Runs the tests and explains failures",
+      "gives": "test results"
     },
     {
       "id": "end-returned",
       "kind": "end",
       "label": "Review sent back",
-      "outcome": "returned"
+      "outcome": "returned",
+      "gives": "a verdict and what to fix"
     },
     {
       "id": "end-returned-2",
       "kind": "end",
+      "label": "Change ready",
       "outcome": "returned"
     }
   ],

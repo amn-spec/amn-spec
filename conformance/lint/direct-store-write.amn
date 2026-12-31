@@ -12,6 +12,6 @@ amn "Writing to a store"
   }
   system crm "CRM"
   tool find "Find customer" side=read provider=builtin system=crm
-  start -> a -> b -> c -> end returned
+  start -> a -> b -> c -> end returned "Done"
   b ~> save
   b ~> find

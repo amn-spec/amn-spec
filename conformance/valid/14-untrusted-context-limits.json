@@ -64,7 +64,9 @@
         "until": "inbox empty",
         "max": 20,
         "budget": "$5"
-      }
+      },
+      "gets": "new emails and uploads",
+      "does": "Decides which emails need a reply"
     },
     {
       "id": "sorter",
@@ -74,28 +76,36 @@
       "model": "small",
       "loop": {
         "budget": "200k tokens"
-      }
+      },
+      "does": "Sorts emails by urgency",
+      "gives": "a sorted list"
     },
     {
       "id": "reader",
       "kind": "agent",
       "label": "Reader",
       "in": "server",
-      "model": "small"
+      "model": "small",
+      "gets": "one email",
+      "does": "Works out what is being asked",
+      "gives": "the request, in one line"
     },
     {
       "id": "critic",
       "kind": "agent",
       "label": "Critic",
       "in": "server",
-      "model": "main"
+      "model": "main",
+      "does": "Looks for mistakes and the wrong tone",
+      "gives": "what to fix"
     },
     {
       "id": "writer",
       "kind": "agent",
       "label": "Reply writer",
       "in": "server",
-      "model": "main"
+      "model": "main",
+      "does": "Writes the reply and acts on the criticism"
     },
     {
       "id": "forum",

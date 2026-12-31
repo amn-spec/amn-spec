@@ -2,12 +2,16 @@ amn "Router with handoffs"
   models { model main "General model"; model small "Small model" }
   start human "Customer writes" via chat untrusted=true
   env self-hosted server "Your server" {
-    agent triage "Triage" on small
+    agent triage "Triage" on small does="Decides who should handle the message"
     agent billing "Billing agent" on main
+      gets="the billing question"
+      does="Explains the charge and what to do next"
     agent tech "Tech support agent" on main
+      gets="the technical issue"
+      does="Narrows down the cause"
   }
   start -> triage
   triage =>> billing : billing question
   triage =>> tech : technical issue
-  billing -> end returned
-  tech -> end escalated
+  billing -> end returned "Question answered"
+  tech -> end escalated "Engineer takes over" gives="the likely cause"

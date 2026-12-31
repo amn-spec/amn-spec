@@ -5,7 +5,7 @@ import {
   f, glyph, rrect, hexa, doc, cyl, diamond, octa, slab, circleEvent, esc, textWidth, hookBox, detMark, warnMark,
   KIND_GLYPH, START_GLYPH, END_GLYPH, ENV_GLYPH, FAMILY_CLASS, orderMark,
 } from './glyphs.js';
-import { ORDER_STEP } from './layout.js';
+import { BRIEF, ORDER_STEP } from './layout.js';
 import { ROW_ICON, ROW_MARK, ROW_SIDE, ROW_TEXT_X, rowLineY } from './collapse.js';
 import { drawLegend, legendWidth } from './legend.js';
 
@@ -206,7 +206,7 @@ function drawRow(n, r) {
 
 function drawNode(n) {
   const { x, y, w, h, kind, m } = n;
-  const cx = x + w / 2, cy = y + (m.rows ? m.head : h) / 2;
+  const cx = x + w / 2, cy = y + (m.nameH || (m.rows ? m.head : h)) / 2;
   const inferred = !!n.el.inferred;
   const dash = inferred ? '4 3' : null;
   const fc = FAMILY_CLASS[n.family] || 'f-actor';
@@ -264,7 +264,19 @@ function drawNode(n) {
   } else {
     let ly = y + h + 15;
     for (const l of m.lines) { s += `<text x="${f(cx)}" y="${f(ly)}" text-anchor="middle" class="nl b">${esc(l)}</text>`; ly += 15; }
-    for (const l of m.sub) { s += `<text x="${f(cx)}" y="${f(ly)}" text-anchor="middle" class="nl s">${esc(l)}</text>`; ly += 15; }
+    for (const l of m.sub) {
+      // what an end gives is part of the diagram's message, so it is drawn in full ink
+      const text = kind === 'end' ? esc(l).replace(/^Gives /, '<tspan class="b">Gives</tspan> ') : esc(l);
+      s += `<text x="${f(cx)}" y="${f(ly)}" text-anchor="middle" class="${kind === 'end' ? 'el' : 'nl s'}">${text}</text>`;
+      ly += 15;
+    }
+  }
+  if (m.brief) {
+    s += `<path d="M${f(x)} ${f(y + m.nameH)}H${f(x + w)}" stroke="currentColor" stroke-width="1" opacity=".35"/>`;
+    for (const r of m.brief) {
+      s += `<text x="${f(x + BRIEF.x)}" y="${f(y + r.y + 11)}" class="el b">${r.word}</text>`;
+      r.lines.forEach((l, i) => { s += `<text x="${f(x + BRIEF.textX)}" y="${f(y + r.y + 11 + i * BRIEF.line)}" class="el">${esc(l)}</text>`; });
+    }
   }
   if (m.rows) s += `<path d="M${f(x)} ${f(y + m.head)}H${f(x + w)}" stroke="currentColor" stroke-width="1" opacity=".35"/>` + m.rows.map((r) => drawRow(n, r)).join('');
   if (m.badge) {

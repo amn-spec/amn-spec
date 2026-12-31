@@ -1,0 +1,12 @@
+amn "Ends that say what comes back, and one that doesn't"
+  models { model main "General model" }
+  start human "User asks" via chat
+  env self-hosted server "Your server" {
+    agent a "Agent" on main
+  }
+  # a name is enough, and so is what it gives; other outcomes can stay bare
+  start -> a -> decision which "Which ending?"
+  which -> end returned : bare
+  which -> end returned "Answer" : named
+  which -> end returned gives="the answer" : gives
+  which -> end escalated : escalated

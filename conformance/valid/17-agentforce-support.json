@@ -31,7 +31,9 @@
       "kind": "agent",
       "label": "Agentforce service agent",
       "in": "salesforce",
-      "model": "gpt"
+      "model": "gpt",
+      "gets": "the message and support instructions",
+      "does": "Works out where the order is and whether to open a case"
     },
     {
       "id": "instructions",
@@ -113,7 +115,8 @@
       "id": "end-escalated",
       "kind": "end",
       "label": "Service rep takes over",
-      "outcome": "escalated"
+      "outcome": "escalated",
+      "gives": "the chat and what was found"
     }
   ],
   "connectors": [

@@ -1,0 +1,16 @@
+{
+  "amn": "0.2",
+  "elements": [
+    { "id": "m", "kind": "model", "label": "Model" },
+    { "id": "start", "kind": "start", "trigger": "human", "gets": "a question" },
+    { "id": "box", "kind": "environment", "env": "sandbox" },
+    { "id": "a", "kind": "agent", "in": "box", "model": "m", "gets": "a question", "does": 3, "gives": "an answer" },
+    { "id": "t", "kind": "tool", "in": "box", "side": "read", "provider": "builtin", "gives": "a page" },
+    { "id": "end-returned", "kind": "end", "outcome": "returned", "does": "Answers", "gives": "the answer" }
+  ],
+  "connectors": [
+    { "from": "start", "to": "a", "kind": "sequence" },
+    { "from": "a", "to": "t", "kind": "invoke" },
+    { "from": "a", "to": "end-returned", "kind": "sequence" }
+  ]
+}

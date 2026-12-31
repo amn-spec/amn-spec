@@ -10,7 +10,7 @@ const M = 'models { model m "M" }';
 
 describe('lint', () => {
   test('a clean flow has no findings', () => {
-    assert.deepEqual(rules(`amn\n${M}\nstart api\nagent a "A" on m\nstart -> a -> end returned`), []);
+    assert.deepEqual(rules(`amn\n${M}\nstart api\nagent a "A" on m\nstart -> a -> end returned "Done"`), []);
   });
 
   test('invalid: schema essentials', () => {
@@ -54,7 +54,7 @@ describe('lint', () => {
 
   test('flow-complete: start, end, and reachability; people who only talk are fine', () => {
     assert.deepEqual(rules(`amn\n${M}\nagent a "A" on m`), ['flow-complete', 'flow-complete']);
-    const ok = `amn\n${M}\nstart api\nagent a "A" on m\nhuman h "Ops"\nstart -> a -> end returned`;
+    const ok = `amn\n${M}\nstart api\nagent a "A" on m\nhuman h "Ops"\nstart -> a -> end returned "Done"`;
     assert.deepEqual(rules(ok), []);
     assert.deepEqual(rules(`${ok}\nagent lost "Lost" on m`), ['flow-complete']);
     assert.deepEqual(rules(`${ok}\nagent w "Worker" on m\na => w`), [], 'delegates are reached through the delegate arrow');
@@ -62,25 +62,25 @@ describe('lint', () => {
 
   test('gate-reject-path: approval gates need approved and rejected branches', () => {
     const head = `amn\n${M}\nstart api\nagent a "A" on m\nstart -> a -> gate ok "OK"`;
-    assert.deepEqual(rules(`${head}\nok -> end returned\nok -> end failed : Declined`), []);
-    assert.deepEqual(rules(`${head}\nok -> end returned\nok -> end failed`), ['gate-reject-path']);
-    assert.deepEqual(rules(`${head} timeout=1h\nok -> end returned : APPROVED\nok -> end failed : Deny\nok -> end silent : Timed out`), []);
-    assert.deepEqual(rules(`amn\n${M}\nstart api\nagent a "A" on m\nstart -> a -> gate c "Check" by=code -> end returned`), [], 'code gates need no reject branch');
+    assert.deepEqual(rules(`${head}\nok -> end returned "Done"\nok -> end failed : Declined`), []);
+    assert.deepEqual(rules(`${head}\nok -> end returned "Done"\nok -> end failed`), ['gate-reject-path']);
+    assert.deepEqual(rules(`${head} timeout=1h\nok -> end returned "Done" : APPROVED\nok -> end failed : Deny\nok -> end silent : Timed out`), []);
+    assert.deepEqual(rules(`amn\n${M}\nstart api\nagent a "A" on m\nstart -> a -> gate c "Check" by=code -> end returned "Done"`), [], 'code gates need no reject branch');
   });
 
   test('unguarded-write: crossings toward write tools need a gate or a blocking hook', () => {
     const head = `amn\n${M}\nstart api\nenv sandbox box { agent a "A" on m }\nmcp srv "S" tools look(read), send(write)`;
-    assert.deepEqual(rules(`${head}\nstart -> a -> end returned\na ~> srv`), ['unguarded-write'], 'mcp server takes its strongest tool side');
-    assert.deepEqual(rules(`${head}\nstart -> a -> end returned\na ~> srv.look`), []);
-    assert.deepEqual(rules(`${head}\nstart -> gate g "G" by=code -> a -> end returned\na ~> srv.send`), []);
-    assert.deepEqual(rules(`${head}\nhook h "H" at a event=pre-tool effect=block\nstart -> a -> end returned\na ~> srv.send`), []);
-    assert.deepEqual(rules(`amn\n${M}\nstart api\nenv sandbox box { agent a "A" on m; tool t "T" side=write }\nstart -> a -> end returned\na ~> t`), [], 'no crossing');
-    const model = parse(`${head}\nstart -> a -> end returned\na ~> srv.send`);
+    assert.deepEqual(rules(`${head}\nstart -> a -> end returned "Done"\na ~> srv`), ['unguarded-write'], 'mcp server takes its strongest tool side');
+    assert.deepEqual(rules(`${head}\nstart -> a -> end returned "Done"\na ~> srv.look`), []);
+    assert.deepEqual(rules(`${head}\nstart -> gate g "G" by=code -> a -> end returned "Done"\na ~> srv.send`), []);
+    assert.deepEqual(rules(`${head}\nhook h "H" at a event=pre-tool effect=block\nstart -> a -> end returned "Done"\na ~> srv.send`), []);
+    assert.deepEqual(rules(`amn\n${M}\nstart api\nenv sandbox box { agent a "A" on m; tool t "T" side=write }\nstart -> a -> end returned "Done"\na ~> t`), [], 'no crossing');
+    const model = parse(`${head}\nstart -> a -> end returned "Done"\na ~> srv.send`);
     assert.deepEqual(unguardedWrites(model).map((x) => [x.from, x.to, x.side]), [['a', 'srv.send', 'write']]);
   });
 
   test('tools and MCP servers reach stores, artifacts and systems', () => {
-    const head = `amn\n${M}\nstart api\nagent a "A" on m\nstart -> a -> end returned`;
+    const head = `amn\n${M}\nstart api\nagent a "A" on m\nstart -> a -> end returned "Done"`;
     assert.deepEqual(rules(`${head}\ntool t "T" side=read provider=builtin reads store:s\na ~> t`, true), []);
     assert.deepEqual(rules(`${head}\ntool t "T" side=write provider=custom writes artifact:f readwrites store:s\na ~> t`, true), []);
     assert.deepEqual(rules(`${head}\nmcp x "X" tools find(read), save(write) readwrites store:s\na ~> x`, true), []);
@@ -91,10 +91,10 @@ describe('lint', () => {
   });
 
   test('direct-store-write: agents and model calls change a store only through a tool', () => {
-    const head = `amn\n${M}\nstart api\nagent a "A" on m\nstart -> a -> end returned`;
+    const head = `amn\n${M}\nstart api\nagent a "A" on m\nstart -> a -> end returned "Done"`;
     assert.deepEqual(rules(`${head}\na ..> store s "S"`), ['direct-store-write']);
     assert.deepEqual(rules(`${head}\nagent b "B" on m readwrites store:s\na => b`), ['direct-store-write']);
-    assert.deepEqual(rules(`amn\n${M}\nstart api\nmodelcall c "C" on m writes store:s\nstart -> c -> end returned`), ['direct-store-write']);
+    assert.deepEqual(rules(`amn\n${M}\nstart api\nmodelcall c "C" on m writes store:s\nstart -> c -> end returned "Done"`), ['direct-store-write']);
     assert.deepEqual(rules(`${head}\nstore s "S"\ns ..> a`), [], 'a direct read is context the agent was given');
     assert.deepEqual(rules(`${head}\na ..> artifact f "F"`), [], 'an artifact is what the agent produces');
     assert.deepEqual(rules(`${head}\nhuman h "Clerk" writes store:s`), [], 'a person needs no tool');
@@ -104,20 +104,20 @@ describe('lint', () => {
   });
 
   test('tool-side-effect and tool-provider', () => {
-    assert.deepEqual(rules(`amn\n${M}\nstart api\nagent a "A" on m\nstart -> a -> end returned\ntool t "T" provider=builtin\na ~> t`), ['tool-side-effect']);
-    const r = rules(`amn\n${M}\nstart api\nagent a "A" on m\nstart -> a -> end returned\ntool t "T" side=read\ntool b "B" side=read provider=builtin\ntool c "C" side=read provider=api\nsystem s "S"\ntool d "D" side=read provider=api system=s\nmcp x "X" tools y(read)\na ~> t\na ~> b\na ~> c\na ~> d\na ~> x.y`, true);
+    assert.deepEqual(rules(`amn\n${M}\nstart api\nagent a "A" on m\nstart -> a -> end returned "Done"\ntool t "T" provider=builtin\na ~> t`), ['tool-side-effect']);
+    const r = rules(`amn\n${M}\nstart api\nagent a "A" on m\nstart -> a -> end returned "Done"\ntool t "T" side=read\ntool b "B" side=read provider=builtin\ntool c "C" side=read provider=api\nsystem s "S"\ntool d "D" side=read provider=api system=s\nmcp x "X" tools y(read)\na ~> t\na ~> b\na ~> c\na ~> d\na ~> x.y`, true);
     assert.deepEqual(r, ['tool-provider', 'tool-provider']);
   });
 
   test('model-stated and deterministic-no-model', () => {
-    assert.deepEqual(rules(`amn\n${M}\nstart api\nagent a "A"\nstart -> a -> end returned`), ['model-stated']);
-    assert.deepEqual(rules(`amn\n${M}\nstart api\nagent a "A" on m\nstart -> a -> gate g "G" by=model -> end returned`), ['model-stated']);
-    assert.deepEqual(rules(`amn\n${M}\nstart api\nagent a "A" on m\nstart -> a -> gate g "G" by=code on m -> end returned`), ['deterministic-no-model']);
-    assert.deepEqual(rules(`amn\n${M}\nstart api\nagent a "A" on m\nhook h "H" at a event=pre-tool effect=block\nstart -> a -> end returned`), []);
+    assert.deepEqual(rules(`amn\n${M}\nstart api\nagent a "A"\nstart -> a -> end returned "Done"`), ['model-stated']);
+    assert.deepEqual(rules(`amn\n${M}\nstart api\nagent a "A" on m\nstart -> a -> gate g "G" by=model -> end returned "Done"`), ['model-stated']);
+    assert.deepEqual(rules(`amn\n${M}\nstart api\nagent a "A" on m\nstart -> a -> gate g "G" by=code on m -> end returned "Done"`), ['deterministic-no-model']);
+    assert.deepEqual(rules(`amn\n${M}\nstart api\nagent a "A" on m\nhook h "H" at a event=pre-tool effect=block\nstart -> a -> end returned "Done"`), []);
   });
 
   test('environment-stated: every agent sits in a box that says what it is', () => {
-    const where = (decl) => lint(parse(`amn\n${M}\nstart api\n${decl}\nstart -> a -> end returned`)).filter((f) => f.rule === 'environment-stated').map((f) => f.element);
+    const where = (decl) => lint(parse(`amn\n${M}\nstart api\n${decl}\nstart -> a -> end returned "Done"`)).filter((f) => f.rule === 'environment-stated').map((f) => f.element);
     assert.deepEqual(where('agent a "A" on m'), ['a']);
     assert.deepEqual(where('env box "Box" { agent a "A" on m }'), ['a'], 'a box with no kind does not say where');
     assert.deepEqual(where('env sandbox box { agent a "A" on m }'), []);
@@ -127,7 +127,7 @@ describe('lint', () => {
   });
 
   test('sites: a list of approved sites belongs on a box with egress=allowlist', () => {
-    const f = (attrs) => lint(parse(`amn\n${M}\nstart api\nenv sandbox box ${attrs} { agent a "A" on m }\nstart -> a -> end returned`)).map((x) => [x.rule, x.element]);
+    const f = (attrs) => lint(parse(`amn\n${M}\nstart api\nenv sandbox box ${attrs} { agent a "A" on m }\nstart -> a -> end returned "Done"`)).map((x) => [x.rule, x.element]);
     assert.deepEqual(f('egress=allowlist sites="github.com, npm"'), []);
     assert.deepEqual(f('egress=none sites="github.com"'), [['invalid', 'box']]);
     assert.deepEqual(f('sites="github.com"'), [['invalid', 'box']], 'say egress=allowlist too');
@@ -137,7 +137,7 @@ describe('lint', () => {
   });
 
   test('no-internet: nothing in a box with egress=none calls an outside service', () => {
-    const at = (inside, rest, egress = 'none') => lint(parse(`amn\n${M}\nstart api\nenv sandbox box egress=${egress} {\nagent a "A" on m\n${inside}\n}\nstart -> a -> end returned\n${rest}`))
+    const at = (inside, rest, egress = 'none') => lint(parse(`amn\n${M}\nstart api\nenv sandbox box egress=${egress} {\nagent a "A" on m\n${inside}\n}\nstart -> a -> end returned "Done"\n${rest}`))
       .filter((f) => f.rule === 'no-internet').map((f) => f.element ?? f.connector);
     const host = 'env third-party { mcp x "X" transport=http tools look(read) }';
     assert.deepEqual(at('', `${host}\na ~> x.look`), [2], 'a call into someone else\'s place');
@@ -153,14 +153,14 @@ describe('lint', () => {
     assert.deepEqual(at('', 'env third-party { store s "S" }\ns ..> a'), [], 'context the agent was given');
     assert.deepEqual(at('', 'env self-hosted h { tool t "Proxy" side=read provider=custom }\na ~> t'), [], 'your own server is not the internet');
     assert.deepEqual(at('', 'env third-party { agent b "B" on m }\nb => a'), [], 'a call into the box');
-    const shared = `amn\n${M}\nstart api\nenv vendor-hosted v { env sandbox box egress=none { agent a "A" on m }\ntool t "T" side=read provider=builtin }\nstart -> a -> end returned\na ~> t`;
+    const shared = `amn\n${M}\nstart api\nenv vendor-hosted v { env sandbox box egress=none { agent a "A" on m }\ntool t "T" side=read provider=builtin }\nstart -> a -> end returned "Done"\na ~> t`;
     assert.deepEqual(lint(parse(shared)), [], 'both ends sit on the same platform');
   });
 
   test('loop-limit', () => {
-    assert.deepEqual(rules(`amn\n${M}\nstart api\nagent a "A" on m loop\nstart -> a -> end returned`), ['loop-limit']);
-    assert.deepEqual(rules(`amn\n${M}\nstart api\nagent a "A" on m loop max=5\nstart -> a -> end returned`), []);
-    assert.deepEqual(rules(`amn\n${M}\nstart api\nagent a "A" on m loop budget=$5\nstart -> a -> end returned`), []);
+    assert.deepEqual(rules(`amn\n${M}\nstart api\nagent a "A" on m loop\nstart -> a -> end returned "Done"`), ['loop-limit']);
+    assert.deepEqual(rules(`amn\n${M}\nstart api\nagent a "A" on m loop max=5\nstart -> a -> end returned "Done"`), []);
+    assert.deepEqual(rules(`amn\n${M}\nstart api\nagent a "A" on m loop budget=$5\nstart -> a -> end returned "Done"`), []);
   });
 
   test('findings are sorted by rule order, then element, then connector', () => {

@@ -1,0 +1,7 @@
+[
+  {
+    "rule": "return-stated",
+    "severity": "warning",
+    "element": "end-returned"
+  }
+]

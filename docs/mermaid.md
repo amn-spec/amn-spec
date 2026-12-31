@@ -26,11 +26,12 @@ Mermaid has fewer outlines than AMN, so the export keeps meaning through the clo
 | Hook | Inverted trapezoid, joined to its agent by a dotted line with a circle end labelled `hook` |
 | Deterministic element (hooks, code gates, `deterministic=true`) | `■` before the name; on a box, plain code runs the steps inside |
 | Untrusted input (`untrusted=true`) | `⚠` before the name |
+| What an agent gets, does and gives | Lines under its name, such as `Gets: the claim form`; `does` alone has no word before it |
 | Loop | `↻` under the name, with its `max` and `budget` |
 | Caps (`max-turns`, `budget`) | `max 20 turns · 200k tokens` under an agent's name; `max $10 in total` on a box's title |
 | Model an element uses | `on <model>` under its name; models sit in a "Model layer" subgraph as parallelograms |
 | Start | Circle with the trigger written under the label |
-| End | Double circle with the outcome |
+| End | Double circle with the outcome and what it gives |
 | Environment | Subgraph with a thick border; `third-party` or `untrusted` ones get 🔒 and a dash-dot border |
 | Sequence, invoke | Solid arrow (invoke thinner) |
 | Delegate | Thick arrow; a delegate with no return is labelled `handoff`, and `context` adds `full context` or `brief only` |
@@ -51,7 +52,7 @@ flowchart LR
   %% Made with AMN (Agent Modelling Notation): https://amn-spec.org
   start(("⚠ Customer writes<br/>person"))
   subgraph host["Support platform · vendor-hosted"]
-    support("Support agent<br/>on General")
+    support("Support agent<br/>Gets: the customer's message and past notes<br/>Does: Works out what the customer needs and whether a refund is fair<br/>on General")
     support_policy>"support-policy"]
     history{{"Look up, add notes<br/>own code · writes"}}
     customer_history[("customer-history")]
@@ -61,8 +62,8 @@ flowchart LR
   end
   refund_ok[/"Agent lead approves<br/>person approves"\]
   end_escalated((("Lead takes over<br/>escalated")))
-  end_returned((("result")))
-  end_escalated_2((("escalated")))
+  end_returned((("Reply sent<br/>result<br/>Gives: an answer, or the refund amount")))
+  end_escalated_2((("Person takes over<br/>escalated<br/>Gives: the conversation so far")))
   subgraph amn_model_layer["Model layer"]
     main[/"General model"/]
   end

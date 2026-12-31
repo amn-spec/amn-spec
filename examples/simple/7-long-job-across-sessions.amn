@@ -3,7 +3,12 @@ amn "A long job, one session at a time"
   start human "Project brief" via cli
   env developer-machine laptop "Developer laptop" {
     agent setup "Setup session" on main
+      gets="the project brief"
+      does="Turns the brief into an ordered plan"
+      gives="the plan"
     agent work "Work session" on main loop until="every task done" max=20 budget=$50
+      gets="the plan and progress so far"
+      does="Does the next piece and records progress"
     store notes "Plan and progress" type=files scope=project
     tool files "Read, Write" side=write provider=builtin readwrites notes
   }

@@ -3,9 +3,22 @@ amn run "Building the AMN reference implementation"
   start human "Maintainer asks for the full build" via chat
   env sandbox cloud "Cloud coding sandbox" isolation=container egress=allowlist lifetime=ephemeral {
     agent lead "Lead agent" on large
+      gets="the request and the spec"
+      does="Splits the build and brings the parts together"
       reads prompt:brief
       writes artifact:pr
-    agent js "JS core", py "Python core", rend "Renderer and viewer", libs "Editor libraries" on large
+    agent js "JS core" on large
+      does="Writes the parser, printer and linter"
+      gives="tested JavaScript"
+    agent py "Python core" on large
+      does="Ports them to Python"
+      gives="tested Python"
+    agent rend "Renderer and viewer" on large
+      does="Works out layout and drawing"
+      gives="renderer and viewer"
+    agent libs "Editor libraries" on large
+      does="Turns the icons into editor shapes"
+      gives="shape libraries"
     tool shell "Shell and test runners" side=write provider=builtin
       reads store:spec
     gate tests "All tests pass" by=code

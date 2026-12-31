@@ -79,7 +79,10 @@ test('an arrow into an MCP server stops at its back plate, so the head shows', (
 
 test('an agent box grows only when its lines do not fit', () => {
   const plain = layout(parse('amn\n  agent a "A"\n  tool t "T" side=read provider=builtin\n  a ~> t\n'));
-  const busy = layout(parse(fs.readFileSync(path.join(root, 'conformance/valid/15-claude-code.amn'), 'utf8')));
+  // Without what each agent gets, does and gives, only the lines set the height.
+  const model = parse(fs.readFileSync(path.join(root, 'conformance/valid/15-claude-code.amn'), 'utf8'));
+  for (const el of model.elements) for (const k of ['gets', 'does', 'gives']) delete el[k];
+  const busy = layout(model);
   assert.equal(plain.nodes.a.h, 56);
   assert.ok(busy.nodes.claude.h > 100);
   assert.equal(busy.nodes.reviewer.h, 56);

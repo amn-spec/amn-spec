@@ -31,7 +31,8 @@
       "loop": {
         "until": "done",
         "max": 50
-      }
+      },
+      "does": "Plans the change, writes it and checks it works"
     },
     {
       "id": "shell",
@@ -59,7 +60,9 @@
     {
       "id": "end-returned",
       "kind": "end",
-      "outcome": "returned"
+      "label": "Change made",
+      "outcome": "returned",
+      "gives": "what changed and the test results"
     }
   ],
   "connectors": [
